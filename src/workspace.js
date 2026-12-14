@@ -171,14 +171,16 @@ const Workspace = (() => {
     openDialog('#shelf');
     $('#shelfTitle').textContent = level.free ? '예제와 보관함' : '보관함';
     $('#examples').hidden = !level.free;
+    $('#collapseOpen').hidden = !level.free || !!run.inkSource;
     $('#inkDemo').hidden = !level.free || !!run.sim || !level.balls.length;
     $('#moonSample').hidden = !level.free || !Flight.unlocked;
-    if (level.free && !$('#examples').childElementCount) {
+    if (level.free && !$('#examples [data-example]')) {
       for (const sample of practiceExamples()) {
         const option = document.createElement('button');
+        option.dataset.example = sample.name;
         option.innerHTML = `<svg viewBox="0 0 120 64" aria-hidden="true" fill="none" stroke="#171717" stroke-width="1.6">${sample.art}</svg><span>${sample.name}</span>`;
         option.onclick = () => loadEntry(sample);
-        $('#examples').append(option);
+        $('#examples').insertBefore(option, $('#collapseOpen'));
       }
     }
     try {
@@ -239,6 +241,7 @@ const Workspace = (() => {
   $('#nextFrame').onclick = () => stepFrame(1);
   $('#labTrace').onclick = $('#previousTrace').onclick = showTrace;
   $('#labShelf').onclick = $('#showShelf').onclick = shelf;
+  $('#collapseOpen').onclick = () => CollapseLab.open();
   $('#inkDemo').onclick = () => {
     const demo = run.inkPreview();
     if (!demo) return;

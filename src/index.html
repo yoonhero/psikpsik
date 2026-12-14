@@ -197,7 +197,8 @@
   <div id="rulesLab" hidden>
     <p><b>문항 불러오기</b>에서 시험지 그림이나 빈 도판을 고르세요. 공을 누르면 질량과 속력을 바꿀 수 있고, 빨간 화살표 끝을 끌면 방향과 속력이 함께 바뀝니다.</p>
     <p><b>실험 조건 → 중력 모형</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
-    <p><b>보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다. 블랙홀은 보관함에서 따로 재생하는 만화입니다.</p>
+    <p><b>보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다.</p>
+    <p><b>보관함 → 블랙홀 형성</b>에서 별이나 빛이 수축하는 과정을 살펴보세요. <b>크기 비교</b>를 누르면 도판의 공과 지구에 대해 각각 얼마나 작은 반지름이 필요한지 확인할 수 있습니다. 9초짜리 만화는 따로 재생합니다.</p>
     <p><b>판·막대</b>를 고르면 고정 고무판, 자유 막대, 회전 막대 중에서 선택할 수 있습니다. 그린 뒤에도 바꿀 수 있습니다. 회전축을 끌어서 옮겨 보세요. 휘어진 판은 먼저 펴세요.</p>
     <p><b>실 · 연결봉</b>으로 공끼리 이으세요. 연결봉은 질량 없이 두 끝 사이의 거리를 유지합니다. 공에서 빈 곳까지 끌면 그곳이 고정점이 됩니다. <b>도르래</b>로 두 공을 잇거나 빈 곳을 누르면 됩니다.</p>
     <p>빈 곳을 끌어 이동합니다. <b>L</b>로 좌표를 입력하고 놓을 장치를 고르세요. 모눈 아래에 표시된 좌표를 눌러도 됩니다. 재생 중에는 관찰할 공을 고르거나, 화면을 끌어 한곳에 고정하세요. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
@@ -223,12 +224,86 @@
 <dialog id="shelf">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2 id="shelfTitle">보관함</h2>
-  <div id="examples" hidden></div>
-  <button id="inkDemo" hidden>블랙홀 연출 보기 · 9초</button>
+  <div id="examples" hidden>
+    <button id="collapseOpen" aria-haspopup="dialog">
+      <svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="60" cy="32" r="27" stroke-dasharray="3 3"/>
+        <circle cx="60" cy="32" r="17" fill="url(#hatch)"/><circle cx="60" cy="32" r="8" fill="#171717"/>
+        <path d="M16 32h23m-6-5 6 5-6 5m71-5H81m6-5-6 5 6 5"/>
+      </svg>
+      <span>블랙홀 형성</span>
+    </button>
+    <button id="inkDemo" hidden>
+      <svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <g transform="rotate(-12 60 32)"><ellipse cx="60" cy="32" rx="47" ry="9"/>
+        <circle cx="60" cy="32" r="20" fill="#171717"/><path d="M40 27Q59 38 80 27M40 30Q60 41 80 30" stroke="white"/>
+        <path d="M26 30C43 29 35 8 60 8S76 29 94 30M15 45l6 4-6 6m5-5 8-5M92 12h12m-6-6v12"/></g>
+      </svg>
+      <span>블랙홀 만화 · 9초</span>
+    </button>
+  </div>
   <button id="moonSample" hidden>달 표면　g = 1.62 m/s²</button>
   <p id="shelfCaption"></p>
   <form id="saveForm"><input id="drawingName" maxlength="24" placeholder="배치 이름" aria-label="배치 이름" autocomplete="off"><button class="solid">저장</button></form>
   <div id="drawings"></div><p id="saveMessage" role="status"></p>
+</dialog>
+<dialog id="collapseDialog" aria-labelledby="collapseTitle">
+  <form method="dialog"><button data-icon="close" aria-label="블랙홀 형성 실험 닫기" autofocus></button></form>
+  <div id="collapseTop">
+    <h2 id="collapseTitle">블랙홀 형성 실험</h2>
+    <button id="collapseReset" class="quiet">예제 복원</button>
+  </div>
+  <div id="collapseModes" role="group" aria-label="실험 선택">
+    <button data-model="dust">별의 붕괴</button>
+    <button data-model="light">빛의 수축</button>
+    <button data-model="growth">블랙홀 성장</button>
+    <button data-model="compare">크기 비교</button>
+  </div>
+  <p id="collapseIntro"></p>
+  <div id="collapseInputs">
+    <label id="collapseObjectLabel" hidden>비교 대상<select id="collapseObject"></select></label>
+    <div id="collapseSource" hidden><span></span><b></b></div>
+    <label id="collapseSeedLabel" hidden>기존 질량<span><input id="collapseSeed" type="number" step="any" required> M☉</span></label>
+    <label id="collapseMassLabel"><span id="collapseMassName">질량</span><span><input id="collapseMass" type="number" step="any" required> <span id="collapseMassUnit">M☉</span></span></label>
+    <label id="collapseRadiusLabel"><span id="collapseRadiusName">초기 반지름</span><span><input id="collapseRadius" type="number" step="any" required> <span id="collapseRadiusUnit">km</span></span></label>
+    <label id="collapsePressureLabel">압력<select id="collapsePressure"><option value="none">없음</option><option value="support">평형 유지</option></select></label>
+    <button id="collapseAdopt" hidden>이 질량과 크기로 균일한 구 실험하기</button>
+  </div>
+  <p id="collapseError" role="alert" hidden></p>
+  <div id="collapseResult">
+    <div id="collapseView">
+      <figure>
+        <svg id="collapseFigure" role="img" viewBox="0 0 276 220" aria-label="수축하는 물질과 사건의 지평선의 단면"></svg>
+        <figcaption><span id="collapseOutline"></span><span>기준 rₛ</span><span id="collapseHorizonKey">사건의 지평선</span></figcaption>
+      </figure>
+      <div id="collapseReading">
+        <h3 id="collapsePhase" role="status"></h3>
+        <dl id="collapseMetrics"></dl>
+        <p id="collapseNote"></p>
+      </div>
+    </div>
+    <div id="collapseControls">
+      <div id="collapseTransport">
+        <button id="collapsePlay" data-icon="play" aria-label="수축 재생"></button>
+        <input id="collapseSeek" type="range" min="0" max="10000" step="1" value="0" aria-label="수축 과정 이동">
+        <span id="collapseClock"></span>
+      </div>
+      <div id="collapseSteps">
+        <button id="collapseStart">처음</button><button id="collapseBirth">지평선 시작</button>
+        <button id="collapseCross">표면 통과</button><button id="collapseEnd">이후</button>
+      </div>
+      <p id="collapseTimeNote"></p>
+    </div>
+  </div>
+  <details id="collapseTheory">
+    <summary>계산 방법과 한계</summary>
+    <p>기준 반지름 rₛ = 2GM/c²에서 G는 중력 상수, M은 전체 질량, c는 빛의 속력입니다. M☉는 태양 질량입니다. 그림은 구의 넓이 4πR²로 정한 반지름을 보여 줍니다. 멀리서 관측하는 모습과는 다릅니다.</p>
+    <p><b>사건의 지평선</b>은 빛도 끝내 빠져나가지 못하는 영역의 경계입니다. 수축이 계속될 때 마지막에 지평선을 따라가는 빛의 경로를 거꾸로 계산합니다. 별의 표면이 점선에 닿기 전에도 지평선은 존재할 수 있습니다.</p>
+    <p><b>한계 포획면</b>은 바깥으로 보낸 빛이 이루는 구의 넓이가 그 순간 변하지 않는 가장 바깥 구면입니다. 기존 블랙홀이 있으면 검은 원 안에 흰 점선으로 표시합니다. 빛의 껍질이 최종 기준 반지름을 지나는 순간 이 면이 지평선과 일치합니다.</p>
+    <p>별은 밀도가 균일한 구입니다. 압력이 없으면 정지 상태에서 자유 낙하합니다. 평형을 유지하면 중심에서 가장 높고 표면에서 0인 압력을 계산합니다. 이 가정에서는 R이 9rₛ/8보다 커야 중심 압력이 유한합니다.</p>
+    <p>빛은 안쪽으로 모이는 얇은 구형 껍질입니다. 빛과 함께 가는 시계가 없으므로 지평선에서 끊기지 않는 좌표계의 시간을 씁니다. 빛의 에너지 E는 무한히 먼 곳을 기준으로 합니다.</p>
+    <p>고전 일반 상대론에서 자전과 전하가 없는 구대칭 해를 사용합니다. 실제 별의 물질 특성, 질량 방출, 양자 효과, 비대칭 충돌이나 병합의 결과는 다루지 않습니다.</p>
+  </details>
 </dialog>
 <dialog id="patterns" class="labPaper">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
@@ -267,6 +342,7 @@
       <label id="driveLabel">접선력<input type="number" name="drive" min="-60" max="60" step="any">N</label>
       <label>가로 위치<input required type="number" name="x" min="-1000000" max="1000000" step="any">m</label>
       <label><span id="bodyYName">높이</span><input required type="number" name="y" min="-1000000" max="1000000" step="any">m</label>
+      <button type="button" id="collapseCompare" aria-haspopup="dialog">이 공의 블랙홀 형성 조건 보기</button>
     </fieldset>
     <fieldset>
       <legend>환경</legend>

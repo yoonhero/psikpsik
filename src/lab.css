@@ -609,18 +609,15 @@
   flex-wrap: wrap;
   margin-top: 8px;
 }
-#launchChoices button, #inkDemo {
+#launchChoices button {
   font: 500 14px var(--sans);
   padding: 7px 10px;
   border: 1px solid #888;
   border-radius: 3px;
 }
-#launchChoices button:hover, #inkDemo:hover {
+#launchChoices button:hover {
   color: var(--red);
   border-color: currentColor;
-}
-#inkDemo {
-  margin: 0 12px 9px 0;
 }
 @media (max-width: 360px) {
   #workbench #utilities button[data-icon] {

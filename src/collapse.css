@@ -1,0 +1,223 @@
+/* The collapse models have their own clocks and use the same ink as the lab. */
+#collapseCompare, #collapseAdopt {
+  grid-column: 1/-1;
+  justify-self: start;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 3px 0;
+}
+#collapseCompare:hover, #collapseAdopt:hover, #collapseSteps button:hover, #collapseModes button[aria-pressed=false]:hover {
+  color: var(--red);
+}
+#collapseDialog {
+  width: min(744px, 95vw);
+  max-height: 94dvh;
+  margin-top: max(3dvh, 50dvh - 346px);
+  font: 500 15px/1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#collapseTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 32px;
+  margin-bottom: 12px;
+}
+#collapseDialog h2 { margin: 0; }
+#collapseModes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid;
+}
+#collapseModes button {
+  padding: 10px 0;
+  font-weight: 600;
+}
+#collapseModes [aria-pressed=true] {
+  background: var(--ink);
+  color: white;
+}
+#collapseDialog p { font-size: 15px; }
+#collapseInputs {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 6px 0 14px;
+  border-bottom: 1px dashed #999;
+}
+#collapseInputs label {
+  display: grid;
+  font-size: 14px;
+  gap: 4px;
+}
+#collapseSource {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  align-self: center;
+}
+#collapseSource b { font-weight: 600; font-size: 16px; }
+#collapseInputs label > span:last-child {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+#collapseInputs input, #collapseInputs select {
+  min-width: 0;
+  padding: 4px 6px;
+  font: 500 16px/1.35 var(--sans);
+  background: white;
+  color: inherit;
+  border: 1px solid #888;
+  border-radius: 1px;
+}
+#collapseInputs select { max-width: 180px; }
+#collapseInputs input { width: 110px; }
+#collapseAdopt { align-self: end; padding: 7px 0; }
+#collapseReset { font-size: 14px; }
+#collapseError { color: var(--red); }
+#collapseView {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 24px;
+  padding: 13px 0;
+}
+#collapseView figure { margin: 0; }
+#collapseFigure {
+  display: block;
+  width: 100%;
+  max-height: min(234px, 33dvh);
+  font: 500 12px var(--sans);
+}
+#collapseView figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+#collapseView figcaption span { display: flex; align-items: center; gap: 4px; }
+#collapseView figcaption span::before {
+  content: '';
+  width: 14px;
+  border-bottom: 2px solid;
+}
+#collapseView figcaption span:nth-child(2)::before { border-bottom: 2px dashed var(--red); }
+#collapseView figcaption #collapseHorizonKey::before {
+  border: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+#collapsePhase {
+  font: 700 20px/1.3 var(--serif);
+  color: var(--red);
+  margin: 0 0 8px;
+}
+#collapseMetrics { margin: 0; }
+#collapseMetrics div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid #e1e1e1;
+  padding: 3px 0;
+  gap: 3px;
+}
+#collapseMetrics dt { font-size: 14px; color: #484848; }
+#collapseMetrics dd { margin: 0; font-weight: 600; text-align: right; }
+#collapseReading #collapseNote {
+  min-height: 4.65em;
+  margin-bottom: 0;
+  font: 400 15px/1.55 var(--serif);
+}
+#collapseControls {
+  padding: 8px 0;
+  border-top: 1px solid;
+}
+#collapseTransport, #collapseSteps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#collapsePlay { color: var(--ink); }
+#collapseSeek { min-width: 0; }
+#collapseClock { min-width: 92px; text-align: right; white-space: nowrap; }
+#collapseSteps { justify-content: center; gap: 8px; }
+#collapseSteps button {
+  border: 1px solid #888;
+  padding: 6px 10px;
+  font-size: 14px;
+  border-radius: 2px;
+}
+#collapseSteps button:hover { border-color: var(--red); }
+#collapseDialog #collapseTimeNote {
+  font: 400 13px/1.5 var(--sans);
+  margin: 8px 0 0;
+  color: #555;
+  text-align: center;
+}
+#collapseTheory {
+  border-top: 1px solid #bbb;
+  padding-top: 10px;
+}
+#collapseTheory summary { font-size: 14px; cursor: pointer; }
+@media (max-width: 716px) {
+  #collapseDialog { padding: 20px 16px; }
+  #collapseInputs input { width: 82px; }
+  #collapseInputs { gap: 8px 12px; }
+  #collapseView { gap: 12px; }
+}
+@media (max-width: 576px) {
+  #collapseDialog { padding: 14px; }
+  #collapseTop { margin-bottom: 10px; }
+  #collapseDialog h2 { font-size: 21px; }
+  #collapseDialog form[method='dialog'] { top: 9px; right: 8px; }
+  #collapseModes button { padding-block: 9px; font-size: clamp(12px, 3.6vw, 15px); }
+  #collapseDialog p { font-size: 14px; margin: 7px 0; }
+  #collapseInputs { gap: 8px; padding: 0 0 9px; }
+  #collapseInputs label, #collapseSource, #collapseReset { font-size: 12px; }
+  #collapseSource { flex: 1; min-width: 145px; }
+  #collapseSource b { font-size: 14px; }
+  #collapseInputs input { width: clamp(64px, 18vw, 92px); }
+  #collapseInputs select { max-width: 150px; }
+  #collapseInputs label > span:last-child { gap: 3px; }
+  #collapseAdopt { font-size: 13px; padding-block: 3px; }
+  #collapseView { grid-template-columns: 1fr; gap: 8px; padding: 9px 0; }
+  #collapseFigure { max-height: clamp(128px, 21dvh, 184px); }
+  #collapseView figcaption { font-size: 12px; }
+  #collapsePhase { font-size: 18px; margin-bottom: 4px; }
+  #collapseMetrics dt, #collapseMetrics dd { font-size: 14px; }
+  #collapseMetrics div { padding-block: 1px; }
+  #collapseReading #collapseNote { font-size: 14px; min-height: 4.65em; }
+  #collapseSteps { gap: 5px; }
+  #collapseSteps button { font-size: 13px; padding: 7px 6px; }
+  #collapseTransport { gap: 6px; }
+  #collapseDialog #collapseTimeNote { font-size: 12px; }
+}
+@media (max-width: 359px) {
+  #collapseDialog h2 { font-size: 19px; }
+  #collapseInputs { gap: 6px; }
+  #collapseInputs input { width: 57px; padding-inline: 3px; }
+  #collapseInputs #collapsePressure { padding-inline: 1px; width: 76px; font-size: 14px; }
+  #collapseObjectLabel { width: 100%; }
+}
+@media (max-height: 480px) and (min-width: 577px) {
+  #collapseDialog { padding: 12px 18px; }
+  #collapseTop { margin-bottom: 6px; }
+  #collapseDialog h2 { font-size: 20px; }
+  #collapseDialog form[method='dialog'] { top: 5px; right: 8px; }
+  #collapseModes button { padding: 6px 0; }
+  #collapseDialog p { margin: 6px 0; font-size: 14px; }
+  #collapseInputs { padding: 1px 0 8px; }
+  #collapseView { padding: 7px 0; }
+  #collapsePhase { font-size: 18px; margin-bottom: 2px; }
+  #collapseMetrics div { padding: 0; }
+  #collapseMetrics dd { font-size: 14px; }
+  #collapseReading #collapseNote { min-height: 3.1em; font-size: 14px; }
+  #collapseControls { padding: 4px 0; }
+  #collapseDialog #collapseTimeNote { margin-top: 4px; }
+}

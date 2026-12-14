@@ -589,6 +589,11 @@ const Lab = (() => {
     writeForm(level);
     $('#conditions').showModal();
   }
+  $('#collapseCompare').onclick = () => {
+    if (!fields.m.reportValidity() || !fields.v.reportValidity()) return;
+    const { b } = conditions();
+    if (b) CollapseLab.open({ kind: 'ball', id: b.id, mass: b.m, speed: b.fixed ? 0 : b.v, radius: Physics.radius });
+  };
   function conditions() {
     const l = structuredClone(level);
     const type = fields.terrain.value;

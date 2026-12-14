@@ -6,7 +6,7 @@ const src = (file) => read('src', file);
 const asset = (file) => read('assets', file);
 const image = (name) =>
   'data:image/png;base64,' + readFileSync(join(__dirname, 'src', name + '.png')).toString('base64');
-const css = ['styles', 'bench', 'student', 'atlas', 'lab', 'sky'];
+const css = ['styles', 'bench', 'student', 'atlas', 'lab', 'sky', 'collapse'];
 const js = [
   'icons',
   'questions',
@@ -14,6 +14,7 @@ const js = [
   'motors',
   'mechanics',
   'orbit',
+  'collapse',
   'coast',
   'fields',
   'granular',
@@ -45,6 +46,7 @@ const js = [
   'debris',
   'singularity',
   'sky',
+  'collapse-lab',
   'atlas',
 ];
 const fonts = ['myeongjo', 'pen', 'pretendard'].map((name) => asset(name + '.txt')).join('\n');

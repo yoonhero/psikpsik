@@ -1,5 +1,6 @@
 // Ray transfer for a non-rotating black hole. Units are Schwarzschild
-// radii. This optical model is independent of the comic's launch trigger.
+// radii. The apparent shadow in the comic is not the horizon radius in
+// the spherical collapse models. This renderer never decides formation.
 const Horizon = (() => {
   // Keep the numerical kernel self-contained. It runs once off the UI
   // thread and transfers its compact tables to the local canvas renderer.

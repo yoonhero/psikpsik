@@ -48,6 +48,55 @@ class Experiment {
   at(target, state = this.sim) {
     return this.points(state).find((p) => p.id === target);
   }
+  // Read the current frame, including any rewinds, or initialise a private
+  // copy to resolve fixed bodies, rigid frames and the actual sand packing.
+  // These lengths are comparison scales, never a collapse test for a drawing.
+  gravitySamples(target = this.level.observe) {
+    if (!this.level.free || this.inkSource) return [];
+    const state = this.sim ?? Physics.create(structuredClone(this.level), structuredClone(this.world));
+    const balls = this.points(state).map(({ id, x, y, vx, vy }) => ({
+      id, x, y, vx, vy, m: Assembly.node(this.level, id).m,
+    }));
+    const focus = balls.find((b) => b.id === target) ?? balls[0];
+    const samples = [];
+    for (const b of balls) {
+      const sample = {
+        kind: 'ball', id: b.id, mass: b.m, radius: Physics.radius, speed: Math.hypot(b.vx, b.vy),
+      };
+      if (b === focus) samples.unshift(sample);
+      else samples.push(sample);
+    }
+    for (const b of balls) {
+      if (b === focus) continue;
+      // Only compare the two balls, not the Earth or unrelated devices.
+      // The lab-frame enclosing circle includes the balls' finite radii.
+      samples.push({
+        kind: 'pair', id: focus.id + ' · ' + b.id, ...Collapse.pair(focus, b),
+        radius: Physics.radius + delta(focus, b) / 2,
+      });
+    }
+    for (const rod of this.world.lines ?? []) {
+      if (rod.kind !== 'rod') continue;
+      const length = Math.hypot(rod.x2 - rod.x1, rod.y2 - rod.y1);
+      samples.push({
+        kind: 'rod', id: rod.id, mass: rod.mass,
+        radius: Math.hypot(length / 2, Physics.rubberRadius),
+      });
+    }
+    const { grains, grainMass } = state;
+    if (grainMass?.length) {
+      const mass = grainMass.reduce((sum, m) => sum + m, 0);
+      let x = 0, y = 0, far = 0;
+      for (let i = 0; i < grainMass.length; i++) {
+        x += grains[2 * i] * grainMass[i] / mass;
+        y += grains[2 * i + 1] * grainMass[i] / mass;
+      }
+      for (let i = 0; i < grains.length; i += 2)
+        far = Math.max(far, Math.hypot(grains[i] - x, grains[i + 1] - y));
+      samples.push({ kind: 'sand', count: grainMass.length, mass, radius: far + Granular.radius });
+    }
+    return samples;
+  }
   blocked(key, rig) {
     const points = this.points();
     return (
@@ -208,7 +257,7 @@ class Experiment {
   // It never advances the physics solver or consumes a scheduled impulse.
   inkPreview() {
     if (!this.level.free || !this.level.balls.length || this.sim) return null;
-    const demo = new Experiment(this.level);
+    const demo = new Experiment(structuredClone(this.level));
     demo.world = structuredClone(this.world);
     demo.inkSource = this;
     demo.start();
