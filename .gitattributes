@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+assets/planck.min.js linguist-vendored
+assets/fonts.css linguist-generated

@@ -1,0 +1,212 @@
+// An exam is converted to a new, editable set of matter and constraints.
+// A ball's name is its stable reference in links, timed impulses and saved drawings.
+const Assembly = (() => {
+  const ball = (id, x, y, m = 1, v = 0, angle = 0) => ({ id, x, y, m, v, angle, fixed: false, drive: 0 });
+  function paper(options = {}) {
+    return {
+      free: true,
+      kind: 'lab',
+      source: 0,
+      moon: false,
+      span: 16,
+      n: 2,
+      observe: 'A',
+      h: 4,
+      g: 10,
+      groundE: 0.8,
+      restitution: 1,
+      plan: false,
+      flat: false,
+      slope: 0,
+      peak: null,
+      balls: [ball('A', -6, 4, 1, 6)],
+      pins: [],
+      links: [],
+      ...options,
+    };
+  }
+  function fromQuestion(q) {
+    const p = q.spawn ?? { x: -6, y: q.h },
+      a = ball('A', p.x, p.y, q.m, q.v, q.angle);
+    const l = paper({
+      source: q.no ?? 0,
+      h: q.h,
+      g: q.g ?? 10,
+      groundE: q.groundE ?? 1,
+      observe: q.observe ?? 'A',
+      span: q.span,
+      balls: [a],
+      plan: !!q.pivot && q.g === 0,
+      slope: q.slope ?? 0,
+    });
+    if (q.second) l.balls.push(ball('B', q.second.x, q.second.y, q.second.m));
+    if (q.slope) {
+      const { x, y } = Mechanics.slope(q, Physics.radius);
+      l.peak = { x, y };
+    }
+    if (q.wheel) l.links.push({ id: 'j1', kind: 'pulley', a: 'A', b: 'B', height: q.wheel.y });
+    if (q.pivot) {
+      if (q.second) {
+        const t = (q.pivot.x - q.second.x) / (a.x - q.second.x);
+        l.links.push({ id: 'j1', kind: 'rod', a: 'B', b: 'A', axis: t });
+        a.drive = q.force;
+      } else {
+        l.pins.push({ id: 'p1', ...q.pivot });
+        l.links.push({ id: 'j1', kind: 'rod', a: 'p1', b: 'A', width: q.kind === 'orbit' ? 0.08 : 0.12 });
+      }
+    }
+    return l;
+  }
+  const design = (q) => (q.balls ? q : fromQuestion(q));
+  const node = (l, id) => l.balls.find((b) => b.id === id) ?? l.pins.find((p) => p.id === id);
+  const get = (l, id) => node(l, id) ?? l.links.find((j) => j.id === id);
+  const isPin = (p) => p.id.startsWith('p');
+  const attached = (l, id) => l.links.filter((j) => j.a === id || j.b === id);
+  const ends = (l, j) => [node(l, j.a), node(l, j.b)];
+  function fresh(l, type) {
+    if (type === 'ball') {
+      let n = 0,
+        id;
+      do {
+        let i = n++;
+        id = '';
+        do {
+          id = String.fromCharCode(65 + (i % 26)) + id;
+          i = Math.floor(i / 26) - 1;
+        } while (i >= 0);
+      } while (node(l, id));
+      return id;
+    }
+    const prefix = type === 'pin' ? 'p' : 'j';
+    let n = 1;
+    while (get(l, prefix + n)) n++;
+    return prefix + n;
+  }
+  function addBall(l, x, y, m = 1) {
+    const b = ball(fresh(l, 'ball'), x, y, m);
+    l.balls.push(b);
+    if (l.balls.length === 1) l.observe = b.id;
+    return b;
+  }
+  function pin(l, x, y) {
+    const p = { id: fresh(l, 'pin'), x, y };
+    l.pins.push(p);
+    return p;
+  }
+  function connect(l, kind, a, b) {
+    const j = { id: fresh(l, 'link'), kind, a: a.id, b: b.id };
+    if (kind === 'rope') j.slack = 0;
+    if (kind === 'pulley') {
+      const r = Math.abs(a.x - b.x) / 2;
+      j.height = round(Math.max(a.y, b.y) + Math.max(3, Math.sqrt(0.86 * r + 0.43 ** 2) + 1));
+    }
+    l.links.push(j);
+    return j;
+  }
+  function remove(l, id) {
+    l.balls = l.balls.filter((b) => b.id !== id);
+    l.pins = l.pins.filter((p) => p.id !== id);
+    l.links = l.links.filter((j) => j.id !== id && j.a !== id && j.b !== id);
+    if (l.observe === id) l.observe = l.balls[0]?.id;
+    for (const b of l.balls) if (b.drive && !attached(l, b.id).some((j) => j.kind === 'rod')) b.drive = 0;
+  }
+  const between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  function wheel(l, j) {
+    const [a, b] = ends(l, j);
+    return { x: (a.x + b.x) / 2, y: j.height, r: Math.abs(a.x - b.x) / 2 };
+  }
+  function bar(a, b, width = 0.12) {
+    const mid = between(a, b, 0.5),
+      half = delta(a, b) / 2,
+      angle = Math.atan2(b.y - a.y, b.x - a.x);
+    return {
+      mid,
+      half,
+      angle,
+      width,
+      shape: () => new planck.Box(half, width / 2, new planck.Vec2(mid.x, mid.y), angle),
+    };
+  }
+  // Rods meeting at a mass form one rigid frame. Rods meeting only at a
+  // pivot can rotate independently. A second distinct support fixes the frame.
+  function groups(l) {
+    const rods = l.links.filter((j) => j.kind === 'rod');
+    const remaining = new Set(l.balls);
+    const result = [];
+    while (remaining.size) {
+      const balls = [remaining.values().next().value],
+        links = new Set(),
+        supports = [];
+      remaining.delete(balls[0]);
+      for (const b of balls) {
+        if (b.fixed) supports.push(b);
+        for (const j of rods) {
+          if (links.has(j) || (j.a !== b.id && j.b !== b.id)) continue;
+          links.add(j);
+          const other = node(l, j.a === b.id ? j.b : j.a);
+          if (isPin(other)) supports.push(other);
+          else if (remaining.delete(other)) balls.push(other);
+          if (j.axis != null) supports.push(between(...ends(l, j), j.axis));
+        }
+      }
+      const mass = balls.reduce((sum, b) => sum + b.m, 0);
+      const weighted = (k) => balls.reduce((sum, b) => sum + b.m * b[k], 0) / mass;
+      const pivot = supports[0],
+        center = pivot ?? { x: weighted('x'), y: weighted('y') };
+      const fixed =
+        supports.some((p) => delta(p, center) > 1e-6) ||
+        (!!pivot && balls.every((b) => delta(b, pivot) < 1e-6));
+      const inertia = balls.reduce((sum, b) => sum + b.m * delta(center, b) ** 2, 0);
+      result.push({ balls, links: [...links], center, mass, pivot, fixed, inertia });
+    }
+    return result;
+  }
+  // Return a specific reason before constructing an impossible joint.
+  function issue(l) {
+    const pairs = new Set(),
+      guided = new Set();
+    for (const j of l.links) {
+      const [a, b] = ends(l, j);
+      if (!a || !b || a === b) return '서로 다른 두 점을 이으세요.';
+      if (isPin(a) && isPin(b)) return '한쪽 끝은 공에 연결하세요.';
+      const key = [a.id, b.id].sort().join('/');
+      if (pairs.has(key)) return '이미 연결된 두 점입니다.';
+      pairs.add(key);
+      if (delta(a, b) < 0.5) return '두 점을 조금 더 떨어뜨려 주세요.';
+      if (j.kind === 'pulley') {
+        if (l.plan) return '도르래는 옆에서 보는 실험에서 쓸 수 있습니다.';
+        if (isPin(a) || isPin(b) || a.fixed || b.fixed) return '움직일 수 있는 두 공을 고르세요.';
+        for (const p of [a, b]) {
+          if (guided.has(p.id) || attached(l, p.id).some((link) => link.kind === 'rod'))
+            return '도르래의 추는 다른 도르래나 막대와 함께 쓸 수 없습니다.';
+          guided.add(p.id);
+        }
+        const w = wheel(l, j);
+        if (w.r < 0.48) return '두 추의 가로 간격을 넓혀 주세요.';
+        if (Math.max(a.y, b.y) > w.y - Math.sqrt((w.r + Physics.radius) ** 2 - w.r ** 2) + 1e-6)
+          return '추가 도르래에 닿습니다. 도르래를 높이세요.';
+      }
+    }
+    return '';
+  }
+  return {
+    ball,
+    paper,
+    fromQuestion,
+    design,
+    node,
+    get,
+    isPin,
+    attached,
+    ends,
+    addBall,
+    pin,
+    connect,
+    remove,
+    between,
+    wheel,
+    bar,
+    groups,
+    issue,
+  };
+})();

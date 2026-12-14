@@ -1,0 +1,350 @@
+// Input events are the source of truth. Poses are an expendable cache for the playhead.
+// The solver stays at the furthest computed instant, even when the player rewinds.
+class Experiment {
+  constructor(level) {
+    this.level = level;
+    // Only painted cells occupy storage, including on the far side of the ledge.
+    this.world = {
+      paint: {},
+      wallGrip: {},
+      groundGrip: {},
+      pads: {},
+      fans: [],
+      motors: [],
+      springs: [],
+      lines: [],
+      magnets: [],
+      sand: [],
+      patches: [],
+    };
+    this.kick = null;
+    this.tick = 0;
+    this.log = [];
+    this.undo = [];
+    this.redo = [];
+    this.nextId = 1;
+    this.poses = [];
+    this.path = [];
+    this.impacts = [];
+  }
+  get playable() {
+    return !this.level.free || this.level.balls.length > 0 || this.world.lines.some((o) => o.kind === 'rod');
+  }
+  get ball() {
+    return this.sim ?? Physics.startPoint(this.level);
+  }
+  get editableKick() {
+    return !this.sim || this.kick?.tick === this.tick ? this.kick : null;
+  }
+  points(state = this.sim) {
+    return state ? (state.id ? [state, ...state.others] : []) : Assembly.design(this.level).balls;
+  }
+  at(target, state = this.sim) {
+    return this.points(state).find((p) => p.id === target);
+  }
+  blocked(key, rig) {
+    const points = this.points();
+    return (
+      points.some((point) => Physics.overlaps(this.level, key, rig, point)) ||
+      Physics.apparatusOverlap(this.level, key, rig, points)
+    );
+  }
+  bodyAt(p, gap) {
+    let id = null;
+    for (const point of this.points()) {
+      const d = delta(point, p);
+      if (d < gap) {
+        gap = d;
+        id = point.id;
+      }
+    }
+    return id;
+  }
+  coordinates(s) {
+    const values = [s.x, s.y];
+    for (const b of s.others) values.push(b.x, b.y);
+    return values;
+  }
+  get end() {
+    return Math.max(0, this.poses.length - 1);
+  }
+  get trace() {
+    return this.path.slice(0, this.sim?.pathCount ?? 0);
+  }
+  get visibleTrace() {
+    const count = this.sim.pathCount;
+    return this.path.slice(this.sim.inFlight ? Math.max(0, count - 420) : 0, count);
+  }
+  get done() {
+    return !!this.poses.at(-1)?.done;
+  }
+  get durationTicks() {
+    const q = this.level;
+    const sky = this.poses.at(-1)?.sky;
+    if (sky?.ink) return Math.round((sky.entered + Orbit.collapseTime) / Physics.dt);
+    if (q.duration) return Math.round(q.duration / Physics.dt);
+    // A kick can end a trial early. Keep the rest of its rail available
+    // so it can still be moved past that early arrival, even after replay.
+    if (this.done && !this.kick) return this.end;
+    const extent = Math.max(this.end, this.kick?.tick ?? 0);
+    const length = q.free ? 15 : q.n === 2 ? 5 : 3;
+    const block = (q.free ? 5 : 1) / Physics.dt;
+    const margin = this.done ? 0 : 0.5 / Physics.dt;
+    return Math.max(length / Physics.dt, Math.ceil((extent + margin) / block) * block);
+  }
+  // A single impulse belongs to the run, independent of the apparatus log.
+  // Removing it invalidates motion from that point, keeping later device edits.
+  addKick(jx, jy, target = this.points()[0]?.id) {
+    if (this.kick || (!jx && !jy) || !this.at(target)) return false;
+    this.remember(this.snapshot());
+    this.kick = { tick: this.tick, jx, jy, target };
+    if (this.sim) this.trim();
+    return true;
+  }
+  aimKick(jx, jy) {
+    const k = this.editableKick;
+    if (!k || (!jx && !jy) || (jx === k.jx && jy === k.jy)) return false;
+    this.remember(this.snapshot());
+    this.kick = { ...k, jx, jy };
+    if (this.sim) this.trim();
+    return true;
+  }
+  // Scrub the unassisted motion. The tick displayed is the instant just
+  // before the impulse. Reuse that path until the pointer is released.
+  previewKick(tick, until = Infinity) {
+    const kick = this.kick;
+    if (this.poses.at(-1).kickUsed) {
+      this.seek(kick.tick);
+      this.trim();
+    }
+    this.kick = null;
+    const ready = this.seek(tick, until);
+    if (this.sim.done) this.seek(this.end - 1);
+    this.kick = { ...kick, tick: this.tick };
+    return ready;
+  }
+  commitKick(before) {
+    if (this.kick.tick === before.kick.tick) {
+      this.recall(before);
+      this.seek(this.kick.tick);
+      return;
+    }
+    this.remember(before);
+    this.trim();
+  }
+  removeKick(remember = true) {
+    if (!this.kick) return;
+    if (remember) this.remember(this.snapshot());
+    const backTo = this.tick;
+    if (this.sim) {
+      this.seek(Math.min(this.kick.tick, this.tick));
+      this.trim();
+      this.pending = this.inputs = this.solver = null;
+    }
+    this.kick = null;
+    return backTo;
+  }
+  snapshot() {
+    if (!this.sim) return structuredClone({ world: this.world, level: this.level, kick: this.kick });
+    // Immutable frames let adjacent undo points share all unchanged history.
+    return {
+      tick: this.tick,
+      kick: this.kick,
+      log: this.log.slice(),
+      poses: this.poses.slice(),
+      path: this.path.slice(),
+      impacts: this.impacts.slice(),
+    };
+  }
+  remember(before) {
+    this.undo.push(before);
+    if (this.undo.length > 60) this.undo.shift();
+    this.redo.length = 0;
+  }
+  restore(back) {
+    const [from, to] = back ? [this.undo, this.redo] : [this.redo, this.undo];
+    if (!from.length) return;
+    to.push(this.snapshot());
+    this.recall(from.pop());
+  }
+  recall(state) {
+    this.kick = state.kick;
+    if (!this.sim) {
+      const snapshot = structuredClone(state);
+      Object.assign(this.world, snapshot.world);
+      if (this.level.free) Object.assign(this.level, snapshot.level);
+    } else {
+      this.log = state.log;
+      this.poses = state.poses;
+      this.path = state.path;
+      this.impacts = state.impacts;
+      this.tick = state.tick;
+      this.sim = this.poses[this.tick];
+      this.loadWorld();
+      this.solver = this.pending = this.inputs = null;
+    }
+  }
+  start() {
+    this.design = structuredClone(this.world);
+    this.undo = [];
+    this.redo = [];
+    this.pending = null;
+    this.inputs = null;
+    this.solver = Physics.create(this.level, this.world);
+    this.cursor = 0;
+    this.capture();
+  }
+  // Save only render information. In particular, never share the solver's mutable contact arrays.
+  capture(contactIndex) {
+    const { step, hits, impacts, compression, ...state } = this.solver;
+    const previous = this.poses[this.tick - 1];
+    state.hits = previous?.hits.length === hits.length ? previous.hits : hits.slice();
+    state.compression = compression.slice();
+    state.others = state.others.map((p) => ({ ...p }));
+    if (state.sky) state.sky = { ...state.sky };
+    state.cursor = this.cursor;
+    state.pathCount = this.path.length;
+    // Ink on the incoming leg should remain readable when the outgoing
+    // centre retraces it. Only the bodies at this contact change their trail.
+    state.departures = previous?.departures;
+    const hit = state.lastContact;
+    if (contactIndex != null && hit.approach > 0.2 && !state.done) {
+      for (const p of this.points(state)) {
+        if (p.id !== hit.who && p.id !== hit.other) continue;
+        const q = this.at(p.id, previous);
+        if (hit.kind !== 'ball' && p.vx * q.vx + p.vy * q.vy >= 0) continue;
+        state.departures = { ...state.departures, [p.id]: contactIndex };
+      }
+    }
+    this.poses[this.tick] = this.sim = state;
+  }
+  trim() {
+    if (this.end > this.tick) {
+      this.solver = null;
+      if (this.pending?.tick > this.tick) this.pending = null;
+    }
+    this.poses.length = this.tick + 1;
+    this.path.length = this.sim.pathCount;
+    while (this.impacts.at(-1) > this.tick) this.impacts.pop();
+  }
+  remapSprings(prev) {
+    const c = this.sim.compression;
+    this.sim.compression = this.world.springs.map((rig) => {
+      const i = prev.findIndex(
+        (s) =>
+          s.id === rig.id &&
+          s.x === rig.x &&
+          s.y === rig.y &&
+          s.angle === rig.angle &&
+          s.length === rig.length,
+      );
+      return c[i] ?? 0;
+    });
+  }
+  remapRotors(previous) {
+    if (!this.sim.rotors) return;
+    const keep = {};
+    for (const [id, rotation] of Object.entries(this.sim.rotors)) {
+      const a = previous.find((l) => l.id === +id),
+        b = this.world.lines.find((l) => l.id === +id);
+      if (a && b && ['x1', 'x2', 'y1', 'y2', 'pivot'].every((f) => a[f] === b[f]))
+        keep[id] = a.mass === b.mass ? rotation : { ...rotation, speed: (rotation.speed * a.mass) / b.mass };
+    }
+    this.sim.rotors = keep;
+  }
+  change(key) {
+    if (!this.sim) return;
+    this.trim();
+    this.poses[this.tick] = this.sim = { ...this.sim };
+    const prior = this.log[this.cursor - 1]?.world ?? this.design;
+    if (!key || key === 'springs') this.remapSprings(prior.springs);
+    if (!key || key === 'lines') this.remapRotors(prior.lines);
+    if (!key || key === 'motors') {
+      const values = {};
+      for (const m of this.world.motors) {
+        const value = this.sim.motors[m.id];
+        if (value) values[m.id] = m.enabled ? value : { ...value, torque: 0 };
+      }
+      this.sim.motors = values;
+    }
+    if (this.log[this.cursor - 1]?.tick === this.tick) this.cursor--;
+    this.log.length = this.cursor;
+    const world = key ? { ...prior, [key]: structuredClone(this.world[key]) } : structuredClone(this.world);
+    this.log.push({ tick: this.tick, world });
+    this.sim.cursor = ++this.cursor;
+  }
+  loadWorld() {
+    this.cursor = this.log.findLastIndex((e) => e.tick <= this.tick) + 1;
+    Object.assign(this.world, structuredClone(this.log[this.cursor - 1]?.world ?? this.design));
+  }
+  // A new branch needs the solver's full contact and joint state. Reconstruct it in
+  // small batches while the presentation can continue to scrub the immutable poses.
+  prepare(until = Infinity) {
+    if (this.solver) return true;
+    if (!this.pending) {
+      const world = { ...this.design };
+      this.pending = { tick: 0, cursor: 0, world, solver: Physics.create(this.level, world) };
+    }
+    const job = this.pending;
+    while (job.tick < this.end) {
+      if (job.tick % 8 === 0 && performance.now() >= until) return false;
+      if (this.log[job.cursor]?.tick === job.tick) Object.assign(job.world, this.log[job.cursor++].world);
+      job.solver.step(this.kick);
+      job.tick++;
+    }
+    this.solver = job.solver;
+    this.inputs = job.world;
+    this.pending = null;
+    return true;
+  }
+  seek(tick, until = Infinity) {
+    tick = Math.max(0, Math.round(tick));
+    this.tick = Math.min(tick, this.end);
+    this.sim = this.poses[this.tick];
+    if (this.cursor !== this.sim.cursor) this.loadWorld();
+    if (this.tick >= tick || this.sim.done) return true;
+    if (!this.prepare(until)) return false;
+    while (this.tick < tick && !this.sim.done) {
+      if (this.tick % 8 === 0 && performance.now() >= until) return false;
+      this.step();
+    }
+    return true;
+  }
+  step() {
+    if (this.sim.done) return;
+    if (this.tick < this.end) {
+      this.tick++;
+      this.sim = this.poses[this.tick];
+      if (this.sim.cursor !== this.cursor) this.loadWorld();
+      return;
+    }
+    if (!this.solver) this.prepare();
+    if (this.inputs) Object.assign(this.inputs, this.world);
+    const s = this.solver;
+    if (this.kick?.tick === this.tick && this.tick % 8) this.path.push(this.coordinates(s));
+    s.step(this.kick);
+    let contactIndex;
+    if (s.impacts.length) {
+      if (!this.impacts.length || this.tick - this.impacts.at(-1) > 10) this.impacts.push(this.tick + 1);
+      this.path.push(...s.impacts);
+      contactIndex = this.path.length - 1;
+    }
+    this.tick++;
+    // Resolve fast rotation without filling a long, straight flight with samples.
+    if (
+      s.id &&
+      !s.sky?.ink &&
+      (this.tick % 8 === 0 || Math.abs(s.omega) > 5 || s.others.some((p) => Math.abs(p.omega) > 5))
+    )
+      this.path.push(this.coordinates(s));
+    this.capture(contactIndex);
+    if (this.log[this.cursor]?.tick === this.tick) {
+      const prev = this.world.springs,
+        oldLines = this.world.lines;
+      this.loadWorld();
+      this.remapSprings(prev);
+      this.remapRotors(oldLines);
+      this.sim.cursor = this.cursor;
+    }
+  }
+}

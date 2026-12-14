@@ -1,0 +1,377 @@
+const toolList = {
+  fans: {
+    name: '선풍기',
+    art: 'fan',
+    tip: '끌어서 풍향과 세기 조절',
+    help: '방향과 풍속을 끌어서 정합니다. 판이 바람을 막습니다.',
+    field: 'power',
+    label: '풍속',
+    min: 0,
+    max: 32,
+    step: 0.5,
+    unit: 'm/s',
+    defaults: { angle: 0, power: 14, width: 1.4 },
+  },
+  springs: {
+    name: '용수철',
+    art: 'spring',
+    tip: '밑판에서 끝판까지 드래그',
+    help: '고정할 곳에서 끝판까지 끕니다.',
+    field: 'k',
+    label: '탄성 계수',
+    min: 20,
+    max: 600,
+    step: 5,
+    unit: 'N/m',
+    defaults: { angle: 90, length: 2, k: 240 },
+  },
+  lines: {
+    name: '고무판',
+    art: 'pad',
+    tip: '두 지점을 이어 판 그리기',
+    help: '양 끝은 기울기, ◇는 굽힘을 바꿉니다.',
+    field: 'e',
+    label: '반발 계수',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    defaults: { e: 0.8, mu: 0 },
+  },
+  motors: {
+    name: '모터',
+    art: 'motor',
+    tip: '막대를 누르거나 축에서 바깥으로 끌기',
+    help: '막대에 달거나 축에서 끌어 새 막대를 만듭니다. 음수면 시계 방향입니다.',
+    field: 'spin',
+    label: '목표 속도',
+    min: -720,
+    max: 720,
+    step: 5,
+    unit: '°/s',
+    defaults: { spin: 120, torque: 24 },
+  },
+  magnets: {
+    name: '자석',
+    art: 'magnet',
+    tip: '당기거나 밀려면 극을 바꾸세요',
+    help: '길게 끌수록 강해집니다. 거리가 멀수록 힘이 약해집니다.',
+    field: 'force',
+    label: '1 m에서',
+    min: 1,
+    max: 90,
+    step: 1,
+    unit: 'N',
+    defaults: { force: 36 },
+  },
+  paint: {
+    name: '사포',
+    art: 'rough',
+    tip: '면을 따라 긋거나 판을 누르세요',
+    help: '빗면이나 바닥에 긋고, 원운동은 궤도에 칠합니다.',
+    field: 'strength',
+    label: '마찰 계수',
+    min: 0,
+    max: 1.5,
+    step: 0.01,
+    defaults: { strength: 0.35 },
+  },
+  sand: {
+    name: '모래',
+    art: 'sand',
+    tip: '느려질 곳에 자유롭게 칠하기',
+    help: '공이 깊이 들어갈수록 저항이 커집니다.',
+    field: 'strength',
+    label: '밀도',
+    min: 1,
+    max: 100,
+    step: 1,
+    unit: '%',
+    defaults: { strength: 0.55, size: 0.96 },
+  },
+  kick: {
+    name: '튕기기',
+    art: 'hand',
+    tip: '어디서든 그은 방향으로 공을 튕깁니다. 길게 그을수록 세집니다.',
+    help: '화살표 끝은 방향과 세기, ◆는 시점입니다.',
+    defaults: {},
+  },
+  erase: {
+    name: '지우개',
+    art: 'erase',
+    tip: '지울 부분을 문지르세요. 장치는 한 번에 지워집니다.',
+    help: '선을 문지르거나 장치를 누릅니다.',
+  },
+};
+const coatings = {
+  ...toolList.lines,
+  name: '지면 고무',
+  tip: '지면 위를 드래그',
+  field: 'strength',
+  defaults: { strength: 0.8 },
+};
+const frictionPatch = {
+  ...toolList.paint,
+  tip: '지나는 곳을 칠하면 마찰이 생깁니다.',
+  defaults: { strength: 0.35, size: 0.7 },
+};
+const config = (key) =>
+  key === 'patches'
+    ? frictionPatch
+    : key === 'pads'
+      ? coatings
+      : Objects.stripKey(key)
+        ? toolList.paint
+        : toolList[key];
+const rodControl = { name: '막대', field: 'mass', label: '질량', min: 0.2, max: 10, step: 0.1, unit: 'kg' };
+const controlsFor = (key, o) => (key === 'lines' && o?.kind === 'rod' ? rodControl : config(key));
+const Inspector = (() => {
+  const tray = $('#tray'),
+    power = $('#power'),
+    amount = $('#powerValue');
+  const types = Object.values(toolList);
+  tray.innerHTML = types
+    .map(
+      (t) =>
+        `<button data-tool="${t.art}" title="${t.tip}" aria-pressed="false">${toolArt[t.art]}<span>${t.name}</span></button>`,
+    )
+    .join('');
+  $('#helpTools').innerHTML = types
+    .map((t) => `<div>${toolArt[t.art]}<span><b>${t.name}</b>${t.help}</span></div>`)
+    .join('');
+  const detail = $('#detail'),
+    details = $('#details');
+  let detailID;
+  function syncInput(el, value) {
+    if (document.activeElement !== el && el.value !== String(value)) el.value = value;
+  }
+  function range(el, v, min, max, step) {
+    if (+el.min !== min || +el.max !== max || +el.step !== step) Object.assign(el, { min, max, step });
+    if (+el.value !== v) el.value = v;
+    el.style.setProperty('--fill', (100 * (v - min)) / (max - min) + '%');
+  }
+  function history() {
+    $('#undo').disabled = !run.undo.length;
+    $('#redo').disabled = !run.redo.length;
+  }
+  function fields(key, o, placed) {
+    const rows = [];
+    const add = (name, label, value, min, max, step, unit) =>
+      rows.push({ name, label, value: round(value), min, max, step, unit });
+    if (key === 'lines' && placed) {
+      const [a, b] = Objects.ends(o);
+      add('length', '양 끝 거리', delta(a, b), 0.15, 45, 0.01, 'm');
+      add('angle', '각도', degree(b.x - a.x, b.y - a.y), 0, 360, 1, '°');
+      if (o.kind !== 'rod') add('bend', '굽힘', o.bend || 0, -180, 180, 1, '°');
+    }
+    if (key === 'motors') {
+      add('torque', '최대 토크', o.torque, 0.1, 240, 0.1, 'N·m');
+      if (placed && typeof o.target === 'number') {
+        const rod = run.world.lines.find((l) => l.id === o.target);
+        add('pivot', '축 위치', rod.pivot * 100, 0, 100, 1, '%');
+      }
+    }
+    if (key === 'lines' && o.kind === 'rod') {
+      if (o.pivot != null) add('pivot', '축 위치', o.pivot * 100, 0, 100, 1, '%');
+      add('e', '반발', o.e, 0, 1, 0.01, '');
+    }
+    if (Objects.solid(key)) add('mu', '마찰', o.mu ?? 0, 0, 1.5, 0.01, '');
+    if (key === 'fans' || key === 'springs') add('angle', '각도', o.angle, 0, 360, 1, '°');
+    if (key === 'fans') {
+      add('width', '송풍구 폭', o.width, 0.5, 4, 0.1, 'm');
+    }
+    if (key === 'springs') add('length', '길이', o.length, 0.7, 6, 0.01, 'm');
+    if (Objects.brush(key)) add('size', '굵기', o.size, 0.2, 3, 0.1, 'm');
+    if (Objects.stripKey(key) && placed) {
+      const [lo, hi] = Objects.stripBounds(key);
+      add('from', '시작', o.a / 10, Math.max(-1e6, lo / 10), Math.min(1e6, hi / 10 - 0.1), 0.1, 'm');
+      add('length', '길이', (o.b - o.a) / 10, 0.1, Math.min(500, (hi - lo) / 10), 0.1, 'm');
+    }
+    if (placed && ['fans', 'magnets', 'springs', 'lines'].includes(key)) {
+      const a = key === 'lines' ? { x: o.x1, y: o.y1 } : o;
+      add('x', '가로', a.x, -1e6, 1e6, 0.01, 'm');
+      add(
+        'y',
+        level.plan || run.sim?.sky ? '세로' : '높이',
+        a.y + (level.plan ? 0 : Physics.radius),
+        level.plan || run.sim?.sky ? -1e6 : 0,
+        1e6,
+        0.01,
+        'm',
+      );
+    }
+    return rows;
+  }
+  function extraList(key, placed, count, o) {
+    const extra = [];
+    if (key === 'motors') {
+      extra.push(['reverse', '방향 반전', 'mirror']);
+      if (placed && typeof o.target === 'number') extra.push(['shaft', '막대 선택', 'edit']);
+    }
+    if (key === 'lines' && o?.kind === 'rod' && count === 1) {
+      extra.push(['axle', o.pivot == null ? '가운데에 회전축' : '회전축 풀기', 'edit']);
+      extra.push(['flip', '좌우 반전', 'mirror']);
+      return extra;
+    }
+    if (key === 'lines' && placed && o?.kind !== 'rod' && count === 1)
+      extra.push(['chain', '끝에서 이어 그리기', 'draw']);
+    if (key === 'lines' && count <= 1 && level.n === 2 && !level.plan)
+      extra.push(['coat', '지면에 칠하기', 'edit']);
+    if (key === 'pads') extra.push(['line', '판 그리기', 'edit']);
+    if (placed && count === 1 && Objects.keys.includes(key))
+      extra.push(['again', '같은 도구로 새로 그리기', 'plus']);
+    if (placed && (Objects.keys.includes(key) || count > 1)) extra.push(['flip', '좌우 반전', 'mirror']);
+    return extra;
+  }
+  function update({ key, o, placed, count, tip, stamping }) {
+    const group = count > 1;
+    const cfg = controlsFor(key, o);
+    const id = [key, o?.id, count, cfg?.field, o?.pivot != null].join(':');
+    if (id !== detailID) {
+      close();
+      detailID = id;
+    }
+    history();
+    for (const button of tray.children)
+      button.setAttribute('aria-pressed', !!cfg && button.dataset.tool === cfg.art);
+    $('#inspector').hidden = !key && !group && !stamping;
+    if ($('#inspector').hidden) return;
+    $('#selectionName').textContent = stamping
+      ? '복제'
+      : group
+        ? count + '개 선택'
+        : key === 'groundGrip'
+          ? '지면 사포'
+          : key === 'wallGrip'
+            ? '벽 사포'
+            : cfg.name;
+    $('#hint').textContent = tip || (placed || group ? '' : cfg.tip);
+    const adjustable = !!cfg?.field && !group && !stamping;
+    $('#strength').hidden = !adjustable;
+    if (adjustable) {
+      const v =
+        key === 'sand' ? Math.round(o.strength * 100) : key === 'motors' ? o.spin : Math.abs(o[cfg.field]);
+      $('#powerName').textContent = cfg.label;
+      range(power, v, cfg.min, cfg.max, cfg.step);
+      Object.assign(amount, { min: cfg.min, max: cfg.max, step: cfg.step });
+      amount.setAttribute('aria-label', cfg.label + ' 입력');
+      syncInput(amount, cfg.step === 0.01 ? v.toFixed(2) : v);
+      $('#powerUnit').textContent = cfg.unit || '';
+    }
+    const toggle = $('#toggle');
+    const other =
+      placed && level.n === 2 && (key === 'groundGrip' || key === 'pads')
+        ? Objects.otherCoating(key, o, run.world)
+        : null;
+    let caption = '',
+      title = '';
+    if (other) caption = other.name + (other.id ? ' 선택' : ' 추가');
+    else if (key === 'magnets') {
+      caption = o.force > 0 ? '당김 ⇄' : '밀기 ⇄';
+      title = o.force > 0 ? '밀어내기로 전환' : '끌어당기기로 전환';
+    } else if (key === 'motors' && placed) caption = o.enabled ? '끄기' : '켜기';
+    else if (key === 'fans' && placed) caption = o.power ? '끄기' : '켜기';
+    else if (key === 'lines') {
+      if (!placed && level.n === 2 && !level.plan) caption = '지면 코팅';
+      else if (o?.kind === 'rod')
+        caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '모터 연결';
+      else if (o?.bend) caption = '펴기';
+    } else if (key === 'pads' && !placed) caption = '판 그리기';
+    toggle.hidden = stamping || group || !caption;
+    toggle.textContent = caption;
+    toggle.title = title || caption;
+    const canCopy = placed && (group || Objects.keys.includes(key)) && !stamping;
+    $('#duplicate').hidden = $('#mirror').hidden = !canCopy;
+    $('#remove').hidden = !placed || stamping;
+    const rows = group || stamping ? [] : fields(key, o, placed);
+    const extras = stamping ? [] : extraList(key, placed, count, o);
+    detail.hidden = !rows.length && !extras.length;
+    if (!details.hidden) {
+      $('#detailTitle').textContent = group ? '선택한 장치' : cfg.name;
+      if (details.dataset.object !== id) {
+        $('#fields').innerHTML = rows
+          .map(
+            (r) =>
+              `<label>${r.label}<input type="number" data-field="${r.name}" min="${r.min}" max="${r.max}" step="${r.step}" aria-label="${r.label}" inputmode="decimal"><small>${r.unit}</small></label>`,
+          )
+          .join('');
+        $('#extras').innerHTML = extras
+          .map(([name, label]) => `<button data-action="${name}"><i></i>${label}</button>`)
+          .join('');
+        [...$('#extras').children].forEach((e, i) => icon(e.firstElementChild, extras[i][2]));
+        details.dataset.object = id;
+      }
+      for (const row of rows) syncInput($('#fields [data-field="' + row.name + '"]'), row.value);
+    }
+  }
+  function close() {
+    details.hidden = true;
+    detail.setAttribute('aria-expanded', 'false');
+  }
+  detail.onclick = () => {
+    if (!details.hidden) {
+      close();
+      return;
+    }
+    const picked = $('#diagram [data-picked]')?.getBoundingClientRect();
+    const rect = $('#diagram').getBoundingClientRect();
+    details.classList.toggle('left', !!picked && picked.x + picked.width / 2 > rect.x + rect.width * 0.54);
+    details.hidden = false;
+    detail.setAttribute('aria-expanded', 'true');
+    Editor.controls();
+  };
+  $('#closeDetail').onclick = close;
+  $('#extras').onclick = (e) => {
+    const action = e.target.closest('button')?.dataset.action;
+    if (action) {
+      close();
+      Editor.command(action);
+    }
+  };
+  $('#fields').onchange = (e) => {
+    const el = e.target;
+    if (!el.dataset.field) return;
+    const value = +el.value;
+    if (el.value !== '' && Number.isFinite(value))
+      Editor.set(el.dataset.field, clamp(value, +el.min, +el.max));
+    el.blur();
+    Editor.controls();
+  };
+  for (const el of [amount, $('#fields')]) {
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.target.blur();
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.target.value = '';
+        e.target.blur();
+        Editor.controls();
+      }
+    };
+  }
+  power.onpointerdown = () => Editor.beginInput();
+  power.onkeydown = (e) => {
+    if (!e.repeat && /^(Arrow|Home|End|Page)/.test(e.key)) Editor.beginInput();
+  };
+  power.oninput = () => Editor.power(+power.value);
+  power.onpointerup = power.onpointercancel = power.onkeyup = power.onblur = () => Editor.endInput();
+  amount.onchange = () => {
+    if (amount.value !== '') {
+      Editor.beginInput();
+      Editor.power(clamp(+amount.value, +amount.min, +amount.max));
+      Editor.endInput();
+    }
+    amount.blur();
+    Editor.controls();
+  };
+  $('#toggle').onclick = () => Editor.command('toggle');
+  $('#doneTool').onclick = () => Editor.deselect();
+  $('#duplicate').onclick = () => Editor.command('copy');
+  $('#mirror').onclick = () => Editor.command('flip');
+  $('#remove').onclick = () => Editor.command('remove');
+  $('#undo').onclick = () => Editor.restore(true);
+  $('#redo').onclick = () => Editor.restore(false);
+  return { update, close, history, range };
+})();

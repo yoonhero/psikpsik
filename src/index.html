@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험지를 망쳐라! · 물리학Ⅰ</title>
+<link rel="icon" href="data:,">
+<style>/*FONTS*/
+/*CSS*/</style>
+</head>
+<body>
+<main>
+  <section id="cover" class="scene">
+    <div class="coverInner">
+      <header>
+        <span class="period">제 4 교시</span>
+        <div><div class="edition">제1회 물리 법칙 파괴 모의평가 문제지</div><h1>과학탐구 영역<span>(물리학Ⅰ)</span></h1></div>
+        <b class="pageNo">1</b><div class="indexTab">물<br>리<br>학<br>Ⅰ</div>
+      </header>
+      <div class="coverArt">
+        <svg id="frontispiece" viewBox="0 0 920 350" aria-hidden="true"></svg>
+        <h2>시험지를 망쳐라!<svg viewBox="0 0 370 28"><path d="M5 15Q185 -3 365 9Q296 7 221 21" stroke="currentColor" stroke-linecap="round" stroke-width="3.2" fill="none"/></svg></h2>
+      </div>
+      <div class="rules">그림에 장난을 쳐서 <b>내가 찍은 답</b>을 정답으로 만드시오.</div>
+      <div class="coverActions"><button id="start" class="solid">시험 시작 <span>→</span></button><button id="practice">자유 실험</button></div>
+      <div class="coverFoot">
+        <button class="quiet" id="instructions">응시 요령</button>
+        <span>총 10문항</span>
+        <button class="quiet" id="audio">소리 켜짐</button>
+      </div>
+    </div>
+  </section>
+  <section id="atlas" class="scene" hidden>
+    <div class="examMap">
+      <div class="mapHeading">
+        <button id="mapCover" class="quiet"><i data-icon="back"></i>표지로</button>
+        <h2>문항 선택</h2>
+        <div id="gradeCount"></div>
+      </div>
+      <p id="mapHint" role="status"></p>
+      <div id="roads">
+        <svg id="junctions" width="100%" height="100%" aria-hidden="true"></svg>
+        <div id="basics" aria-label="기본 문제"></div>
+        <div id="extensions" aria-label="응용 문제"></div>
+      </div>
+      <div class="finalRule"><span id="finalGate"></span></div>
+      <div id="finalQuestion"></div>
+      <div class="mapFoot">
+        <span><i>○</i> 공동 정답　<i>◎</i> 내 승리</span>
+        <button id="mapLab" class="quiet">자유 실험 →</button>
+      </div>
+    </div>
+  </section>
+  <section id="workbench" class="scene" hidden>
+    <div class="sheet">
+      <div class="stem"><button id="qn" title="다른 문제 고르기" aria-label="문항 선택"></button><div id="problem"></div></div>
+      <div id="labHead" hidden>
+        <div><h2>자유 실험</h2><span id="labData"></span></div>
+        <div class="labActions">
+        <button id="labImport"><i data-icon="map"></i><span>문항 불러오기</span></button>
+        <label id="watch" hidden>관찰 <select id="watchBall" aria-label="관찰할 공"></select></label>
+        <button id="labParams"><i data-icon="controls"></i> 실험 조건</button></div>
+      </div>
+      <div id="bench">
+        <div id="tray" role="group" aria-label="그림 도구"></div>
+        <div id="plate">
+          <svg id="diagram" viewBox="0 0 920 384" aria-label="물체 A의 운동 도판"></svg>
+          <svg id="skyChart" aria-hidden="true" role="group"></svg>
+          <button id="coordinateNote" title="좌표로 이동 및 배치 (L)" hidden></button>
+          <div id="tracking" hidden><span>추적 중계</span><output id="altitude"></output></div>
+          <div id="floatNote" hidden></div>
+          <div id="notice" role="status" hidden></div>
+        </div>
+        <div id="liveHead" hidden><b id="meter"></b><span id="reading"></span></div>
+        <div id="utilities">
+          <div class="history">
+            <button id="undo" title="실행 취소 (⌘/Ctrl Z)" aria-label="실행 취소" data-icon="undo"></button>
+            <button id="redo" title="다시 실행 (⌘/Ctrl Shift Z)" aria-label="다시 실행" data-icon="redo"></button>
+          </div>
+          <div class="viewActions">
+            <button id="grid" aria-pressed="false" title="모눈에 맞추기 (G)" aria-label="모눈에 맞추기" data-icon="grid"></button>
+            <button id="focus" title="그림 크게 보기 (F)" aria-label="그림 크게 보기" aria-pressed="false" data-icon="expand"></button>
+            <button id="locate" title="좌표로 이동 및 배치 (L)" aria-label="좌표로 이동 및 배치" data-icon="locate"></button>
+            <button id="fit" title="그림 전체 보기 (0)" aria-label="그림 전체 보기" data-icon="fit" hidden></button>
+          </div>
+          <button id="menu" data-icon="more" aria-label="메뉴" title="메뉴" aria-expanded="false"></button>
+          <div id="menuPanel" class="paperMenu" hidden>
+            <button id="intoLab"><i data-icon="copy"></i>자유 실험으로</button>
+            <button id="toMap"><i data-icon="map"></i>문항 선택</button>
+            <button id="showShelf"><i data-icon="folder"></i>보관함</button>
+            <button id="vector" aria-pressed="false" title="바람, 자석, 모래가 공에 가하는 힘의 합"><i data-icon="go"></i>장치 힘 표시</button>
+            <button id="previousTrace" aria-pressed="false" hidden><i data-icon="trace"></i>지난 궤적</button>
+            <button id="zoomIn"><i data-icon="plus"></i>확대</button>
+            <button id="zoomOut"><i data-icon="minus"></i>축소</button>
+            <button id="clear"><i data-icon="clear"></i><span>모두 지우기</span></button>
+            <hr>
+            <button id="guide"><i data-icon="help"></i>도움말</button>
+            <button id="sound"><i data-icon="speaker"></i><span>소리 끄기</span></button>
+            <button id="home"><i data-icon="home"></i>표지로</button>
+          </div>
+        </div>
+        <div id="context">
+          <div id="partBar" hidden></div>
+          <div id="inspector" hidden>
+            <button id="doneTool" title="선택 해제 (Esc)" aria-label="선택 해제" data-icon="back"></button>
+            <b id="selectionName"></b>
+            <span id="hint"></span>
+            <div id="strength">
+              <label for="power" id="powerName"></label>
+              <input type="range" id="power">
+              <label id="amount"><input type="number" id="powerValue" inputmode="decimal" aria-label="세기 입력"><span id="powerUnit"></span></label>
+            </div>
+            <button id="toggle" class="wordButton"></button>
+            <div id="objectActions">
+              <button id="detail" data-icon="controls" aria-label="세부 조정" title="세부 조정" aria-expanded="false"></button>
+              <button id="duplicate" data-icon="copy" aria-label="복제" title="복제 (⌘/Ctrl D)"></button>
+              <button id="mirror" data-icon="mirror" aria-label="좌우 반전" title="좌우 반전 (M)"></button>
+              <button id="remove" data-icon="trash" aria-label="선택 삭제" title="선택 삭제 (Delete)"></button>
+            </div>
+          </div>
+          <div id="details" class="paperMenu" hidden>
+            <div class="detailHeader"><b id="detailTitle"></b><button id="closeDetail" data-icon="close" aria-label="세부 조정 닫기"></button></div>
+            <div id="fields"></div>
+            <div id="extras"></div>
+          </div>
+        </div>
+      </div>
+      <div id="answerLine">
+         <div id="choices" role="group" aria-label="정답 선택"></div>
+         <button class="solid" id="submit" disabled>답안 제출</button>
+      </div>
+      <div id="labLine" hidden>
+        <button id="labShelf" title="예제와 보관함"><i data-icon="folder"></i>보관함</button>
+        <button id="labTrace" aria-pressed="false" hidden><i data-icon="trace"></i>지난 궤적</button>
+        <div id="builders" role="group" aria-label="조립 도구"></div>
+        <button id="labPlay" class="solid"><i data-icon="play"></i> 실험 시작</button>
+      </div>
+      <canvas id="sink" hidden role="img" aria-label="공과 실험 장치, 시험지까지 휘어져 블랙홀 안으로 들어간다."></canvas>
+      <div id="filmline" hidden>
+        <button id="answer" title="배치와 답 수정" aria-label="배치와 답 수정"><i data-icon="edit"></i><span></span></button>
+        <div id="transport">
+          <button id="pause" aria-label="일시정지" title="일시정지 (Space)" data-icon="pause"></button>
+          <div id="frames">
+            <button id="prevFrame" title="한 프레임 뒤로 (,)" aria-label="한 프레임 뒤로" data-icon="prev"></button>
+            <button id="nextFrame" title="한 프레임 앞으로 (.)" aria-label="한 프레임 앞으로" data-icon="next"></button>
+          </div>
+          <div id="track">
+            <div id="marks"></div>
+            <div id="kickTimes"><button id="kickMark" hidden title="누르면 튕긴 순간으로 이동 · 끌어서 시점 변경" aria-label="튕기는 시점" aria-keyshortcuts="ArrowLeft ArrowRight"></button></div>
+            <input id="seek" type="range" aria-label="시간 이동" min="0" max="1" step="1" value="0">
+          </div>
+          <output id="now" for="seek"></output>
+          <button id="speed" title="재생 속도" aria-label="재생 속도" aria-expanded="false">0.25×</button>
+          <div id="rates" class="paperMenu" aria-label="재생 속도 선택" hidden>
+            <button id="orbitSpeed" hidden>자동</button><button data-rate=".1">0.1×</button><button data-rate=".25" aria-pressed="true">0.25×</button><button data-rate=".5">0.5×</button><button data-rate="1">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button>
+          </div>
+        </div>
+        <button id="skip" class="quiet"></button>
+      </div>
+    </div>
+  </section>
+  <section class="scene" id="reaction" hidden>
+    <div class="stage">
+      <button id="say" aria-label="대화 계속">
+        <span class="room" aria-hidden="true"></span>
+        <span class="screentone" aria-hidden="true"></span>
+        <span class="portrait"><span class="actor" role="img" aria-label="옆자리 친구 한정석" data-mood="normal"></span>
+          <svg id="accents" aria-hidden="true" viewBox="0 0 512 512"></svg>
+        </span>
+        <span class="balloon">
+          <svg aria-hidden="true" viewBox="0 0 390 240" preserveAspectRatio="none">
+            <path class="across" d="M340 143Q352 159 386 172Q365 173 329 167C307 211 231 231 170 232C62 232 6 183 6 118C6 49 72 7 182 7C286 7 349 46 349 114Q349 132 340 143Z" vector-effect="non-scaling-stroke"/>
+            <path class="down" d="M254 197Q257 214 282 236Q245 223 224 201C79 213 6 173 7 104C8 43 79 8 194 8C299 8 382 40 382 103C382 155 339 184 254 197Z" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <span id="speech" aria-live="polite"></span>
+        </span>
+      </button>
+      <div class="belowComic">
+        <div id="advance"><span>옆자리 한정석</span><button class="quiet">계속 <i data-icon="play"></i></button></div>
+        <div id="endline" hidden>
+          <div id="marksheet"><div id="comparison"></div><div id="verdict"></div></div>
+          <div class="nextActions" hidden><button id="replay"><i data-icon="replay"></i>다시 보기</button><button id="retry">다시 풀기</button><button id="next" class="solid"></button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="help">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <h2>응시 요령</h2>
+  <p id="rulesExam">정석이는 문제에 적힌 조건대로 풉니다. 실측값에 더 가까운 쪽이 이깁니다. 둘 다 맞혀도 통과입니다. 문제 번호를 누르면 다른 문제를 고를 수 있습니다.</p>
+  <div id="rulesLab" hidden>
+    <p><b>문항 불러오기</b>에서 시험지 그림이나 빈 도판을 고르세요. 공을 누르면 질량과 속력을 바꿀 수 있고, 빨간 화살표 끝을 끌면 방향과 속력이 함께 바뀝니다.</p>
+    <p><b>실 · 막대</b>를 고르고 두 공을 이으세요. 공에서 빈 곳까지 끌면 그곳이 고정점이 됩니다. 빈 곳끼리 이으면 막대만 놓입니다. 막대 위에 <b>회전축</b>을 찍고 좌우로 옮겨 보세요. <b>도르래</b>로 두 공을 잇거나 빈 곳을 누르면 됩니다.</p>
+    <p>빈 곳을 끌어 이동합니다. <b>L</b>로 좌표를 입력하고 놓을 장치를 고르세요. 모눈 아래에 표시된 좌표를 눌러도 됩니다. 재생 중에는 관찰할 공을 고르거나, 화면을 끌어 한곳에 고정하세요. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
+  </div>
+  <div class="helpGrid" id="helpTools"></div>
+  <div class="helpNote">
+    <p>도구를 그림으로 끌거나, 도구를 고른 뒤 그림에 그리세요. 이미 놓은 장치는 바로 잡아 움직일 수 있어요. 빈 곳을 누르면 선택이 풀립니다.</p>
+    <p>고무판의 빨간 끝점을 한 번 누르면 거기서부터 이어 그립니다. 끝점을 다시 누르면 멈춥니다. <b>모터</b>는 막대 위에 놓거나 회전축에서 바깥쪽으로 끌어 만듭니다. 모터를 끄면 막대가 관성으로 돕니다.</p>
+    <p>시간 막대의 검은 점은 충돌, 빨간 선은 장치를 바꾼 순간입니다. 시간을 옮겨 그림을 고치면 거기서부터 다시 계산합니다.</p>
+    <p>튕기기는 한 판에 하나입니다. 화살표 끝의 동그라미로 방향과 세기를 바꿉니다. 시간 막대의 빨간 마름모를 누르면 그 순간으로 돌아가고, 좌우로 끌면 튕기는 시점이 바뀝니다. 배치로 돌아가면 예약한 튕기기는 점선으로 보입니다. <b>튕기기 삭제</b>나 화살표 옆 ×로 지웁니다.</p>
+    <p>공이 여러 개면 원하는 공에서 드래그를 시작하세요. 자유 실험에서는 먼저 <b>튕기기</b>를 고르세요. 빈 곳에서 시작하면 관찰 중인 공에 힘을 줍니다.</p>
+    <details><summary>단축키와 세밀한 조작</summary>
+      <p>1~5 답 선택　·　Space 재생과 정지　·　, . 한 프레임씩 이동</p>
+      <p>G 모눈　·　F 크게 보기　·　0 전체 보기　·　방향키로 미세 이동</p>
+      <p>⌘/Ctrl + Z 취소　·　⌘/Ctrl + D 복제　·　M 좌우 반전　·　Esc 선택 해제</p>
+      <p>L 좌표로 이동　·　Shift와 함께 빈 곳을 끌어 여러 장치 선택</p>
+      <p>두 손가락으로 벌리거나 마우스 휠로 확대합니다. 마우스 가운데 버튼을 누르고 끌어도 화면을 옮길 수 있습니다.</p>
+      <p>Shift를 누르고 그리면 같은 도구를 계속 씁니다. Alt를 누르고 끌면 자동 맞춤이 풀립니다.</p>
+      <p>마름모에 초점을 두고 ← →로 한 프레임, Shift와 함께 누르면 0.1초씩 옮깁니다.</p>
+    </details>
+  </div>
+</dialog>
+<dialog id="shelf">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <h2 id="shelfTitle">보관함</h2>
+  <div id="examples" hidden></div>
+  <button id="moonSample" hidden>달 표면　g = 1.62 m/s²</button>
+  <p id="shelfCaption"></p>
+  <form id="saveForm"><input id="drawingName" maxlength="24" placeholder="배치 이름" aria-label="배치 이름" autocomplete="off"><button class="solid">저장</button></form>
+  <div id="drawings"></div><p id="saveMessage" role="status"></p>
+</dialog>
+<dialog id="patterns" class="labPaper">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <h2>문항 불러오기</h2>
+  <p>문제에 나온 그대로 시작합니다. 바꾼 조건은 시험지에 남지 않습니다.</p>
+  <div id="problemCopies"></div>
+  <div class="newSheet"><button id="plainLab">빈 도판</button><button id="originalLab">기본 실험</button></div>
+</dialog>
+<dialog id="location" class="labPaper">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <h2>좌표로 이동</h2>
+  <form id="locationForm">
+    <div class="where">
+      <label>가로 <i>x</i> <input name="x" min="-1000000" max="1000000" type="number" step="any" required> m</label>
+      <label><span id="coordName">높이</span> <i>y</i> <input name="y" max="1000000" type="number" step="any" required> m</label>
+    </div>
+    <div id="places"></div>
+    <p id="placeError" role="status"></p>
+    <div class="whereGo"><select id="dropType" aria-label="배치할 장치">
+      <option value="">이동만</option>
+      <option value="ball">공 추가</option><option value="pin">회전축</option><option value="pulley">도르래</option>
+      <option value="fans">선풍기</option><option value="springs">용수철</option>
+      <option value="lines">고무판</option><option value="motors">모터</option><option value="magnets">자석</option>
+    </select><button class="solid" type="submit">이동</button></div>
+  </form>
+</dialog>
+<dialog id="conditions">
+  <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
+  <h2>실험 조건</h2>
+  <form id="labForm">
+    <fieldset id="particleSection">
+      <legend id="massLegend">공 A</legend>
+      <label>질량<input required type="number" name="m" inputmode="decimal" value="1" min="0.1" max="20" step=".01">kg</label>
+      <label>출발 속력<input required type="number" name="v" inputmode="decimal" value="6" min="0" max="250" step="any">m/s</label>
+      <label>방향<input required type="number" name="angle" inputmode="decimal" value="0" min="-360" max="360" step="any">°</label>
+      <label id="driveLabel">접선력<input type="number" name="drive" min="-60" max="60" step="any">N</label>
+      <label>가로 위치<input required type="number" name="x" min="-1000000" max="1000000" step="any">m</label>
+      <label><span id="bodyYName">높이</span><input required type="number" name="y" min="-1000000" max="1000000" step="any">m</label>
+    </fieldset>
+    <fieldset>
+      <legend>환경</legend>
+      <label id="terrainChoice">도판<select name="terrain"><option value="desk">탁자</option><option value="floor">평지</option><option value="slope">빗면</option><option value="plan">위에서 본 평면</option></select></label>
+      <label id="slopeField">기울기<input type="number" name="slope" min="10" max="80" step="1">°</label>
+      <label>공끼리 반발<input type="number" name="restitution" min="0" max="1" step=".01"></label>
+      <label id="gravityField">중력 가속도<input required type="number" name="g" inputmode="decimal" value="10" min="0" max="30" step=".01">m/s²</label>
+      <label id="heightField"><span id="heightName">탁자 높이</span><input required type="number" name="h" inputmode="decimal" value="4" min="0.5" max="1000" step="any">m</label>
+      <label id="floorField">지면 반발<input required type="number" name="groundE" inputmode="decimal" value=".8" min="0" max="1" step=".01"></label>
+      <label id="flatField"><input name="flat" type="checkbox">먼 곳까지 평면으로 계산</label>
+    </fieldset>
+    <p id="labError" role="status"></p>
+    <div><button type="button" id="resetLab" class="quiet">기본값</button><button type="submit" class="solid">적용</button></div>
+  </form>
+</dialog>
+<script>/*SCRIPTS*/</script>
+</body>
+</html>

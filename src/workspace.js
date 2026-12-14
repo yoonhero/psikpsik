@@ -1,0 +1,433 @@
+// Commands shared by the worksheet and the free workbench.
+const Workspace = (() => {
+  const workbench = $('#workbench'),
+    panel = $('#menuPanel'),
+    menu = $('#menu');
+  let previousTrace = null;
+  function close() {
+    panel.hidden = true;
+    menu.setAttribute('aria-expanded', 'false');
+    $('#rates').hidden = true;
+    $('#speed').setAttribute('aria-expanded', 'false');
+    Inspector.close();
+  }
+  function reset() {
+    close();
+    $('#grid').setAttribute('aria-pressed', 'false');
+    workbench.classList.remove('focused');
+    $('#focus').setAttribute('aria-pressed', 'false');
+    icon($('#focus'), 'expand', '그림 크게 보기 (F)');
+    history(null);
+  }
+  function history(trace) {
+    previousTrace = trace;
+    $('#labTrace').hidden = $('#previousTrace').hidden = !trace;
+    $('#labTrace').setAttribute('aria-pressed', 'false');
+    $('#previousTrace').setAttribute('aria-pressed', 'false');
+  }
+  function showTrace() {
+    const b = $('#previousTrace');
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on);
+    $('#labTrace').setAttribute('aria-pressed', on);
+    Plate.previousPath(on ? previousTrace : null);
+    close();
+  }
+  function fit() {
+    Plate.camera.fit();
+    if (level.free && !run.sim) Plate.fitStart();
+    Plate.clearGuide();
+    Editor.refresh();
+    if (run.sim) drawFrame();
+  }
+  function zoom(factor) {
+    Plate.camera.setZoom(factor);
+    Plate.clearGuide();
+    Editor.refresh();
+  }
+  function svgNarrow() {
+    return $('#diagram').clientWidth <= 700 && window.innerHeight > window.innerWidth;
+  }
+  function focus() {
+    const on = workbench.classList.toggle('focused');
+    $('#focus').setAttribute('aria-pressed', on);
+    icon($('#focus'), on ? 'shrink' : 'expand', on ? '문제로 돌아가기 (F)' : '그림 크게 보기 (F)');
+    window.scrollTo(0, 0);
+    fit();
+    if (on && svgNarrow()) {
+      Plate.magnify(Objects.list(run.world, run.tick).filter(({ item }) => Editor.ids.has(item.id)));
+      Editor.refresh();
+      Editor.notice('빈 곳을 끌어 이동 · 두 손가락으로 확대');
+    }
+  }
+  function grid() {
+    if (Sky.visible) Sky.detail();
+    const on = $('#grid').getAttribute('aria-pressed') !== 'true';
+    $('#grid').setAttribute('aria-pressed', on);
+    Plate.grid(on);
+    PaperView.readout();
+    if (on) Editor.notice('0.5 m 모눈에 맞춥니다');
+  }
+  function openDialog(id) {
+    if (phase === 'film' && !paused) pauseAtCurrent();
+    if (id === '#help')
+      $('#help h2').textContent = phase !== 'cover' && level.free ? '자유 실험' : '응시 요령';
+    close();
+    $(id).showModal();
+  }
+  function collectionKey() {
+    return level.free ? 'paper-lab-machines' : 'paper-physics-machines-' + index;
+  }
+  let entries;
+  function save() {
+    try {
+      localStorage.setItem(collectionKey(), JSON.stringify(entries));
+      return true;
+    } catch {
+      $('#saveMessage').textContent = '이 브라우저에서 저장할 수 없습니다.';
+      return false;
+    }
+  }
+  function loadEntry(entry) {
+    $('#shelf').close();
+    prepareEdit();
+    if (level.free && run.sim) revise(run.world);
+    const before = run.snapshot();
+    const layout = structuredClone(entry.world);
+    const conflict = level.free
+      ? !Physics.canStart(entry.level, layout)
+      : ['lines', 'springs'].some((k) => layout[k].some((o) => run.blocked(k, o)));
+    if (conflict) {
+      Editor.notice('공과 겹칩니다. 다른 시점에서 불러오세요.', true);
+      return;
+    }
+    if (run.sim) {
+      const newIDs = new Map();
+      for (const entry of Objects.list(layout)) {
+        if (Objects.stripKey(entry.key)) {
+          const fresh = run.nextId++;
+          for (let j = entry.item.a; j < entry.item.b; j++)
+            layout[entry.key][j] = { id: fresh, strength: entry.item.strength };
+        } else {
+          newIDs.set(entry.item.id, run.nextId);
+          entry.item.id = run.nextId++;
+        }
+      }
+      for (const m of layout.motors) {
+        m.id = run.nextId++;
+        if (typeof m.target === 'number') m.target = newIDs.get(m.target);
+      }
+    }
+    run.remember(before);
+    Object.assign(run.world, layout);
+    if (!run.sim) run.kick = entry.kick ?? null;
+    if (level.free) {
+      Editor.clearSelection();
+      history(null);
+      Object.assign(level, structuredClone(entry.level));
+      Lab.replot();
+      Plate.camera.fit();
+      Plate.fitStart();
+    }
+    run.nextId = Math.max(run.nextId, entry.nextId);
+    run.change();
+    Editor.select([]);
+    if (run.sim) pauseAtCurrent();
+    Editor.notice(entry.name + ' 불러옴');
+  }
+  function list() {
+    const container = $('#drawings');
+    container.replaceChildren();
+    for (const [i, entry] of entries.entries()) {
+      const row = document.createElement('div');
+      const use = document.createElement('button'),
+        total = document.createElement('small'),
+        erase = document.createElement('button');
+      use.textContent = entry.name;
+      use.title = '불러오기';
+      total.textContent = level.free
+        ? '공 ' + entry.level.balls.length + ' · 연결 ' + entry.level.links.length
+        : Objects.list(entry.world).length + (entry.kick ? 1 : 0) + '개';
+      use.onclick = () => loadEntry(entry);
+      icon(erase, 'trash', '저장한 배치 삭제');
+      erase.onclick = () => {
+        if (!erase.dataset.confirm) {
+          erase.dataset.confirm = 1;
+          erase.textContent = '삭제';
+          erase.removeAttribute('data-icon');
+          return;
+        }
+        entries.splice(i, 1);
+        save();
+        list();
+      };
+      row.append(use, total, erase);
+      container.append(row);
+    }
+    if (!entries.length) $('#saveMessage').textContent = '';
+    else if (!$('#saveMessage').textContent) $('#saveMessage').textContent = entries.length + '개 저장됨';
+  }
+  function shelf() {
+    openDialog('#shelf');
+    $('#shelfTitle').textContent = level.free ? '예제와 보관함' : '보관함';
+    $('#examples').hidden = !level.free;
+    $('#moonSample').hidden = !level.free || !Flight.unlocked;
+    if (level.free && !$('#examples').childElementCount) {
+      for (const sample of practiceExamples()) {
+        const option = document.createElement('button');
+        option.innerHTML = `<svg viewBox="0 0 120 64" aria-hidden="true" fill="none" stroke="#171717" stroke-width="1.6">${sample.art}</svg><span>${sample.name}</span>`;
+        option.onclick = () => loadEntry(sample);
+        $('#examples').append(option);
+      }
+    }
+    try {
+      entries = JSON.parse(localStorage.getItem(collectionKey()) || '[]');
+    } catch {
+      entries = [];
+    }
+    $('#shelfCaption').textContent =
+      (index < 0 ? '자유 실험' : level.no + '번 문제') + '에 놓은 장치를 이 브라우저에 보관합니다.';
+    $('#saveMessage').textContent = '';
+    $('#drawingName').value = '';
+    $('#drawingName').placeholder = '배치 ' + (entries.length + 1);
+    list();
+  }
+  $('#saveForm').onsubmit = (e) => {
+    e.preventDefault();
+    const field = $('#drawingName');
+    const world = structuredClone(run.world);
+
+    if (!Physics.canStart(level, world) || !Physics.clearance(level, world.lines, world.springs)) {
+      $('#saveMessage').textContent = '출발할 때 공이나 막대와 겹치는 장치를 옮긴 뒤 저장해 주세요.';
+      return;
+    }
+    entries.unshift({
+      world,
+      kick: run.kick,
+      level: structuredClone(level),
+      name: field.value.trim() || field.placeholder,
+      nextId: run.nextId,
+    });
+    if (save()) {
+      field.value = '';
+      field.placeholder = '배치 ' + (entries.length + 1);
+      $('#saveMessage').textContent = '저장했습니다.';
+      list();
+    } else entries.shift();
+  };
+  menu.onclick = () => {
+    const open = panel.hidden;
+    close();
+    panel.hidden = !open;
+    menu.setAttribute('aria-expanded', open);
+  };
+  $('#prevFrame').onclick = () => stepFrame(-1);
+  $('#nextFrame').onclick = () => stepFrame(1);
+  $('#labTrace').onclick = $('#previousTrace').onclick = showTrace;
+  $('#labShelf').onclick = $('#showShelf').onclick = shelf;
+  $('#moonSample').onclick = () => {
+    if (!level.free || !Flight.unlocked) return;
+    const moon = Assembly.paper({
+      moon: true,
+      h: 2,
+      g: 1.62,
+      groundE: 0.68,
+      balls: [Assembly.ball('A', -6, 2, 1, 4, 20)],
+    });
+    const experiment = new Experiment(moon);
+    loadEntry({ level: moon, world: experiment.world, name: '달 표면', nextId: 1 });
+    tone(660, 0.18);
+    tone(990, 0.22, 0.15);
+  };
+  $('#vector').onclick = () => {
+    const el = $('#vector');
+    const on = el.getAttribute('aria-pressed') !== 'true';
+    el.setAttribute('aria-pressed', on);
+    close();
+    if (run.sim) updateTransport();
+    if (on) Editor.notice('재생 중 바람 · 자석 · 모래의 합력을 표시합니다.');
+  };
+  $('#grid').onclick = grid;
+  $('#focus').onclick = focus;
+  $('#fit').onclick = () => PaperView.home();
+  $('#zoomIn').onclick = () => {
+    close();
+    zoom(1.35);
+  };
+  $('#zoomOut').onclick = () => {
+    close();
+    zoom(1 / 1.35);
+  };
+  $('#clear').onclick = () => {
+    close();
+    Editor.command('clear');
+  };
+  $('#home').onclick = () => {
+    close();
+    if (!level.free) Atlas.leave();
+    cancelSeek();
+    cancelAnimationFrame(frameId);
+    screen('cover');
+  };
+  $('#guide').onclick = $('#instructions').onclick = () => openDialog('#help');
+  $('#sound').onclick = $('#audio').onclick = () => {
+    unmuted = !unmuted;
+    $('#audio').textContent = unmuted ? '소리 켜짐' : '소리 꺼짐';
+    $('#sound span').textContent = unmuted ? '소리 끄기' : '소리 켜기';
+    icon($('#sound i'), unmuted ? 'speaker' : 'mute');
+    tone(490);
+    close();
+  };
+  $('#speed').onclick = () => {
+    const open = $('#rates').hidden;
+    close();
+    $('#rates').hidden = !open;
+    $('#speed').setAttribute('aria-expanded', open);
+  };
+  $('#orbitSpeed').onclick = () => {
+    Sky.choose(null);
+    close();
+  };
+  $('#rates').onclick = (e) => {
+    if (!e.target.dataset.rate) return;
+    if (run.sim?.sky) {
+      Sky.choose(+e.target.dataset.rate);
+      close();
+      return;
+    }
+    rate = +e.target.dataset.rate;
+    $('#speed').textContent = rate + '×';
+    for (const b of $('#rates').children) b.setAttribute('aria-pressed', +b.dataset.rate === rate);
+    close();
+  };
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!e.target.closest('.paperMenu, #menu, #speed, #detail')) close();
+    },
+    true,
+  );
+  document.addEventListener('keydown', (e) => {
+    if ($('dialog[open]') || e.target.matches('select,input:not([type=range])')) return;
+    const k = e.key.toLowerCase(),
+      mod = e.metaKey || e.ctrlKey;
+    if (phase === 'atlas') {
+      if (k === 'escape') screen('cover');
+      if (!mod && !e.altKey && /^[0-9]$/.test(k)) Atlas.pick(+k || 10);
+      return;
+    }
+    if (phase === 'cover' || phase === 'reaction') {
+      if ((k === ' ' || k === 'enter') && !e.target.closest('button') && !e.repeat) {
+        e.preventDefault();
+        if (phase === 'cover') $('#start').click();
+        else advance();
+      }
+      return;
+    }
+    if (Singularity.visible && k === 'escape') {
+      e.preventDefault();
+      revise(run.world);
+      return;
+    }
+    if (Singularity.visible && ![' ', '.', ',', 'arrowleft', 'arrowright'].includes(k)) return;
+    if (k === 'escape') {
+      e.preventDefault();
+      if (!panel.hidden || !$('#rates').hidden || !$('#details').hidden) {
+        close();
+        return;
+      }
+      if (Editor.deselect()) return;
+      if (workbench.classList.contains('focused')) focus();
+      else if (!level.free) Atlas.show();
+      return;
+    }
+    if (Editor.dragging) return;
+    if (mod) {
+      if (k === 's') {
+        e.preventDefault();
+        shelf();
+        return;
+      }
+      if (k === 'z' || k === 'y') {
+        e.preventDefault();
+        Editor.restore(k === 'z' && !e.shiftKey);
+      }
+      if (k === 'd' && Editor.command('copy')) e.preventDefault();
+      return;
+    }
+    if (e.altKey) return;
+    if (e.target.matches('[type=range]') && k.startsWith('arrow')) return;
+    if (k.startsWith('arrow')) {
+      const d = e.shiftKey ? 0.5 : 0.05;
+      if (
+        Editor.nudge(
+          k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0,
+          k === 'arrowup' ? d : k === 'arrowdown' ? -d : 0,
+        )
+      )
+        e.preventDefault();
+      return;
+    }
+    if (phase === 'film' && (k === ',' || k === '.')) {
+      e.preventDefault();
+      stepFrame(k === ',' ? -1 : 1);
+      return;
+    }
+    if (e.repeat) return;
+    if (k === 'delete' || k === 'backspace') {
+      e.preventDefault();
+      Editor.command('remove');
+      return;
+    }
+    if (k === 'g') grid();
+    if (k === 'l') PaperView.open();
+    if (k === 'f') focus();
+    if (k === 'm') Editor.command('flip');
+    if (k === '0') PaperView.home();
+    if (k === '+' || k === '=') zoom(1.25);
+    if (k === '-') zoom(0.8);
+    if (k === '?') openDialog('#help');
+    if (phase === 'workbench' && /^[1-5]$/.test(k)) pick(+k - 1);
+    if (k === ' ') {
+      if (phase === 'film') {
+        e.preventDefault();
+        togglePause();
+      } else if (!e.target.closest('button') || e.target.closest('#choices,#submit,#labLine')) {
+        e.preventDefault();
+        submit();
+      }
+    }
+    if (k === 'enter' && !e.target.closest('button')) {
+      e.preventDefault();
+      if (phase === 'workbench') submit();
+      else if (run.sim.done) $('#skip').click();
+    }
+  });
+  window.addEventListener('blur', () => {
+    if (phase === 'film' && !paused) pauseAtCurrent();
+  });
+  // Orbit and ink are projected into the viewport, even when the playhead
+  // is stationary or the width of the paper has reached its CSS maximum.
+  window.addEventListener('resize', () => {
+    if (phase === 'film' && paused && Sky.visible) drawFrame();
+  });
+  new ResizeObserver(() => {
+    if (phase !== 'workbench' && phase !== 'film') return;
+    Plate.viewport();
+    if (level.free && !run.sim && Plate.camera.atHome && !Plate.camera.locked && !Editor.dragging) {
+      Plate.camera.fit();
+      Plate.fitStart();
+    } else Plate.camera.paint();
+    if (!Editor.dragging) Editor.refresh();
+  }).observe($('#diagram'));
+  return {
+    reset,
+    close,
+    history,
+    fit,
+    focus,
+    get trace() {
+      return $('#previousTrace').getAttribute('aria-pressed') === 'true' ? previousTrace : null;
+    },
+  };
+})();

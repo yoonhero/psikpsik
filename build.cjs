@@ -1,0 +1,60 @@
+// The release is a self-contained document. Preserve literal $ sequences in inline code.
+const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const read = (dir, file) => readFileSync(join(__dirname, dir, file), 'utf8');
+const src = (file) => read('src', file);
+const asset = (file) => read('assets', file);
+const image = (name) =>
+  'data:image/png;base64,' + readFileSync(join(__dirname, 'src', name + '.png')).toString('base64');
+const css = ['styles', 'bench', 'student', 'atlas', 'lab', 'sky'];
+const js = [
+  'icons',
+  'questions',
+  'assembly',
+  'motors',
+  'mechanics',
+  'orbit',
+  'fields',
+  'physics',
+  'timeline',
+  'objects',
+  'tools',
+  'rigs',
+  'examples',
+  'flight',
+  'camera',
+  'figures',
+  'lab-drawing',
+  'printing',
+  'field-ink',
+  'diagram',
+  'inspector',
+  'drive-editor',
+  'editor',
+  'dialogue',
+  'panel',
+  'game',
+  'timing',
+  'workspace',
+  'lab',
+  'navigator',
+  'celestial-art',
+  'horizon',
+  'debris',
+  'singularity',
+  'sky',
+  'atlas',
+];
+const fonts = ['myeongjo', 'pen', 'pretendard'].map((name) => asset(name + '.txt')).join('\n');
+const document = src('index.html')
+  .replace('/*FONTS*/', () => asset('fonts.css'))
+  .replace('/*CSS*/', () => css.map((name) => src(name + '.css')).join('\n'))
+  .replace('/*SCRIPTS*/', () => js.map((name) => src(name + '.js')).join('\n'))
+  .replace('/*JEONGSEOK*/', () => image('jeongseok'))
+  .replace('/*CLASSROOM*/', () => image('classroom'))
+  .replace('</head>', () => '<script>' + asset('planck.min.js') + '\n</script></head>')
+  .replace('</body>', () => '<!-- Font licenses\n' + fonts + '-->\n</body>');
+const output = join(__dirname, 'dist');
+mkdirSync(output, { recursive: true });
+writeFileSync(join(output, 'index.html'), document);
+console.log('dist/index.html');

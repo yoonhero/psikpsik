@@ -1,0 +1,108 @@
+#skyChart {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: none;
+}
+#plate.chart #tracking,
+#plate.chart #coordinateNote,
+#plate.chart::before,
+#plate.chart::after,
+.beyond #terrain,
+.beyond #plane,
+.beyond #ruler,
+.beyond #tracking {
+  display: none;
+}
+#skyChart text {
+  font: 400 20px var(--serif);
+  text-anchor: middle;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+#skyChart .planetName {
+  font: 700 18px var(--serif);
+  stroke-width: 8;
+}
+#skyChart .tag {
+  font: italic 21px var(--serif);
+}
+#skyChart .legend,
+#skyChart .value,
+#skyChart .premise {
+  text-anchor: start;
+  font: 400 19px var(--serif);
+}
+#skyChart .legend {
+  font: 500 15px var(--sans);
+}
+#skyChart .premise {
+  font: 400 17px var(--serif);
+}
+#skyChart .scrawl {
+  font: 400 31px var(--pen);
+  fill: var(--red);
+  stroke-width: 7;
+}
+#skyChart .red {
+  fill: var(--red);
+}
+#skyChart [data-landing]:focus-visible circle {
+  stroke: var(--red);
+  stroke-width: 2;
+}
+#skyChart [data-landing] {
+  cursor: pointer;
+}
+#skyChart [data-landing]:hover circle {
+  stroke: var(--red);
+  stroke-width: 1.6;
+  stroke-dasharray: 6 5;
+}
+@media (max-width: 670px) and (orientation: portrait) {
+  #skyChart .legend,
+  #skyChart .value {
+    font-size: 21px;
+  }
+  #skyChart .scrawl {
+    font-size: 27px;
+  }
+  #skyChart .tag {
+    font-size: 24px;
+  }
+}
+
+#sink {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 12;
+  touch-action: none;
+}
+#workbench.falling .sheet {
+  animation: none;
+}
+#workbench.falling #filmline {
+  position: relative;
+  z-index: 13;
+  filter: invert(var(--negative, 0));
+}
+#workbench.falling #filmline #skip.solid {
+  background: transparent;
+  border: 1px solid;
+  color: var(--ink);
+}
+#workbench.falling #filmline :is(#rates, #kickMark) {
+  filter: invert(var(--negative, 0));
+}
+
+#plate.chart #diagram :is([data-ball], #shadow, #tags, #motion, #impact) {
+  visibility: hidden;
+}

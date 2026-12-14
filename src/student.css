@@ -1,0 +1,433 @@
+/* A wider establishing panel, then a closer cut. Lettering never moves
+   between the first and last character on a line. */
+#reaction {
+  padding: 16px 3.9vw;
+  animation: emerge 0.24s ease-out;
+}
+.stage {
+  width: min(1090px, 92vw, calc((100svh - 185px) * 2.02));
+  container-type: inline-size;
+}
+#say {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.02;
+  isolation: isolate;
+  overflow: hidden;
+  border: 2.3px solid #121212;
+  background: #fff;
+  white-space: normal;
+  color: #121212;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+#say:active {
+  transform: none;
+}
+#say.done {
+  cursor: default;
+}
+#say > * {
+  pointer-events: none;
+}
+.room,
+.portrait,
+.screentone,
+.actor,
+#accents,
+.balloon {
+  position: absolute;
+  display: block;
+}
+.room {
+  inset: 0;
+  background: url('/*CLASSROOM*/') left bottom / cover no-repeat;
+  transform-origin: 20% 60%;
+  mask-image: linear-gradient(90deg, black 52%, transparent 77%);
+}
+.screentone {
+  inset: 0;
+  background: radial-gradient(circle, #262626 0.75px, transparent 0.9px) 0 0/4px 4px;
+  opacity: 0;
+  mask-image: linear-gradient(140deg, #000 5%, transparent 49%);
+}
+.portrait {
+  width: 47.4%;
+  aspect-ratio: 1;
+  bottom: -1.7%;
+  right: 0;
+}
+.portrait::before {
+  content: '';
+  position: absolute;
+  inset: -9%;
+  background:
+    radial-gradient(ellipse 43% 47% at 50% 40%, #fff 56%, transparent 93%),
+    radial-gradient(ellipse 58% 51% at 50% 100%, #fff 76%, transparent 98%);
+}
+.actor,
+#accents {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 37%;
+}
+.actor {
+  mix-blend-mode: multiply;
+  background: #fff url('/*JEONGSEOK*/') no-repeat 0 0/300% 200%;
+  clip-path: polygon(17% 0.35%, 90% 0.35%, 90% 52%, 99% 61%, 99% 98.7%, 0.8% 98.7%, 0.8% 55%, 16% 53%);
+}
+.actor[data-mood='normal'] {
+  background-position: 0 0;
+}
+.actor[data-mood='smug'] {
+  background-position: 50% 0;
+}
+.actor[data-mood='shock'] {
+  background-position: 100% 0;
+}
+.actor[data-mood='annoyed'] {
+  background-position: 0 100%;
+}
+.actor[data-mood='happy'] {
+  background-position: 50% 100%;
+}
+.actor[data-mood='confused'] {
+  background-position: 100% 100%;
+}
+.actor[data-mood='happy'],
+.actor[data-mood='confused'] {
+  clip-path: polygon(9% 0.35%, 90% 0.35%, 90% 52%, 99.4% 58%, 99.4% 98.7%, 0.8% 98.7%, 0.8% 55%, 9% 53%);
+}
+#accents {
+  overflow: visible;
+}
+#accents .rays {
+  opacity: 0.85;
+}
+#say[data-cut='near'] .portrait {
+  width: 55%;
+  bottom: -14.9%;
+  right: -4.3%;
+}
+#say[data-cut='near'] .room {
+  background-size: 110% auto;
+  mask-image: linear-gradient(90deg, black 39%, transparent 59%);
+}
+#say[data-pose='shock'] .room {
+  opacity: 0.27;
+}
+#say[data-pose='annoyed'] .room {
+  opacity: 0.54;
+}
+#say[data-pose='shock'] .screentone,
+#say[data-pose='annoyed'] .screentone {
+  opacity: 0.45;
+}
+#say[data-pose='annoyed'] #accents .rays {
+  opacity: 0.34;
+}
+.balloon {
+  left: 17%;
+  top: 11%;
+  width: 40%;
+  height: 49%;
+  display: grid;
+  place-items: center;
+  padding-right: 4%;
+  transform-origin: 85% 62%;
+}
+#say[data-cut='near'] .balloon {
+  left: 13.5%;
+  top: 13%;
+  width: 41%;
+}
+.balloon svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #fff;
+  stroke: #161616;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+.balloon .down {
+  display: none;
+}
+#speech {
+  position: relative;
+  display: block;
+  width: 79%;
+  color: #111;
+  font: 500 clamp(16px, 2.43cqw, 27px)/1.48 var(--sans);
+  letter-spacing: -0.032em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  white-space: pre-line;
+}
+#say[data-pose='shock'] #speech {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.belowComic {
+  min-height: 146px;
+}
+#advance,
+#marksheet,
+.nextActions,
+#comparison,
+#advance button,
+.nextActions button {
+  display: flex;
+  align-items: center;
+}
+#advance {
+  justify-content: space-between;
+  padding: 15px 1px 0;
+}
+#advance span {
+  font: 400 26px var(--pen);
+  transform: rotate(-3deg);
+  color: #444;
+}
+#advance button {
+  font-size: 16px;
+  gap: 9px;
+  padding: 12px 2px 12px 24px;
+}
+#advance svg {
+  width: 14px;
+  height: 14px;
+}
+#marksheet {
+  justify-content: space-between;
+  gap: 3%;
+  height: 74px;
+  border-bottom: 1px solid;
+}
+#comparison {
+  gap: 4.4cqw;
+  font: 500 16px var(--sans);
+  white-space: nowrap;
+}
+#comparison b {
+  font: 700 22px var(--serif);
+  margin-left: 10px;
+}
+#verdict {
+  position: relative;
+  font: 400 clamp(28px, 4.1cqw, 45px)/1 var(--pen);
+  color: var(--red);
+  transform: rotate(-6deg);
+  white-space: nowrap;
+  animation: checkInk 0.24s ease-out;
+  margin-right: 1%;
+}
+#verdict::after {
+  content: '';
+  position: absolute;
+  left: -6%;
+  right: -7%;
+  bottom: -3px;
+  height: 5px;
+  border-top: 2px solid;
+  border-radius: 50%;
+  transform: rotate(-2deg);
+}
+.nextActions {
+  gap: 32px;
+  margin-top: 14px;
+}
+.nextActions button {
+  font-size: 16px;
+  gap: 6px;
+  min-height: 42px;
+}
+.nextActions svg {
+  width: 18px;
+  height: 18px;
+}
+.nextActions button:not(.solid):hover {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.nextActions .solid {
+  font-size: 17px;
+  margin-left: auto;
+  padding: 13px 26px;
+}
+@keyframes checkInk {
+  from {
+    opacity: 0.15;
+    transform: rotate(-10deg) scale(1.13);
+  }
+}
+@media (orientation: portrait), (min-height: 596px) and (max-width: 740px) {
+  #reaction {
+    padding: 14px 3.7vw max(14px, env(safe-area-inset-bottom));
+  }
+  .stage {
+    width: min(92.6vw, 685px, calc((100svh - 176px) * 0.87));
+  }
+  #say {
+    aspect-ratio: auto;
+    height: min(152cqw, calc(100svh - 180px));
+    border-width: 2px;
+  }
+  .room {
+    bottom: 0;
+    background-position: 11% 25%;
+    background-size: auto 100%;
+    mask-image: linear-gradient(110deg, #000 3%, #111 21%, transparent 55%);
+  }
+  #say[data-cut='near'] .room {
+    background-position: 12% 55%;
+    background-size: auto 111%;
+    mask-image: linear-gradient(121deg, #000 3%, #111 15%, transparent 52%);
+  }
+  .portrait {
+    width: auto;
+    height: 72%;
+    right: -2.7%;
+    bottom: -1.8%;
+  }
+  #say[data-cut='near'] .portrait {
+    width: auto;
+    height: 81%;
+    bottom: -10.5%;
+    right: -8.5%;
+  }
+  .balloon,
+  #say[data-cut='near'] .balloon {
+    left: 10%;
+    top: 2.45%;
+    width: 79%;
+    height: 29%;
+    padding-right: 0;
+    transform-origin: 62% 82%;
+  }
+  .balloon .down {
+    display: block;
+  }
+  .balloon .across {
+    display: none;
+  }
+  .balloon svg {
+    stroke-width: 1.55;
+  }
+  #speech {
+    top: -6.6%;
+    width: 79%;
+    font-size: clamp(15px, 5.35cqw, 27px);
+    line-height: 1.42;
+  }
+  .belowComic {
+    min-height: 136px;
+  }
+  #comparison {
+    gap: 4.7cqw;
+    font-size: clamp(12px, 3.5cqw, 17px);
+  }
+  #comparison b {
+    margin: 4px 0 0;
+    display: block;
+    font-size: clamp(14px, 4.45cqw, 21px);
+  }
+  #verdict {
+    font-size: clamp(19px, 6.8cqw, 37px);
+  }
+  .nextActions {
+    gap: 5cqw;
+    margin-top: 10px;
+  }
+  .nextActions button {
+    font-size: clamp(14px, 3.7cqw, 17px);
+  }
+  .nextActions .solid {
+    padding: 10px 4cqw;
+    font-size: clamp(14px, 3.7cqw, 17px);
+  }
+  .nextActions i {
+    display: none;
+  }
+  #advance {
+    padding-top: 6px;
+  }
+  #advance span {
+    font-size: clamp(21px, 6cqw, 29px);
+  }
+  #advance button {
+    font-size: clamp(14px, 4cqw, 17px);
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  #comparison {
+    gap: 3cqw;
+  }
+  #speech {
+    font-size: 5.1cqw;
+  }
+  #marksheet {
+    height: 66px;
+  }
+}
+@media (max-height: 595px) and (orientation: landscape) {
+  #reaction {
+    padding: 6px 3vw;
+  }
+  .stage {
+    width: min(94vw, (100svh - 75px) * 2.02);
+  }
+  .belowComic {
+    min-height: 58px;
+  }
+  #endline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 58px;
+  }
+  #marksheet {
+    border: none;
+    height: auto;
+    gap: 2.2cqw;
+  }
+  #comparison {
+    font-size: 12px;
+    gap: 2.3cqw;
+  }
+  #comparison b {
+    font-size: 14px;
+    display: block;
+    margin: 3px 0 0;
+  }
+  #verdict {
+    font-size: clamp(17px, 3.3cqw, 27px);
+  }
+  .nextActions {
+    margin: 0;
+    gap: 2cqw;
+  }
+  .nextActions button,
+  .nextActions .solid {
+    font-size: 12px;
+    min-height: 34px;
+  }
+  .nextActions .solid {
+    padding: 8px 12px;
+  }
+  .nextActions i {
+    display: none;
+  }
+  #speech {
+    font-size: clamp(13px, 2.65cqw, 17px);
+  }
+  #advance {
+    padding-top: 3px;
+  }
+}
