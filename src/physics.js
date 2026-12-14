@@ -63,7 +63,11 @@ const Physics = (() => {
       }
       groups.push({ x1, x2, y1, y2, start, end });
     }
-    brushCache.set(points, { length: points.length, groups });
+    const [a, b] = [points[0], points.at(-1)];
+    const straight = points.length >= 2 && points.every(([x, y]) =>
+      distanceSquared(x, y, a[0], a[1], b[0], b[1]) < EPS,
+    );
+    brushCache.set(points, { length: points.length, groups, straight });
     return groups;
   }
   function insideStroke({ points, size = 0.96 }, x, y) {
@@ -96,6 +100,12 @@ const Physics = (() => {
       disk.push([r * Math.cos(a), r * Math.sin(a)]);
     }
   }
+  // For a straight strip away from its ends, integrate the circular
+  // segment exactly. Thin strips otherwise alias the fixed sample points.
+  function diskBelow(y) {
+    const t = Math.max(-1, Math.min(1, y / radius));
+    return 0.5 + (Math.asin(t) + t * Math.sqrt(1 - t * t)) / Math.PI;
+  }
   function sandFraction(strokes, x, y) {
     let full = 0;
     const partial = [];
@@ -123,6 +133,25 @@ const Physics = (() => {
       else partial.push(stroke);
     }
     if (!partial.length || full >= 1) return full;
+    // Deduplicate identical bands even if an overpainted stroke is reversed
+    // or contains more intermediate samples than the original.
+    const { points, size = 0.96 } = partial[0];
+    const [ax, ay] = points[0], [bx, by] = points.at(-1);
+    const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy);
+    if (d >= 2 * radius && brushCache.get(points).straight) {
+      const along = ((x - ax) * dx + (y - ay) * dy) / d;
+      const same = (a, b) => a[0] === ax && a[1] === ay && b[0] === bx && b[1] === by;
+      const uniform = partial.every((o) => {
+        const a = o.points[0], b = o.points.at(-1);
+        return (o.size ?? 0.96) === size && brushCache.get(o.points).straight && (same(a, b) || same(b, a));
+      });
+      if (uniform && along >= radius && along <= d - radius) {
+        const across = ((y - ay) * dx - (x - ax) * dy) / d;
+        const area = diskBelow(size / 2 - across) - diskBelow(-size / 2 - across);
+        const peak = partial.reduce((max, o) => Math.max(max, o.strength), full);
+        return full + (peak - full) * area;
+      }
+    }
     let sum = 0;
     for (const [dx, dy] of disk) sum += Math.max(full, coverage(partial, x + dx, y + dy));
     return sum / disk.length;
@@ -132,7 +161,7 @@ const Physics = (() => {
   // deliberately ignore forces below the visible scale. Integration does not.
   const airArea = 0.5 * 1.2 * 0.47 * Math.PI * radius * radius;
   const flow = {};
-  function fieldAt(world, p, out = {}, screens, nozzles) {
+  function fieldAt(world, p, out = {}, screens, nozzles, fixed) {
     let fx = 0,
       fy = 0,
       wind = false,
@@ -156,7 +185,8 @@ const Physics = (() => {
       fy += dy * k;
       if (k * k * d2 > 0.0025) magnet = true;
     }
-    const fill = world.sand?.length ? sandFraction(world.sand, p.x, p.y) : 0;
+    const layers = fixed ?? world.sand?.filter((o) => o.fixed);
+    const fill = layers?.length ? sandFraction(layers, p.x, p.y) : 0;
     let drag = 0;
     if (fill) {
       // Smooth low-speed friction plus inertial drag. F · v <= 0.
@@ -164,6 +194,13 @@ const Physics = (() => {
       drag = fill * (4.5 / Math.hypot(0.24, speed) + 0.54 * speed);
       fx -= drag * (p.vx ?? 0);
       fy -= drag * (p.vy ?? 0);
+    }
+    // Grain impulses already act on the body. Only include their tick-average
+    // force here for the public vector readout, never integrate it twice.
+    out.grainContact = !fixed && !!(p.sandFx || p.sandFy);
+    if (out.grainContact) {
+      fx += p.sandFx;
+      fy += p.sandFy;
     }
     out.fx = fx;
     out.fy = fy;
@@ -451,10 +488,11 @@ const Physics = (() => {
   function create(level, world) {
     const { h, span, n = 1, kind, g = G, groundE = 1, free = false } = level;
     const l = Assembly.design(level);
-    // A bare motor and bar is a complete experiment. Use its centre for
-    // the view only, without putting an invisible mass in the simulation.
+    // A bar or sand can run alone. Give the camera an origin without
+    // adding a hidden ball to the simulation.
     const firstRod = world.lines?.find((o) => o.kind === 'rod');
-    const origin = l.balls[0] ?? Assembly.between(...Objects.ends(firstRod), 0.5);
+    const [x, y] = world.sand?.[0]?.points[0] ?? [0, 0];
+    const origin = l.balls[0] ?? (firstRod ? Assembly.between(...Objects.ends(firstRod), 0.5) : { x, y });
     const particles = l.balls.map((p) => {
       const [u, w] = axis(p.angle);
       return { id: p.id, x: p.x, y: p.y, vx: p.v * u, vy: p.v * w };
@@ -591,6 +629,8 @@ const Physics = (() => {
       return false;
     }
     const devices = { lines: new Map(), springs: new Map() };
+    const sand = Granular.create(l, world, s, set, devices);
+    sand.sync();
     const geometry = {
       lines: ['kind', 'x1', 'y1', 'x2', 'y2', 'bend', 'pivot'],
       springs: ['x', 'y', 'angle', 'length'],
@@ -890,7 +930,7 @@ const Physics = (() => {
       }
       s.rotors = poses;
       if (!origin.id) {
-        const pose = poses[firstRod.id] ?? Object.values(poses)[0];
+        const pose = poses[firstRod?.id] ?? Object.values(poses)[0];
         if (pose) {
           s.x = pose.x;
           s.y = pose.y;
@@ -947,7 +987,7 @@ const Physics = (() => {
         }
       }
       for (const item of set.subjects) {
-        const { fx, fy, wind, magnet, drag } = fieldAt(world, item.p, applied, screens, nozzles);
+        const { fx, fy, wind, magnet, drag } = fieldAt(world, item.p, applied, screens, nozzles, sand.fixed);
         if (wind) s.windUsed = true;
         item.p.sand = applied.sand;
         if (magnet) s.magnetUsed = true;
@@ -971,6 +1011,8 @@ const Physics = (() => {
       if (s.sky?.ink) return orbit.absorb(++tick);
       sync('lines', segment);
       sync('springs', spring);
+      for (const { p } of set.subjects) p.sandFx = p.sandFy = 0;
+      sand.sync();
       nozzles = world.fans?.filter((f) => f.power).map(Air.nozzle) ?? [];
       if (world.fans?.length) {
         const distance = {};
@@ -1023,9 +1065,17 @@ const Physics = (() => {
           speed,
           wing.base.getLinearVelocity().length() + Math.abs(wing.base.getAngularVelocity()) * wing.half,
         );
-      const substeps = Math.max(6, Math.ceil((speed * dt) / (jointMotion ? 0.0018 : 0.005)));
+      const slices = sand.count ? sand.subdivisions(dt) : 1;
+      const substeps = Math.max(6, slices, Math.ceil((speed * dt) / (jointMotion ? 0.0018 : 0.005)));
       stepSize = dt / substeps;
+      // Resolve fast grain and ball motion on subdivisions of the same
+      // input clock. Gravity-driven piles need finer steps to limit compression.
+      const stride = Math.floor(substeps / slices);
       for (let i = 0; i < substeps; i++) {
+        if (sand.count && i % stride === 0) {
+          if (swinging.length) readRotors(true);
+          sand.advance(Math.min(stride, substeps - i) * stepSize, nozzles);
+        }
         forces();
         top = false;
         engine.step(stepSize, 12, 6);
@@ -1046,6 +1096,7 @@ const Physics = (() => {
           if (set.rods.length || level.duration) set.measure(stepSize);
         }
         if (s.done) {
+          if (sand.count) sand.snapshot();
           measureFlight();
           readRotors();
           return;
@@ -1053,6 +1104,7 @@ const Physics = (() => {
         idle = s.onTable && Math.abs(s.vx) < 0.0001 ? idle + stepSize : 0;
         if (!free && !set.b && idle >= 0.7) return stop('table');
       }
+      if (sand.count) sand.snapshot();
       readRotors();
       tick++;
       measureFlight();

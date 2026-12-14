@@ -6,9 +6,9 @@ const Occlusion = (() => {
   function screens(l, w, s, points) {
     const edges = [],
       balls = [];
-    const edge = (x, y, X, Y, r = 0, owner) => {
+    const edge = (x, y, X, Y, r = 0, owner, plate = false) => {
       const d = Math.hypot(X - x, Y - y);
-      if (d) edges.push({ x, y, X, Y, u: (X - x) / d, v: (Y - y) / d, d, r, owner });
+      if (d) edges.push({ x, y, X, Y, u: (X - x) / d, v: (Y - y) / d, d, r, owner, plate });
     };
     const R = Physics.radius;
     if (!l.plan) {
@@ -45,7 +45,8 @@ const Occlusion = (() => {
         h = Physics.shaft;
       // Follow the outside of the two flat end plates and telescoping sleeve.
       function face(x, y, X, Y) {
-        edge(o.x + u * x - v * y, o.y + v * x + u * y, o.x + u * X - v * Y, o.y + v * X + u * Y, 0, o);
+        const plate = Math.min(x, X) >= d - c;
+        edge(o.x + u * x - v * y, o.y + v * x + u * y, o.x + u * X - v * Y, o.y + v * X + u * Y, 0, o, plate);
       }
       face(0, -W, 0, W);
       face(d, -W, d, W);

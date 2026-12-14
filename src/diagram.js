@@ -340,6 +340,7 @@ const Plate = (() => {
     const stamp = JSON.stringify([
       ...Objects.stripKeys.map((k) => world[k]),
       world.sand,
+      sim?.grainBrushes,
       world.patches,
       [...ids],
       ids.size ? screenScale() : 0,
@@ -354,7 +355,9 @@ const Plate = (() => {
         world[key]
           .map(
             (s, i) =>
-              `<g data-rig="${key}" data-id="${s.id}" data-index="${i}">${strokeArt(s, ids.has(s.id), key === 'patches')}</g>`,
+              mode === 'film' && key === 'sand' && !s.fixed && sim?.grainBrushes?.includes(s.id)
+                ? ''
+                : `<g data-rig="${key}" data-id="${s.id}" data-index="${i}">${strokeArt(s, ids.has(s.id), key === 'patches')}</g>`,
           )
           .join(''),
       )
@@ -903,8 +906,15 @@ const Plate = (() => {
     }
     return '';
   }
+  function drawGrains(state) {
+    const grains = svg.querySelector('#grains');
+    if (grains.childElementCount || state?.grains?.length)
+      grains.innerHTML = FieldInk.grains(state, scale, X, Y);
+  }
   function frame(state, trace, track) {
+    const brushesChanged = sim?.grainBrushes !== state.grainBrushes;
     sim = state;
+    if (brushesChanged) materials(Editor.ids);
     const x = X(state.x),
       y = Y(state.y);
     const points = run.points(state),
@@ -976,9 +986,7 @@ const Plate = (() => {
     renderApparatus(state);
     for (const update of moving) update(state);
     cast(points, state);
-    const grains = svg.querySelector('#grains');
-    if (grains.childElementCount || world.sand.length)
-      grains.innerHTML = FieldInk.grains(points, scale, X, Y);
+    drawGrains(state);
     contactFlash(state);
     const directions = svg.querySelector('#directions');
     if (directions.ink !== tips) {
@@ -1113,6 +1121,7 @@ const Plate = (() => {
   function sync(state, ids) {
     sim = state;
     materials(ids);
+    if (state) drawGrains(state);
     devices(ids);
     if (level.free && mode === 'edit') drawMatter();
     else cast(run.points(state), state);

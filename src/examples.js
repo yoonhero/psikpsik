@@ -84,5 +84,31 @@ function practiceExamples() {
       Assembly.paper({ h: 0, g: 0, plan: true, balls: [Assembly.ball('A', 0.5, 3.1, 1, 12)] }),
       { springs: [{ x: 204.43, y: 3.1, angle: 180, length: 3.5, k: 400 }] },
     ),
+    preset(
+      '모래시계',
+      '<path d="M34 5H86L64 31 86 59H34L56 31Z"/>' +
+        '<path fill="#957543" stroke="none" d="M44 13H76L60 32ZM41 56L60 49 79 56Z"/>' +
+        '<path d="M60 31V48" stroke-dasharray="1 3"/>',
+      Assembly.paper({ h: 0, balls: [] }),
+      {
+        lines: [
+          line(2, 7, 4.55, 3.5), line(8, 7, 5.45, 3.5),
+          line(4.55, 3.5, 2, -0.3), line(5.45, 3.5, 8, -0.3),
+          line(2, -0.3, 8, -0.3), line(2, 7, 8, 7),
+        ],
+        sand: [{ points: [[4, 5.95], [6, 5.95]], size: 1.45, strength: 1, fixed: false }],
+      },
+    ),
+    preset(
+      '바람에 날리는 모래',
+      `<g transform="translate(21 45) rotate(-26) scale(.6)">${fanRig(24, 0, false)}</g>` +
+        '<path d="M9 57H111M39 51Q69 5 99 43M43 48Q77 14 93 49" stroke-dasharray="1 4" stroke-width="3"/>',
+      Assembly.paper({ h: 0, balls: [] }),
+      {
+        fans: [{ x: 0, y: 0.05, angle: 24, width: 2.5, power: 26 }],
+        sand: [{ points: [[1, 0.4], [2.5, 0.4]], size: 1.25, strength: 0.6, fixed: false }],
+        lines: [line(12, -0.3, 12, 3)],
+      },
+    ),
   ];
 }

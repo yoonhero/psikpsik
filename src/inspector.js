@@ -78,15 +78,15 @@ const toolList = {
   sand: {
     name: '모래',
     art: 'sand',
-    tip: '느려질 곳에 자유롭게 칠하기',
-    help: '공이 깊이 들어갈수록 저항이 커집니다.',
+    tip: '모래를 칠하고 중력과 바람으로 움직이기',
+    help: '재생하면 알갱이가 떨어집니다. 고정하면 공을 감속시킵니다.',
     field: 'strength',
     label: '밀도',
     min: 1,
     max: 100,
     step: 1,
     unit: '%',
-    defaults: { strength: 0.55, size: 0.96 },
+    defaults: { strength: 0.55, size: 0.96, fixed: false },
   },
   kick: {
     name: '튕기기',
@@ -264,7 +264,10 @@ const Inspector = (() => {
         : null;
     let caption = '',
       title = '';
-    if (other) caption = other.name + (other.id ? ' 선택' : ' 추가');
+    if (key === 'sand' && o) {
+      caption = o.fixed ? '고정 풀기' : '고정하기';
+      title = o.fixed ? '움직이는 모래로 바꾸기' : '고정 저항층으로 바꾸기';
+    } else if (other) caption = other.name + (other.id ? ' 선택' : ' 추가');
     else if (key === 'magnets') {
       caption = o.force > 0 ? '당김 ⇄' : '밀기 ⇄';
       title = o.force > 0 ? '밀어내기로 전환' : '끌어당기기로 전환';

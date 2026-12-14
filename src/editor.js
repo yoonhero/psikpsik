@@ -392,6 +392,7 @@ const Editor = (() => {
           changed(layer.key);
           break;
         }
+        if (k === 'sand') set('fixed', o.fixed ? 0 : 1);
         if (k === 'fans') set('power', o.power ? 0 : o.lastPower || 14);
         if (k === 'magnets') set('force', -o.force);
         if (k === 'motors' && s) {
@@ -857,7 +858,20 @@ const Editor = (() => {
       const a = run.world[k],
         i = a.indexOf(entry.item);
       if (i < 0) return;
-      if (Objects.brush(k)) {
+      if (k === 'sand' && !a[i].fixed && run.sim?.grainIds?.includes(a[i].id)) {
+        // Erase where the grains are now, without respawning the rest of the stroke.
+        const { grains, grainIds, grainKeys } = run.sim;
+        const erased = { ...a[i].erased };
+        let remaining = 0;
+        for (let j = 0; j < grainIds.length; j++) {
+          if (grainIds[j] !== a[i].id || erased[grainKeys[j]]) continue;
+          if (Math.hypot(grains[2 * j] - p.x, grains[2 * j + 1] - p.y) <= 0.32)
+            erased[grainKeys[j]] = true;
+          else remaining++;
+        }
+        if (remaining) a[i].erased = erased;
+        else a.splice(i, 1);
+      } else if (Objects.brush(k)) {
         const stroke = a[i],
           parts = [];
         let piece = [];

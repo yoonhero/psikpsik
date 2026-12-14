@@ -1,16 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const { Experiment, Physics, Assembly } = require('./test-env.cjs');
-const fs = require('node:fs');
-const examples = Function(
-  'Assembly',
-  'Experiment',
-  'Physics',
-  fs.readFileSync(__dirname + '/../src/rigs.js', 'utf8') +
-    '\n' +
-    fs.readFileSync(__dirname + '/../src/examples.js', 'utf8') +
-    '\nreturn practiceExamples()',
-)(Assembly, Experiment, Physics);
+const { Experiment, Physics, practiceExamples } = require('./test-env.cjs');
+const examples = practiceExamples();
 for (const [index, s] of examples.entries())
   test('example ' + s.name, () => {
     assert(Physics.canStart(s.level, s.world));

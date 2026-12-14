@@ -28,7 +28,8 @@ class Experiment {
     this.impacts = [];
   }
   get playable() {
-    return !this.level.free || this.level.balls.length > 0 || this.world.lines.some((o) => o.kind === 'rod');
+    return !this.level.free || this.level.balls.length > 0 ||
+      this.world.lines.some((o) => o.kind === 'rod') || this.world.sand.some((o) => !o.fixed);
   }
   get ball() {
     return this.sim ?? Physics.startPoint(this.level);

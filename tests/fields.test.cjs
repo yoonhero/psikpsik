@@ -38,8 +38,9 @@ test('a fixed magnet exchanges kinetic and potential energy, without net angular
     near((s.x - 1.5) * s.vy - (s.y - 1.5) * s.vx, 12, 0.00001);
   }
 });
-test('granular drag accounts for disk area, density and velocity, and cannot do positive work', () => {
+test('fixed granular drag accounts for disk area, density and velocity, and cannot do positive work', () => {
   const stroke = {
+    fixed: true,
     size: 2,
     points: [
       [-10, 0],
@@ -72,6 +73,7 @@ test('crossing a painted band: a heavy ball pushes through and a dense long patc
     const s = Physics.create(l, {
       sand: [
         {
+          fixed: true,
           size: 1,
           points: [
             [2, offset],
@@ -81,7 +83,7 @@ test('crossing a painted band: a heavy ball pushes through and a dense long patc
         },
       ],
     });
-    for (let i = 0; i < 960; i++) {
+    for (let i = 0; i < 2 / Physics.dt; i++) {
       const v = s.vx;
       s.step();
       assert(s.vx <= v + 1e-10 && s.vx >= 0);
@@ -98,6 +100,21 @@ test('crossing a painted band: a heavy ball pushes through and a dense long patc
   assert(light.vx < 8 && light.vx > deep.vx);
   assert(graze.vx > deep.vx && graze.vx < 8 && heavy.vx > deep.vx);
   assert(buried.x < 4 && buried.vx < 0.00001);
+});
+test('a falling ball in a uniform sand field approaches the drag–weight balance', () => {
+  for (const [mass, strength] of [[1, 1], [1, 0.5], [2, 1], [0.2, 1]]) {
+    const level = A.paper({ h: 0, g: 10, flat: true, balls: [A.ball('A', 0, 20, mass)] });
+    const s = Physics.create(level, { sand: [{ fixed: true, points: [[0, 0], [0, 21]], size: 2, strength }] });
+    for (let i = 0; i < 3 / Physics.dt; i++) {
+      const vy = s.vy;
+      s.step();
+      assert(s.vy <= vy + 1e-10);
+    }
+    assert(s.y > Physics.radius && s.vy < 0);
+    const v = -s.vy;
+    const resistance = strength * (4.5 * v / Math.hypot(0.24, v) + 0.54 * v ** 2);
+    near(resistance, mass * level.g, 0.001 * mass * level.g);
+  }
 });
 const fan = { id: 1, x: 0, y: 0, angle: 0, width: 1.4, power: 18 };
 test('jet speed halves at b, decays downstream, spreads and produces zero drag at matching velocity', () => {
@@ -174,10 +191,11 @@ test('one second sand trial matches the printed measurements for empty, grazing 
     [0, 0, 1, 8],
     [0.2, 0, 1, 6.2974],
     [0.8, 0, 1, 2.3843],
-    [0.8, 0.6, 1, 5.9188],
+    [0.8, 0.6, 1, 5.9262],
     [0.8, 0, 2, 4.8481],
   ]) {
     const stroke = {
+      fixed: true,
       size: 1,
       points: [
         [2, height],

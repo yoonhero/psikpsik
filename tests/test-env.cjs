@@ -7,14 +7,18 @@ const code = [
   'mechanics',
   'orbit',
   'fields',
+  'granular',
   'physics',
   'timeline',
   'objects',
   'printing',
+  'rigs',
+  'examples',
 ]
   .map((name) => fs.readFileSync(path.join(__dirname, '..', 'src/' + name + '.js'), 'utf8'))
   .join('\n');
 const {
+  practiceExamples,
   Experiment,
   Physics,
   questions,
@@ -30,7 +34,7 @@ const {
 } = Function(
   'planck',
   code +
-    '\nreturn {Experiment,Physics,questions,Mechanics,Assembly,Orbit,Motors,Printing,Air,Occlusion,Magnet,Routes}',
+    '\nreturn {practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Orbit,Motors,Printing,Air,Occlusion,Magnet,Routes}',
 )(require('../assets/planck.min.js'));
 const q = { m: 1, v: 8, h: 5, n: 1, span: 14, kind: 'range', unit: 'm', answers: [4, 6, 8, 10, 12] };
 const spring = { id: 1, x: 7, y: -0.43, angle: 90, length: 2, k: 240 };
@@ -41,6 +45,7 @@ function edit(r, fn) {
   r.change();
 }
 module.exports = {
+  practiceExamples,
   Experiment,
   Physics,
   questions,

@@ -369,7 +369,7 @@ test('a half-covered ball samples both sides of a stroke and takes strongest den
       ],
       strength: 1,
     },
-  ];
+  ].map((stroke) => ({ ...stroke, fixed: true }));
   const run = advance(create(time, { sand }), 0.2);
   assert.equal(run.sandUsed, true);
   const lower = advance(create(time, { sand: [sand[0]] }), 0.2);

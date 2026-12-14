@@ -182,6 +182,9 @@ const Workspace = (() => {
     }
     try {
       entries = JSON.parse(localStorage.getItem(collectionKey()) || '[]');
+      // Saved brushes from before moving grains represented fixed resistance.
+      for (const entry of entries)
+        for (const stroke of entry.world.sand ?? []) stroke.fixed ??= true;
     } catch {
       entries = [];
     }

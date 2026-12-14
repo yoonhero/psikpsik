@@ -15,6 +15,7 @@ const js = [
   'mechanics',
   'orbit',
   'fields',
+  'granular',
   'physics',
   'timeline',
   'objects',

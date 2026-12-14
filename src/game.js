@@ -253,7 +253,9 @@ function updateTransport() {
   const meter = level.free
     ? watching
       ? watching.id + '　' + velocity(watching) + ' m/s'
-      : 'ω = ' + decimal(s.angularSpeed ?? 0) + ' rad/s'
+      : s.grains?.length && !run.world.lines.some((o) => o.kind === 'rod')
+        ? '모래 ' + s.grains.length / 2 + '개'
+        : 'ω = ' + decimal(s.angularSpeed ?? 0) + ' rad/s'
     : level.kind === 'torque'
       ? 'ω = ' + decimal(s.angularSpeed) + ' rad/s'
       : level.kind === 'pulley'
@@ -263,7 +265,7 @@ function updateTransport() {
           : 'v = ' + velocity(s) + ' m/s';
   $('#meter').classList.toggle('measured', s.done);
   textValue($('#meter'), s.done ? (s.stopped ? stopText[s.stopped] : unit(decimal(s.value))) : meter);
-  let reading = '';
+  let reading = s.sandFull ? '모래 최대 ' + Granular.limit + '개' : '';
   if (s.done && level.free) {
     textValue($('#meter'), '실험 끝');
     reading = watching ? '지면 충돌 ' + s.hits.length + '회' : meter;
@@ -309,14 +311,14 @@ function updateTransport() {
   for (const [i, p] of points.entries()) {
     const f = Physics.fieldAt(run.world, p, {}, screens);
     Plate.fieldVector(p, vector ? f : null, i);
-    if ((f.wind || f.magnet || f.drag) && (!source || p === watching)) source = { ...f, id: p.id };
+    if ((f.wind || f.magnet || f.drag || f.grainContact) && (!source || p === watching)) source = { ...f, id: p.id };
   }
   if (!reading && !s.done) {
     if (source) {
       const sources = [
         source.wind ? '바람' : '',
         source.magnet ? '자석' : '',
-        source.drag ? '모래' : '',
+        source.drag || source.grainContact ? '모래' : '',
       ].filter(Boolean);
       reading =
         (b ? source.id + ' · ' : '') +

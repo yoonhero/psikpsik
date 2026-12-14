@@ -156,41 +156,27 @@ const FieldInk = (() => {
     }
     return `<g pointer-events="none" stroke="#242424" fill="none" stroke-linecap="round">${art}</g>`;
   }
-  // Deterministic short paths for kicked-up grains. Emission reads the
-  // sampled position, density and velocity at birth, including during replay.
-  function grains(points, scale, X, Y) {
-    if (!run.world.sand.length || !run.sim || reduced()) return '';
-    let art = '';
-    const now = run.tick;
-    for (let j = 0; j < points.length; j++) {
-      const index = Math.floor((now + 3 * j) / 10);
-      for (let i = Math.max(0, index - 12); i <= index; i++) {
-        const tick = i * 10 - 3 * j;
-        if (tick < 0) continue;
-        const s = run.poses[tick],
-          p = j ? s.others[j - 1] : s;
-        const key = (i + 17) * 23 + j;
-        const v = Math.hypot(p.vx, p.vy);
-        if (v < 0.65 || !p.sand) continue;
-        const age = (now - tick) * Physics.dt,
-          life = 0.105 + 0.14 * noise(key);
-        if (age > life) continue;
-        const k = age / life;
-        for (let m = 0; m < 1 + Math.min(2, p.sand * v * 0.42); m++) {
-          const a = key + 17 * m,
-            side = noise(a + 1) > 0.5 ? 1 : -1;
-          const dx = p.vx / v,
-            dy = p.vy / v;
-          const across = side * (0.27 + 0.18 * noise(a + 2) + age * (0.56 + 2 * noise(a + 4)));
-          const along = 0.26 + age * v * (0.16 + 0.3 * noise(a + 7));
-          const x = p.x + dx * along - dy * across;
-          const y = p.y + dy * along + dx * across - (level.plan ? 0 : 0.5 * (level.g ?? 10) * age * age);
-          if (!level.plan && y < -Physics.radius) continue;
-          art += `<circle cx="${n(X(x))}" cy="${n(Y(y))}" r="${n((0.71 + noise(a + 5)) * (1 - k * k))}" opacity="${n((1 - k * k) * 0.78)}"/>`;
-        }
-      }
+  // Round-capped zero-length strokes draw the solver's actual disks in one
+  // SVG path per brush. Only saved positions are needed when scrubbing.
+  function grains(state, scale, X, Y) {
+    const xy = state?.grains;
+    if (!xy?.length) return '';
+    const paths = new Map();
+    const strokes = new Map(run.world.sand.filter((o) => !o.fixed).map((o) => [o.id, o]));
+    for (let i = 0; i < xy.length; i += 2) {
+      const id = state.grainIds[i / 2];
+      if (!strokes.has(id) || strokes.get(id).erased?.[state.grainKeys[i / 2]]) continue;
+      const d = 'M' + n(X(xy[i])) + ' ' + n(Y(xy[i + 1])) + 'h0';
+      paths.set(id, (paths.get(id) ?? '') + d);
     }
-    return art;
+    const width = 2 * Granular.radius * scale;
+    let art = '';
+    for (const [id, d] of paths) {
+      const stroke = strokes.get(id);
+      const color = Editor.ids.has(id) ? 'var(--red)' : '#463622';
+      art += `<path data-rig="sand" data-id="${Number(id)}" d="${d}" pointer-events="stroke" stroke="${color}" opacity="${n(0.5 + 0.48 * stroke.strength)}"/>`;
+    }
+    return `<g stroke-linecap="round" stroke-width="${n(width * 0.94)}" fill="none">${art}</g>`;
   }
   return { breeze, magnetic, grains };
 })();

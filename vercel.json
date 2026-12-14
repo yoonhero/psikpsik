@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "node --test tests/*.test.cjs && node tests/contact-check.cjs && node build.cjs",
+  "buildCommand": "node --test tests/*.test.cjs && node tests/contact-check.cjs && node tests/sand-check.cjs && node build.cjs",
   "outputDirectory": "dist"
 }
