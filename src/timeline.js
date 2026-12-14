@@ -248,8 +248,8 @@ class Experiment {
     for (const [id, rotation] of Object.entries(this.sim.rotors)) {
       const a = previous.find((l) => l.id === +id),
         b = this.world.lines.find((l) => l.id === +id);
-      if (a && b && ['x1', 'x2', 'y1', 'y2', 'pivot'].every((f) => a[f] === b[f]))
-        keep[id] = a.mass === b.mass ? rotation : { ...rotation, speed: (rotation.speed * a.mass) / b.mass };
+      const motion = Physics.remapRotor(a, b, rotation);
+      if (motion) keep[id] = motion;
     }
     this.sim.rotors = keep;
   }

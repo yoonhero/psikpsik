@@ -10,6 +10,23 @@ const atAngle = (p, angle, length) => ({
 const Objects = (() => {
   const keys = ['lines', 'springs', 'magnets', 'fans', 'sand', 'patches'];
   const brush = (key) => key === 'sand' || key === 'patches';
+  // A board's material and shape survive changing its support. A link
+  // between point masses belongs to Assembly and has no mass of its own.
+  const lineDefaults = { e: 0.8, mu: 0 };
+  const lineMode = (o) => o.kind !== 'rod' ? 'fixed' : o.pivot == null ? 'free' : 'pivot';
+  function withLineMode(o, mode) {
+    if (mode !== 'fixed' && o.bend) return null;
+    const line = { ...lineDefaults, ...o };
+    if (line.pivot != null) line.lastPivot = line.pivot;
+    if (mode !== 'pivot') delete line.pivot;
+    if (mode === 'fixed') delete line.kind;
+    else {
+      line.kind = 'rod';
+      line.mass ??= 1;
+      if (mode === 'pivot') line.pivot = line.lastPivot ?? 0.5;
+    }
+    return line;
+  }
   const stripKeys = ['paint', 'wallGrip', 'groundGrip', 'pads'];
   const stripKey = (k) => stripKeys.includes(k);
   function otherCoating(key, strip, world) {
@@ -120,6 +137,9 @@ const Objects = (() => {
   }
   return {
     keys,
+    lineDefaults,
+    lineMode,
+    withLineMode,
     brush,
     stripKeys,
     stripBounds,

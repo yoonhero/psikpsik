@@ -92,6 +92,7 @@
   gap: 4px;
   white-space: nowrap;
 }
+#lineMode,
 #partBar input,
 #location input,
 #watch select,
@@ -106,6 +107,28 @@
   padding: 4px 2px;
   font: 18px var(--serif);
   text-align: center;
+}
+#lineMode {
+  grid-area: 1 / 2;
+  font: 700 14px var(--sans);
+  min-width: 90px;
+  cursor: pointer;
+}
+@media (max-width: 460px) {
+  #inspector #lineMode {
+    min-width: 76px;
+    font-size: 12px;
+  }
+  #inspector:has(#lineMode:not([hidden])) {
+    column-gap: 3px;
+  }
+  #inspector:has(#lineMode:not([hidden])) #toggle {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  #inspector:has(#lineMode:not([hidden])) #mirror {
+    display: none;
+  }
 }
 #partBar input {
   width: 58px;

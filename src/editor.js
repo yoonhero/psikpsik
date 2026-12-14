@@ -55,8 +55,10 @@ const Editor = (() => {
           ? '굽힘 ' + o.bend + '°'
           : delta(a, b).toFixed(2) + ' m' + (o.mu ? '　μ ' + o.mu.toFixed(2) : ' · ◇ 휘기');
       }
-      if (k === 'lines' && o.kind === 'rod')
-        tip = o.pivot == null ? '자유 막대' : '회전축 ' + Math.round(o.pivot * 100) + '%';
+      if (k === 'lines' && o.kind === 'rod') {
+        const length = delta(...Objects.ends(o)).toFixed(2) + ' m';
+        tip = length + (o.pivot == null ? ' · 반발 ' + decimal(o.e) : ' · 축 위치 ' + Math.round(o.pivot * 100) + '%');
+      }
       if (k === 'motors')
         tip = !o.enabled ? '자유 회전' : o.spin > 0 ? '반시계 방향' : o.spin < 0 ? '시계 방향' : '제동';
       if (k === 'magnets') tip = o.force > 0 ? '당기는 힘' : '밀어내는 힘';
@@ -325,15 +327,35 @@ const Editor = (() => {
         if (s && k === 'motors') select([o.target]);
         break;
       case 'axle':
-        if (s && o.kind === 'rod') {
-          const rod = { ...Physics.pose(o, run.sim) };
-          if (rod.pivot == null) rod.pivot = 0.5;
-          else delete rod.pivot;
-          begin();
-          apply([{ key: 'lines', item: rod }]);
+      case 'lineMode': {
+        if (k !== 'lines' || !o) break;
+        const mode = cmd === 'axle' ? (o.pivot == null ? 'pivot' : 'free') : role;
+        if (mode === Objects.lineMode(o)) break;
+        const next = Objects.withLineMode(s ? Physics.pose(o, run.sim) : o, mode);
+        if (armed && next) {
+          defaults.lines = next;
+          chain = null;
+          Plate.clearGuide();
+          controls();
+          break;
         }
+        const issue = !next ? '휘어진 판은 먼저 펴세요.'
+          : Motors.mounted(level, run.world, o.id) ? '모터를 먼저 분리해 주세요.'
+          : placementIssue([{ key: k, item: next }]);
+        if (issue) {
+          notice(issue, true);
+          controls();
+          break;
+        }
+        begin();
+        apply([{ key: k, item: next }]);
         break;
+      }
       case 'again':
+        if (s?.key === 'lines') {
+          const { e, mu, kind, mass, pivot } = s.item;
+          defaults.lines = { e, mu, kind, mass, pivot };
+        }
         if (s) arm(s.key);
         break;
       case 'chain':
@@ -349,6 +371,7 @@ const Editor = (() => {
         arm('pads');
         break;
       case 'line':
+        defaults.lines = Objects.withLineMode(defaults.lines, 'fixed');
         arm('lines');
         break;
       case 'clear':
@@ -403,7 +426,7 @@ const Editor = (() => {
           if (o.kind === 'rod') DriveEditor.install(o.id, o.pivot ?? 0.5, defaults.motors);
           else if (o.bend) set('bend', 0);
         } else if (k === 'lines') arm('pads');
-        else if (k === 'pads') arm('lines');
+        else if (k === 'pads') command('line');
         break;
     }
     return true;
@@ -439,7 +462,7 @@ const Editor = (() => {
       return;
     }
     if (armed) {
-      defaults[k][field] = v;
+      defaults[k][field] = field === 'pivot' ? v / 100 : v;
       controls();
       return;
     }
@@ -1337,7 +1360,10 @@ const Editor = (() => {
   );
   function placeAt(k, p) {
     if (k === 'motors') return DriveEditor.draw(p, null, defaults.motors, true);
+    const rod = k === 'rod';
+    if (rod) k = 'lines';
     const group = [create(k, p, null, { altKey: true }, run.nextId)];
+    if (k === 'lines') group[0].item = Objects.withLineMode(group[0].item, rod ? 'free' : 'fixed');
     const issue = placementIssue(group);
     if (issue) {
       notice(issue, true);

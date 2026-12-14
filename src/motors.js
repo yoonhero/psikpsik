@@ -1,17 +1,8 @@
 // A motor is a removable drive on a revolute joint. The joint belongs to
 // the rod. Numeric targets name loose rods; string targets name frame links.
 const Motors = (() => {
-  const bar = (id, a, b) => ({
-    id,
-    kind: 'rod',
-    x1: a.x,
-    y1: a.y,
-    x2: b.x,
-    y2: b.y,
-    mass: 1,
-    mu: 0,
-    e: 0.55,
-  });
+  const bar = (id, a, b) =>
+    Objects.withLineMode({ id, x1: a.x, y1: a.y, x2: b.x, y2: b.y, e: 0.55 }, 'free');
   const drive = (id, target, spin = 120, torque = 24) => ({ id, target, spin, torque, enabled: true });
   function ratio(a, b, p) {
     const dx = b.x - a.x,

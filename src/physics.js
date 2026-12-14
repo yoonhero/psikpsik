@@ -307,16 +307,16 @@ const Physics = (() => {
 
   // The uniform bar has a rectangular mass distribution and rounded ends.
   // An optional pin removes translation, independently of a motor.
-  function freeRod(engine, rig, anchor) {
+  function freeRod(engine, rig, anchor, motion) {
     const { x1, y1, x2, y2, pivot, mass } = rig;
     const dx = x2 - x1,
       dy = y2 - y1;
     const angle = Math.atan2(dy, dx),
       length = Math.hypot(dx, dy),
       half = length / 2;
-    const center = new Vec2((x1 + x2) / 2, (y1 + y2) / 2);
-    const pin = pivot == null ? null : new Vec2(x1 + pivot * dx, y1 + pivot * dy);
-    const base = engine.createDynamicBody({ position: center, angle, bullet: false });
+    const center = motion ? new Vec2(motion.x, motion.y) : new Vec2((x1 + x2) / 2, (y1 + y2) / 2);
+    const base = engine.createDynamicBody({ position: center, angle: angle + (motion?.turn ?? 0) });
+    const pin = pivot == null ? null : base.getWorldPoint(new Vec2((pivot - 0.5) * length, 0));
     // One smooth capsule against the ball. The polygon and caps contact only other apparatus.
     const left = new Vec2(-half, 0),
       right = new Vec2(half, 0);
@@ -336,6 +336,10 @@ const Physics = (() => {
     });
     base.createFixture(new Circle(left, rubberRadius), exterior);
     base.createFixture(new Circle(right, rubberRadius), exterior);
+    if (motion) {
+      base.setLinearVelocity(new Vec2(motion.vx, motion.vy));
+      base.setAngularVelocity(motion.speed);
+    }
     const joint = pin
       ? engine.createJoint(new RevoluteJoint({ collideConnected: true }, anchor, base, pin))
       : null;
@@ -344,7 +348,10 @@ const Physics = (() => {
 
   function pose(rig, state) {
     const rot = state?.rotors?.[rig.id];
-    if (!rot || rig.kind !== 'rod') return rig;
+    return rot && rig.kind === 'rod' ? rotated(rig, rot) : rig;
+  }
+
+  function rotated(rig, rot) {
     const dx = (rig.x2 - rig.x1) / 2,
       dy = (rig.y2 - rig.y1) / 2;
     const c = Math.cos(rot.turn),
@@ -352,6 +359,27 @@ const Physics = (() => {
     const ux = c * dx - s * dy,
       uy = s * dx + c * dy;
     return { ...rig, x1: rot.x - ux, y1: rot.y - uy, x2: rot.x + ux, y2: rot.y + uy };
+  }
+
+  // The editor may commit the current endpoints or retain the original
+  // drawing. A change of support at the same pose is not a new, resting bar.
+  function remapRotor(a, b, rot) {
+    if (!rot || a?.kind !== 'rod' || b?.kind !== 'rod') return null;
+    const same = (o) => ['x1', 'x2', 'y1', 'y2'].every((k) => Math.abs(o[k] - b[k]) < 1e-8);
+    const current = rotated(a, rot);
+    const original = same(a);
+    if (!original && !same(current)) return null;
+    const factor = a.mass / b.mass;
+    const motion = { x: rot.x, y: rot.y, turn: original ? rot.turn : 0,
+      vx: rot.vx * factor, vy: rot.vy * factor, speed: rot.speed * factor };
+    if (b.pivot == null || a.pivot === b.pivot) return motion;
+    // The pin impulse has zero moment about the new pin. Preserve L there,
+    // then enforce zero velocity at the pin (inelastic capture).
+    const dx = current.x2 - current.x1, dy = current.y2 - current.y1;
+    const rx = (0.5 - b.pivot) * dx, ry = (0.5 - b.pivot) * dy;
+    const j = (dx * dx + dy * dy + 4 * rubberRadius ** 2) / 12;
+    const speed = (j * motion.speed + rx * motion.vy - ry * motion.vx) / (j + rx * rx + ry * ry);
+    return { ...motion, speed, vx: -speed * ry, vy: speed * rx };
   }
 
   // A fixed drawing can intersect other fixed ink. A moving plank needs clearance.
@@ -385,8 +413,8 @@ const Physics = (() => {
     return true;
   }
 
-  function segment(engine, rig, anchor) {
-    if (rig.kind === 'rod') return freeRod(engine, rig, anchor);
+  function segment(engine, rig, anchor, motion) {
+    if (rig.kind === 'rod') return freeRod(engine, rig, anchor, motion);
 
     const { x1, y1, x2, y2 } = rig;
     const base = engine.createBody();
@@ -642,8 +670,9 @@ const Physics = (() => {
       const items = world[key] ?? [];
       for (const rig of items) {
         const id = rig.id ?? rig;
-        let device = existing.get(id);
+        let device = existing.get(id), motion;
         if (device && geometry[key].some((field) => device[field] !== rig[field])) {
+          motion = remapRotor(device, rig, s.rotors[id]);
           destroy(device);
           device = null;
         }
@@ -652,7 +681,7 @@ const Physics = (() => {
             coverFloor(
               Math.max(Math.abs(rig.x1), Math.abs(rig.x2)) + Math.hypot(rig.x2 - rig.x1, rig.y2 - rig.y1),
             );
-          device = build(engine, rig, terrain);
+          device = build(engine, rig, terrain, motion);
           existing.set(id, device);
         }
         if (device.kind === 'rod' && device.mass !== rig.mass) {
@@ -725,11 +754,23 @@ const Physics = (() => {
         const bar = support.getBody().getUserData();
         const face = support === a ? b : a;
         const material = face.getBody().getUserData();
-        const ground = face.getUserData() === 'ground';
-        const x = contact.getWorldManifold(null).points[0].x;
-        const floorE = world.pads?.[Math.floor(x * 10)]?.strength ?? groundE;
-        const e = ground ? floorE : (material?.e ?? face.getRestitution());
-        const mu = ground ? world.groundGrip?.[Math.floor(x * 10)]?.strength : material?.mu;
+        const type = face.getUserData();
+        const { points, normal } = contact.getWorldManifold(null);
+        const p = points[0], v = support.getBody().getLinearVelocityFromWorldPoint(p);
+        let e = material?.e ?? face.getRestitution(), mu = material?.mu;
+        if (type === 'ground') {
+          const pad = world.pads?.[Math.floor(p.x * 10)];
+          e = pad?.strength ?? groundE;
+          mu = friction(world.groundGrip, p.x, v.x);
+          if (pad) s.padUsed = true;
+        } else if (type === 'table') {
+          const top = (face === a ? normal.y : -normal.y) > 0.7;
+          e = top ? 0 : 1;
+          mu = top ? friction(world.paint, p.x - LEFT, v.x) : friction(world.wallGrip, p.y + radius, v.y);
+        } else if (type === 'incline') {
+          mu = friction(world.paint, slope.along(p), v.x * slope.c - v.y * slope.s);
+        }
+        if (mu || bar.mu) s.roughUsed = true;
         contact.setRestitution(Math.min(bar.e, e));
         contact.setFriction(Math.max(bar.mu ?? 0, mu ?? 0));
         return;
@@ -924,6 +965,8 @@ const Physics = (() => {
         poses[base.getUserData().id] = {
           x,
           y,
+          vx: base.getLinearVelocity().x,
+          vy: base.getLinearVelocity().y,
           turn: base.getAngle() - angle,
           speed: base.getAngularVelocity(),
         };
@@ -973,6 +1016,30 @@ const Physics = (() => {
     }
 
     const applied = {};
+    // A plan-view bar loads the sheet along its length. Independent
+    // Coulomb constraints allow an off-centre patch to produce torque, and
+    // hold a resting bar without reversing its velocity at low speed.
+    function dragBar(bar) {
+      if (!world.patches?.length && !bar.shoes) return;
+      const { base, half, mass } = bar;
+      if (!bar.shoes) {
+        const count = 2 * clamp(Math.ceil(half / 0.25), 2, 16);
+        bar.shoes = Array.from({ length: count }, (_, i) => {
+          const local = new Vec2(half * ((2 * i + 1) / count - 1), 0);
+          const joint = engine.createJoint(new planck.FrictionJoint(
+            { collideConnected: true }, terrain, base, base.getWorldPoint(local),
+          ));
+          return { local, joint };
+        });
+      }
+      const load = mass * (l.normalG ?? 10) / bar.shoes.length;
+      for (const { local, joint } of bar.shoes) {
+        const p = base.getWorldPoint(local);
+        const mu = coverage(world.patches ?? [], p.x, p.y);
+        if (mu && load) s.roughUsed = true;
+        joint.setMaxForce(mu * load);
+      }
+    }
     const points = set.subjects.map((o) => o.p);
     let nozzles = [];
     function forces() {
@@ -993,10 +1060,11 @@ const Physics = (() => {
         if (magnet) s.magnetUsed = true;
         if (drag && (item.p.vx || item.p.vy)) s.sandUsed = true;
         if (fx || fy) item.body.applyForce(new Vec2(fx, fy), item.center(), true);
-        const mu = world.patches?.length ? coverage(world.patches, item.p.x, item.p.y) : 0;
-        if (mu) s.roughUsed = true;
+        const mu = l.plan && world.patches?.length ? coverage(world.patches, item.p.x, item.p.y) : 0;
+        if (mu && l.normalG !== 0) s.roughUsed = true;
         set.drive(item, mu);
       }
+      if (l.plan) for (const bar of swinging) dragBar(bar);
       set.brake();
       for (const device of devices.springs.values()) {
         const { plate, joint, normal, base } = device;
@@ -1140,6 +1208,7 @@ const Physics = (() => {
     apparatusOverlap,
     rail,
     pose,
+    remapRotor,
     clearance,
     startPoint,
     canStart,

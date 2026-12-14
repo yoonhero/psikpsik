@@ -17,11 +17,11 @@ const Lab = (() => {
     pin: `<path d="M8 23H40M16 23l4-12h8l4 12M9 28l5-5m1 5 5-5m1 5 5-5m1 5 5-5m1 5 5-5"/><circle cx="24" cy="10" r="7" fill="white"/><circle cx="24" cy="10" r="2.7" fill="#222"/>`,
     pulley: `<path d="M14 24V12a10 10 0 0 1 20 0v9M24 4v16m-8-8h16m-14-6 12 12M18 18 30 6"/><circle cx="24" cy="12" r="8"/><circle cx="24" cy="12" r="2" fill="#222"/><circle cx="14" cy="26" r="3.6" fill="#ccc"/><circle cx="34" cy="22" r="3.6" fill="#ccc"/>`,
   };
-  const names = { ball: '공 추가', rope: '실', rod: '막대', pin: '회전축', pulley: '도르래' };
+  const names = { ball: '공 추가', rope: '실', rod: '연결봉', pin: '회전축', pulley: '도르래' };
   const hints = {
     ball: '공을 놓을 곳을 누르세요.',
     rope: '공끼리 이으세요. 빈 곳은 고정점이 됩니다.',
-    rod: '빈 곳에 긋거나 공을 이으세요. 막대 위에 모터를 달 수 있어요.',
+    rod: '두 공을 질량 없는 봉으로 이으세요. 빈 곳끼리 이으면 자유 막대가 됩니다.',
     pin: '빈 곳에 놓거나 막대 위에 축을 찍으세요.',
     pulley: '두 공을 잇거나 빈 곳에 한 쌍을 만드세요.',
   };

@@ -104,6 +104,11 @@
           <div id="inspector" hidden>
             <button id="doneTool" title="선택 해제 (Esc)" aria-label="선택 해제" data-icon="back"></button>
             <b id="selectionName"></b>
+            <select id="lineMode" aria-label="판과 막대의 고정 방식" hidden>
+              <option value="fixed">고정 고무판</option>
+              <option value="free">자유 막대</option>
+              <option value="pivot">회전 막대</option>
+            </select>
             <span id="hint"></span>
             <div id="strength">
               <label for="power" id="powerName"></label>
@@ -191,7 +196,8 @@
   <p id="rulesExam">정석이는 문제에 적힌 조건대로 풉니다. 실측값에 더 가까운 쪽이 이깁니다. 둘 다 맞혀도 통과입니다. 문제 번호를 누르면 다른 문제를 고를 수 있습니다.</p>
   <div id="rulesLab" hidden>
     <p><b>문항 불러오기</b>에서 시험지 그림이나 빈 도판을 고르세요. 공을 누르면 질량과 속력을 바꿀 수 있고, 빨간 화살표 끝을 끌면 방향과 속력이 함께 바뀝니다.</p>
-    <p><b>실 · 막대</b>를 고르고 두 공을 이으세요. 공에서 빈 곳까지 끌면 그곳이 고정점이 됩니다. 빈 곳끼리 이으면 막대만 놓입니다. 막대 위에 <b>회전축</b>을 찍고 좌우로 옮겨 보세요. <b>도르래</b>로 두 공을 잇거나 빈 곳을 누르면 됩니다.</p>
+    <p><b>판·막대</b>를 고르면 고정 고무판, 자유 막대, 회전 막대 중에서 선택할 수 있습니다. 그린 뒤에도 바꿀 수 있습니다. 회전축을 끌어서 옮겨 보세요. 휘어진 판은 먼저 펴세요.</p>
+    <p><b>실 · 연결봉</b>으로 공끼리 이으세요. 연결봉은 질량 없이 두 끝 사이의 거리를 유지합니다. 공에서 빈 곳까지 끌면 그곳이 고정점이 됩니다. <b>도르래</b>로 두 공을 잇거나 빈 곳을 누르면 됩니다.</p>
     <p>빈 곳을 끌어 이동합니다. <b>L</b>로 좌표를 입력하고 놓을 장치를 고르세요. 모눈 아래에 표시된 좌표를 눌러도 됩니다. 재생 중에는 관찰할 공을 고르거나, 화면을 끌어 한곳에 고정하세요. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
   </div>
   <div class="helpGrid" id="helpTools"></div>
@@ -242,7 +248,7 @@
       <option value="">이동만</option>
       <option value="ball">공 추가</option><option value="pin">회전축</option><option value="pulley">도르래</option>
       <option value="fans">선풍기</option><option value="springs">용수철</option>
-      <option value="lines">고무판</option><option value="motors">모터</option><option value="magnets">자석</option>
+      <option value="lines">고정 고무판</option><option value="rod">자유 막대</option><option value="motors">모터</option><option value="magnets">자석</option>
     </select><button class="solid" type="submit">이동</button></div>
   </form>
 </dialog>

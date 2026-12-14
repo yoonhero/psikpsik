@@ -1,5 +1,7 @@
 const fs = require('node:fs'),
   path = require('node:path');
+const planck = {};
+Function('module', 'exports', require('../planck.cjs'))({ exports: planck }, planck);
 const code = [
   'questions',
   'assembly',
@@ -26,6 +28,7 @@ const {
   Assembly,
   Orbit,
   Motors,
+  Objects,
   Printing,
   Air,
   Occlusion,
@@ -34,8 +37,8 @@ const {
 } = Function(
   'planck',
   code +
-    '\nreturn {practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Orbit,Motors,Printing,Air,Occlusion,Magnet,Routes}',
-)(require('../assets/planck.min.js'));
+    '\nreturn {practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Orbit,Motors,Objects,Printing,Air,Occlusion,Magnet,Routes}',
+)(planck);
 const q = { m: 1, v: 8, h: 5, n: 1, span: 14, kind: 'range', unit: 'm', answers: [4, 6, 8, 10, 12] };
 const spring = { id: 1, x: 7, y: -0.43, angle: 90, length: 2, k: 240 };
 const ramp = { id: 2, x1: 11.75, y1: 2.2, x2: 12.75, y2: 6.6, e: 0.8 };
@@ -53,6 +56,7 @@ module.exports = {
   Assembly,
   Orbit,
   Motors,
+  Objects,
   Printing,
   Air,
   Occlusion,

@@ -53,7 +53,7 @@ const document = src('index.html')
   .replace('/*SCRIPTS*/', () => js.map((name) => src(name + '.js')).join('\n'))
   .replace('/*JEONGSEOK*/', () => image('jeongseok'))
   .replace('/*CLASSROOM*/', () => image('classroom'))
-  .replace('</head>', () => '<script>' + asset('planck.min.js') + '\n</script></head>')
+  .replace('</head>', () => '<script>' + require('./planck.cjs') + '\n</script></head>')
   .replace('</body>', () => '<!-- Font licenses\n' + fonts + '-->\n</body>');
 const output = join(__dirname, 'dist');
 mkdirSync(output, { recursive: true });

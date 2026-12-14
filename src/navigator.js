@@ -60,6 +60,7 @@ const PaperView = (() => {
       offset = level.plan ? 0 : Physics.radius;
     form.elements.x.value = round(p.x);
     form.elements.y.value = round(level.plan || run.sim?.sky ? p.y + offset : Math.max(0, p.y + offset));
+    drop.querySelector('[value=rod]').hidden = !level.free;
     form.elements.y.min = level.plan || run.sim?.sky ? -1e6 : 0;
     $('#coordName').textContent = level.plan || run.sim?.sky ? '세로' : '높이';
     for (const opt of drop.options)

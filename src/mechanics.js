@@ -223,8 +223,9 @@ const Mechanics = (() => {
             true,
           );
       }
-      if (frame.hinge && mu) frame.brake += mu * m * 10 * Math.hypot(offset.x, offset.y);
-      if (friction) friction.setMaxForce(mu * m * 10);
+      const limit = mu * m * (l.normalG ?? 10);
+      if (frame.hinge && limit) frame.brake += limit * Math.hypot(offset.x, offset.y);
+      if (friction) friction.setMaxForce(limit);
     }
     function brake() {
       for (const f of frames) {

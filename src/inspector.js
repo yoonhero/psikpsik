@@ -35,7 +35,7 @@ const toolList = {
     min: 0,
     max: 1,
     step: 0.01,
-    defaults: { e: 0.8, mu: 0 },
+    defaults: Objects.lineDefaults,
   },
   motors: {
     name: '모터',
@@ -122,7 +122,7 @@ const config = (key) =>
       : Objects.stripKey(key)
         ? toolList.paint
         : toolList[key];
-const rodControl = { name: '막대', field: 'mass', label: '질량', min: 0.2, max: 10, step: 0.1, unit: 'kg' };
+const rodControl = { name: '막대', art: 'pad', tip: '두 지점을 이어 막대 그리기', field: 'mass', label: '질량', min: 0.2, max: 10, step: 0.1, unit: 'kg' };
 const controlsFor = (key, o) => (key === 'lines' && o?.kind === 'rod' ? rodControl : config(key));
 const Inspector = (() => {
   const tray = $('#tray'),
@@ -159,7 +159,7 @@ const Inspector = (() => {
       rows.push({ name, label, value: round(value), min, max, step, unit });
     if (key === 'lines' && placed) {
       const [a, b] = Objects.ends(o);
-      add('length', '양 끝 거리', delta(a, b), 0.15, 45, 0.01, 'm');
+      add('length', '양 끝 거리', delta(a, b), o.kind === 'rod' ? 0.5 : 0.14, 45, 0.01, 'm');
       add('angle', '각도', degree(b.x - a.x, b.y - a.y), 0, 360, 1, '°');
       if (o.kind !== 'rod') add('bend', '굽힘', o.bend || 0, -180, 180, 1, '°');
     }
@@ -208,7 +208,8 @@ const Inspector = (() => {
       if (placed && typeof o.target === 'number') extra.push(['shaft', '막대 선택', 'edit']);
     }
     if (key === 'lines' && o?.kind === 'rod' && count === 1) {
-      extra.push(['axle', o.pivot == null ? '가운데에 회전축' : '회전축 풀기', 'edit']);
+      if (!level.free) extra.push(['axle', o.pivot == null ? '가운데에 회전축' : '회전축 풀기', 'edit']);
+      else extra.push(['again', '같은 막대 그리기', 'plus']);
       extra.push(['flip', '좌우 반전', 'mirror']);
       return extra;
     }
@@ -234,7 +235,22 @@ const Inspector = (() => {
     for (const button of tray.children)
       button.setAttribute('aria-pressed', !!cfg && button.dataset.tool === cfg.art);
     $('#inspector').hidden = !key && !group && !stamping;
+    const board = tray.querySelector('[data-tool=pad]');
+    const name = level.free ? '판·막대' : toolList.lines.name;
+    if (board.querySelector('span').textContent !== name) {
+      board.querySelector('span').textContent = name;
+      board.title = level.free ? '고정 고무판, 자유 막대 또는 회전 막대 그리기' : toolList.lines.tip;
+    }
     if ($('#inspector').hidden) return;
+    const mode = $('#lineMode');
+    mode.hidden = !level.free || key !== 'lines' || group || stamping;
+    $('#selectionName').hidden = !mode.hidden;
+    if (!mode.hidden) {
+      mode.value = Objects.lineMode(o);
+      mode.title = o.bend ? '휘어진 판은 먼저 펴세요.' : '판과 막대의 고정 방식';
+      for (const option of mode.options)
+        option.disabled = !!o.bend && option.value !== 'fixed';
+    }
     $('#selectionName').textContent = stamping
       ? '복제'
       : group
@@ -274,8 +290,8 @@ const Inspector = (() => {
     } else if (key === 'motors' && placed) caption = o.enabled ? '끄기' : '켜기';
     else if (key === 'fans' && placed) caption = o.power ? '끄기' : '켜기';
     else if (key === 'lines') {
-      if (!placed && level.n === 2 && !level.plan) caption = '지면 코팅';
-      else if (o?.kind === 'rod')
+      if (!placed && level.n === 2 && !level.plan && o.kind !== 'rod') caption = '지면 코팅';
+      else if (placed && o?.kind === 'rod')
         caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '모터 연결';
       else if (o?.bend) caption = '펴기';
     } else if (key === 'pads' && !placed) caption = '판 그리기';
@@ -289,7 +305,8 @@ const Inspector = (() => {
     const extras = stamping ? [] : extraList(key, placed, count, o);
     detail.hidden = !rows.length && !extras.length;
     if (!details.hidden) {
-      $('#detailTitle').textContent = group ? '선택한 장치' : cfg.name;
+      $('#detailTitle').textContent = group ? '선택한 장치'
+        : mode.hidden ? cfg.name : mode.selectedOptions[0].textContent;
       if (details.dataset.object !== id) {
         $('#fields').innerHTML = rows
           .map(
@@ -369,6 +386,7 @@ const Inspector = (() => {
     amount.blur();
     Editor.controls();
   };
+  $('#lineMode').onchange = (e) => Editor.command('lineMode', e.target.value);
   $('#toggle').onclick = () => Editor.command('toggle');
   $('#doneTool').onclick = () => Editor.deselect();
   $('#duplicate').onclick = () => Editor.command('copy');
