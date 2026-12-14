@@ -14,6 +14,9 @@ const code = [
   'granular',
   'physics',
   'timeline',
+  'puzzles',
+  'puzzle-script',
+  'prediction',
   'objects',
   'printing',
   'rigs',
@@ -22,6 +25,10 @@ const code = [
   .map((name) => fs.readFileSync(path.join(__dirname, '..', 'src/' + name + '.js'), 'utf8'))
   .join('\n');
 const {
+  Puzzles,
+  Notebook,
+  Margin,
+  Prediction,
   practiceExamples,
   Experiment,
   Physics,
@@ -40,7 +47,7 @@ const {
 } = Function(
   'planck',
   code +
-    '\nreturn {practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Orbit,Collapse,Motors,Objects,Printing,Air,Occlusion,Magnet,Routes}',
+    '\nreturn {practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Orbit,Collapse,Motors,Objects,Printing,Air,Occlusion,Magnet,Routes,Puzzles,Notebook,Margin,Prediction}',
 )(planck);
 const q = { m: 1, v: 8, h: 5, n: 1, span: 14, kind: 'range', unit: 'm', answers: [4, 6, 8, 10, 12] };
 const spring = { id: 1, x: 7, y: -0.43, angle: 90, length: 2, k: 240 };
@@ -51,6 +58,10 @@ function edit(r, fn) {
   r.change();
 }
 module.exports = {
+  Puzzles,
+  Notebook,
+  Margin,
+  Prediction,
   practiceExamples,
   Experiment,
   Physics,

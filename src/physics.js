@@ -997,12 +997,20 @@ const Physics = (() => {
       if (type === 'spring') s.springUsed = true;
       if (type === 'planet' && item === focus && approach > 0.025)
         s.hits.push({ x: points[0].x, y: points[0].y, t });
-      if (type !== 'ground' || item !== focus || s.done || velocity.y >= -0.0001) return;
+      if (type !== 'ground' || s.done || velocity.y >= -0.0001) return;
+      if (item !== focus && !level.measureBoth) return;
       // Interpolate the center back from the CCD contact skin to the floor tangent.
       const offset = velocity.y < 0 ? Math.max(-stepSize, Math.min(stepSize, -p.y / velocity.y)) : 0;
       const hit = { x: p.x + velocity.x * offset, t: t + offset };
+      // Keep both bodies live after the first impact. A new map per landing
+      // keeps already recorded frames valid when the player scrubs backward.
+      if (level.measureBoth && !s.landings?.[item.id]) {
+        s.landings = { ...s.landings, [item.id]: hit };
+        if (item === focus) s.value = Math.abs(hit.x);
+      }
+      if (item !== focus) return;
       s.hits.push(hit);
-      if (!free && !level.duration && !level.pivot && s.hits.length === n) {
+      if (!free && !level.measureBoth && !level.duration && !level.pivot && s.hits.length === n) {
         Object.assign(item.p, { x: hit.x, y: 0, vx: velocity.x, vy: velocity.y });
         s.t = hit.t;
         s.done = true;
@@ -1274,6 +1282,7 @@ const Physics = (() => {
           if (s.sky) orbit.measure(tick + 1);
           s.onTable = top && Math.abs(s.vy) < 0.001;
           if (set.rods.length || level.duration) set.measure(stepSize);
+          if (level.measureBoth && s.landings?.A && s.landings.B) s.done = true;
         }
         if (s.done) {
           if (sand.count) sand.snapshot();
