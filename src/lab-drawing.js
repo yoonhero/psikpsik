@@ -63,7 +63,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       <path d="M${x} ${y}L${u} ${ground}h-19L${x} ${y + 11}Z" fill="url(#hatch)"/>` +
       line(`M${u - 68} ${ground}a68 68 0 0 1 ${68 * (1 - ramp.c)} ${-68 * ramp.s}`) +
       label(u - 102, ground - 18, l.slope + '°', 'halo');
-  } else if (!l.h && !l.plan) {
+  } else if (!l.h && !l.plan && !Orbit.system(l, Physics.radius)) {
     plane.innerHTML = label(854, ground - 17, l.moon ? '달 표면' : '지면', 'kr halo');
   }
   function linkArt(scene, j, a, b, active) {
@@ -110,9 +110,10 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     const angle = (-p.angle * Math.PI) / 180,
       dx = Math.cos(angle),
       dy = Math.sin(angle);
-    const { left, right, top, bottom } = Plate.camera.bounds,
+    const { left, right, top, bottom } = Plate.camera.localBounds,
       x = X(p.x),
       y = Y(p.y);
+    if (x < left - R || x > right + R || y < top - R || y > bottom + R) return '';
     const len = Math.max(
       R + 12,
       Math.min(
@@ -131,7 +132,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     const ty = y + dy * span + (vertical ? 5 : -15);
     return (
       part +
-      (p.v > 0 && len > R + 35 ? label(tx, ty, p.v + ' m/s', 'halo ticks ' + (active ? 'red' : '')) : '')
+      (p.v > 0 && len > R + 35 ? label(tx, ty, Flight.speed(p.v), 'halo ticks ' + (active ? 'red' : '')) : '')
     );
   }
   const guides = document.createElementNS(svg.namespaceURI, 'g');

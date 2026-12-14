@@ -86,12 +86,14 @@ const Plate = (() => {
   let level, world, scale, R, edge, top, mode, sim;
   const camera = new Camera(svg);
   const screenScale = () => svg.getScreenCTM().a * camera.zoom;
-  const X = (x) => edge + x * scale,
-    Y = (y) => ground - R - y * scale;
+  const paperX = (x) => edge + x * scale,
+    paperY = (y) => ground - R - y * scale;
+  const X = (x) => paperX(x) - camera.ox,
+    Y = (y) => paperY(y) - camera.oy;
   const board = () => svg.querySelector('#board');
   function pos(e) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(board().getScreenCTM().inverse());
-    return { x: (p.x - edge) / scale, y: (ground - R - p.y) / scale };
+    return worldPoint({ x: p.x + camera.ox, y: p.y + camera.oy });
   }
   function setup(l, w, state) {
     const reset = l !== level || w !== world;
@@ -117,6 +119,9 @@ const Plate = (() => {
             ? (l.g === 0 ? 192 : 104) + (l.pivot.y + Physics.radius) * scale
             : 322;
     edge = l.plan ? 460 - 3.5 * scale : l.pivot ? 460 - l.pivot.x * scale : start + scale * 6;
+    camera.onRebase = null;
+    camera.ox = camera.oy = 0;
+    camera.tileSize = l.free ? 2048 * scale : 0;
     top = Y(l.h - Physics.radius);
     $('#workbench').classList.toggle('compactDiagram', !!(l.pivot || l.wheel));
     viewport();
@@ -136,10 +141,8 @@ const Plate = (() => {
       landscape();
       PaperView.readout();
     };
-    camera.plan = !!l.plan;
-    camera.attach(board(), reset);
+    camera.plan = !!(l.plan || Orbit.system(l, Physics.radius));
     materialStamp = null;
-    grid($('#grid').getAttribute('aria-pressed') === 'true');
     if (level.h) base();
     if (level.second) {
       const b = svg.querySelector('#marble').cloneNode(true);
@@ -152,6 +155,25 @@ const Plate = (() => {
     }
     const ink = { svg, X, Y, scale, R, ground, line, label, move, dot, mode, handle };
     renderApparatus = level.free ? drawLab(level, ink) : drawApparatus(level, ink);
+    const plane = svg.querySelector('#plane');
+    function placePlane() {
+      plane.setAttribute('transform', `translate(${-camera.ox} ${-camera.oy})`);
+    }
+    camera.attach(board(), reset);
+    placePlane();
+    grid($('#grid').getAttribute('aria-pressed') === 'true');
+    camera.onRebase = () => {
+      placePlane();
+      materialStamp = null;
+      svg.querySelector('#devices').replaceChildren();
+      svg.querySelector('#hitmarks').removeAttribute('data-hits');
+      previousPath(Workspace.trace);
+      sync(sim, Editor.ids);
+      if (sim) {
+        renderApparatus(sim);
+        for (const update of moving) update(sim);
+      }
+    };
     previousPath(Workspace.trace);
     materials();
     devices();
@@ -182,10 +204,10 @@ const Plate = (() => {
         const b = Objects.bounds([...rigs, ...local.map((item) => ({ key: 'node', item }))]);
         const unit = svg.getScreenCTM().a * scale;
         const z = Math.min(2.1, width / ((b.x2 - b.x1 + 3) * unit), height / ((b.y2 - b.y1 + 3.6) * unit));
-        if (z > 1.04) return { x: X(b.x), y: Y(b.y), z };
+        if (z > 1.04) return { x: paperX(b.x), y: paperY(b.y), z };
       }
     }
-    if (!origin) return width <= 670 && height > width * 0.56 ? { x: X(3.5), y: Y(3.2), z: 1.85 } : base;
+    if (!origin) return width <= 670 && height > width * 0.56 ? { x: paperX(3.5), y: paperY(3.2), z: 1.85 } : base;
     if (level.free && width <= 670 && height > width * 0.56) {
       // Magnify the relevant part of the sheet once, when opening a drawing.
       // Panning, adding an object or moving a mass never changes its scale.
@@ -214,10 +236,10 @@ const Plate = (() => {
         height / (top - bottom + 4),
         39,
       );
-      return { x: X(cx), y: Y(cy), z: clamp(target / unit, 0.68, 2.5) };
+      return { x: paperX(cx), y: paperY(cy), z: clamp(target / unit, 0.68, 2.5) };
     }
-    const x = X(origin.x),
-      y = Y(origin.y);
+    const x = paperX(origin.x),
+      y = paperY(origin.y);
     return x < R + 20 || x > 920 - R - 20 || y < R + 20 || y > 364 ? { x, y, z: 1 } : base;
   }
   function fitStart() {
@@ -253,12 +275,15 @@ const Plate = (() => {
     svg.querySelector('#guides').innerHTML = art;
   }
   function visible(p) {
-    const { left, top, right, bottom } = camera.bounds,
+    const { left, top, right, bottom } = camera.localBounds,
       x = X(p.x),
       y = Y(p.y);
     return x > left + R && x < right - R && y > top + R && y < bottom - R;
   }
   function paperPoint(p) {
+    return { x: paperX(p.x), y: paperY(p.y) };
+  }
+  function localPoint(p) {
     return { x: X(p.x), y: Y(p.y) };
   }
   function worldPoint(p) {
@@ -299,22 +324,53 @@ const Plate = (() => {
     }
     svg.querySelector('#plane').innerHTML = s;
   }
+  function surfacePoint(globe, x, offset) {
+    const angle = Math.asin(clamp((x - globe.cx) / Orbit.earth, -1, 1));
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    return { angle, dx, dy, x: X(x) - offset * dy, y: Y(Orbit.surface(globe, x)) + offset * dx };
+  }
+  function groundArc(globe, a, b, offset) {
+    if (b <= a) return '';
+    // Short visible sections have a well-conditioned cubic approximation.
+    // A full 200-million-pixel SVG arc can miss the ground by metres.
+    const from = surfacePoint(globe, a, offset), to = surfacePoint(globe, b, offset);
+    const length = (4 / 3) * (scale * Orbit.earth - offset) * Math.tan((to.angle - from.angle) / 4);
+    return `M${from.x} ${from.y}C${from.x + length * from.dx} ${from.y + length * from.dy} ` +
+      `${to.x - length * to.dx} ${to.y - length * to.dy} ${to.x} ${to.y}`;
+  }
   function strip(key, ids) {
     const wall = key === 'wallGrip',
       rubber = key === 'pads',
       floor = rubber || key === 'groundGrip';
+    const globe = floor && Orbit.system(level, Physics.radius);
     const paired = floor && Object.keys(world.pads).length && Object.keys(world.groundGrip).length;
     const slope = level.slope && key === 'paint' ? Mechanics.slope(level, Physics.radius) : null;
-    const y = wall || slope ? 0 : floor ? ground + (paired && rubber ? 10 : 0) : top;
+    const y = wall || slope ? 0 : (floor ? ground + (paired && rubber ? 10 : 0) : top) - camera.oy;
     const height = paired ? 9 : 16;
     const transform = slope
       ? ` transform="translate(${X(slope.x)} ${Y(slope.y)}) rotate(${level.slope})"`
       : wall
-        ? ` transform="translate(${edge} ${ground}) rotate(-90) scale(1 -1)"`
+        ? ` transform="translate(${X(0)} ${ground - camera.oy}) rotate(-90) scale(1 -1)"`
         : '';
     return Objects.strips(world[key])
       .map(({ a, b, strength, id }) => {
-        const x = (wall || slope ? 0 : floor ? edge : start) + (a * scale) / 10,
+        if (globe) {
+          const from = Math.max(globe.cx - Orbit.earth, a / 10);
+          const to = Math.min(globe.cx + Orbit.earth, b / 10);
+          if (to <= from) return '';
+          const dy = (paired && rubber ? 10 : 0) + height / 2;
+          const d = groundArc(globe, from, to, dy);
+          const grip = (x, role) => {
+            const p = surfacePoint(globe, x, dy);
+            return handle(p.x, p.y, role);
+          };
+          return `<g data-rig="${key}" data-id="${id}">
+            <path d="${d}" fill="none" stroke="#eee" stroke-width="${height}"/>
+            <path d="${d}" fill="none" stroke="url(#${rubber ? 'rubber' : 'grit'})" stroke-width="${height - 1}"/>
+            <path d="${d}" fill="none" stroke="transparent" stroke-width="${paired ? 17 : 30}"/>
+            ${ids.has(id) ? grip(from, 'first') + grip(to, 'second') : ''}</g>`;
+        }
+        const x = (wall || slope ? 0 : (floor ? edge : start) - camera.ox) + (a * scale) / 10,
           w = ((b - a) * scale) / 10;
         let art = `<rect x="${x}" y="${y + 0.4}" width="${w}" height="${height + 0.6}" fill="#eee" stroke="#111" stroke-width=".8"/><rect x="${x}" y="${y + 1}" width="${w}" height="${height - 1}" fill="url(#${rubber ? 'rubber' : 'grit'})"/>`;
         if (key === 'paint' && w > 48)
@@ -703,7 +759,7 @@ const Plate = (() => {
   // Reserve space for the reading and its erase button together. In particular
   // the button must never cover the grip or a second, nearby, movable mass.
   function kickLabel(x, y, endX, endY, vertical, nearTop, adjusting, gripScale, delayed) {
-    const { left, right, top: ceiling, bottom } = camera.bounds;
+    const { left, right, top: ceiling, bottom } = camera.localBounds;
     const z = Math.min(gripScale, 1.85);
     const offset = (adjusting ? 0 : 14) * z,
       w = (adjusting ? 77 : 59) * z,
@@ -778,7 +834,7 @@ const Plate = (() => {
     const magnitude = Math.hypot(jx, jy);
     const vx = Math.cos(angle),
       vy = Math.sin(angle);
-    const { left, right, top: ceiling, bottom } = camera.bounds;
+    const { left, right, top: ceiling, bottom } = camera.localBounds;
     // Keep the arrowhead inside the paper even for a launch toward its top-left corner.
     const alongX = vx === 0 ? Infinity : vx < 0 ? (left + 8 - x) / vx : (right - 8 - x) / vx;
     const alongY = vy === 0 ? Infinity : vy < 0 ? (ceiling + 8 - y) / vy : (bottom - 8 - y) / vy;
@@ -812,7 +868,7 @@ const Plate = (() => {
         : '') +
       `<g transform="translate(${tx} ${ty}) scale(${z})">` +
       label(0, delayed ? -3 : 6, (adjusting ? degree(jx, jy) + '° · ' : '') + reading, 'ticks red halo') +
-      (delayed ? label(0, 17, decimal(run.kick.tick * Physics.dt) + ' s', 'ticks red halo') : '') +
+      (delayed ? label(0, 17, Flight.clock(run.kickSeconds), 'ticks red halo') : '') +
       (placed && !adjusting
         ? move(
             56,
@@ -982,7 +1038,10 @@ const Plate = (() => {
           .setAttribute('transform', `translate(${X(p.x)} ${Y(p.y)})`);
     }
     const tracked = run.kick?.tick === run.tick ? run.at(run.kick.target) : focus;
-    camera.follow(minX, maxX, minY, X(tracked.x), Y(tracked.y), R, track);
+    const { ox, oy } = camera;
+    camera.follow(minX + ox, maxX + ox, minY + oy, paperX(tracked.x), paperY(tracked.y), R, track);
+    // The paths above were built before the camera followed this frame.
+    if (camera.ox !== ox || camera.oy !== oy) return frame(state, trace, track);
     renderApparatus(state);
     for (const update of moving) update(state);
     cast(points, state);
@@ -999,7 +1058,7 @@ const Plate = (() => {
     const hits = state.hits.map((h) => h.x).join(',');
     if (marks.dataset.hits !== hits) {
       marks.dataset.hits = hits;
-      marks.innerHTML = state.hits.map((hit) => dot(X(hit.x), ground, 3)).join('');
+      marks.innerHTML = state.hits.map((hit) => dot(X(hit.x), hit.y == null ? ground : Y(hit.y), 3)).join('');
     }
     const end = svg.querySelector('#finishmark');
     if (state.done && points.length)
@@ -1059,24 +1118,37 @@ const Plate = (() => {
         art = move(X(p.x), Y(p.y), `<circle r="${d}" class="dash" />`);
       else if (type === 'snap')
         art = move(X(p.x), Y(p.y), '<circle r="10" fill="none" stroke="var(--red)" stroke-width="2"/>');
-      else if (type === 'surface' && !level.h) {
+      else if ((type === 'surface' || type === 'floor') && Orbit.system(level, Physics.radius)) {
+        const globe = Orbit.system(level, Physics.radius);
+        const bounds = camera.bounds;
+        const from = Math.max(globe.cx - Orbit.earth, (bounds.left - edge) / scale - 1);
+        const to = Math.min(globe.cx + Orbit.earth, (bounds.right - edge) / scale + 1);
+        let d = groundArc(globe, from, to, 5);
+        if (type === 'surface' && level.h)
+          d += `M${X(-8)} ${top - camera.oy + 5}H${X(0) - 5}V${ground - camera.oy}`;
+        if (type === 'surface' && level.slope) {
+          const slope = Mechanics.slope(level, Physics.radius);
+          d += `M${X(slope.x)} ${Y(slope.y) + 4}L${X(slope.end)} ${ground - camera.oy + 4}`;
+        }
+        art = line(d, 7, 'style="stroke:var(--red)" opacity=".3"');
+      } else if (type === 'surface' && !level.h) {
         const slope = level.slope ? Mechanics.slope(level, Physics.radius) : null;
         const floor =
-          level.pivot || level.wheel ? '' : `M${camera.bounds.left} ${ground + 5}H${camera.bounds.right}`;
+          level.pivot || level.wheel ? '' : `M${camera.localBounds.left} ${ground - camera.oy + 5}H${camera.localBounds.right}`;
         art = line(
-          floor + (slope ? `M${X(slope.x)} ${Y(slope.y) + 4}L${X(slope.end)} ${ground + 4}` : ''),
+          floor + (slope ? `M${X(slope.x)} ${Y(slope.y) + 4}L${X(slope.end)} ${ground - camera.oy + 4}` : ''),
           7,
           'style="stroke:var(--red)" opacity=".3"',
         );
       } else if (type === 'surface')
         art = line(
-          `M${Math.min(camera.bounds.left, X(-8))} ${ground + 5}H${X(-8)}V${top + 5}H${edge - 5}V${ground + 5}H${Math.max(edge, camera.bounds.right)}`,
+          `M${Math.min(camera.localBounds.left, X(-8))} ${ground - camera.oy + 5}H${X(-8)}V${top - camera.oy + 5}H${X(0) - 5}V${ground - camera.oy + 5}H${Math.max(X(0), camera.localBounds.right)}`,
           7,
           'style="stroke:var(--red)" opacity=".3"',
         );
       else if (type === 'floor')
         art = line(
-          `M${Math.min(camera.bounds.left, X(-8))} ${ground + 5}H${X(-8)} M${edge} ${ground + 5}H${Math.max(edge, camera.bounds.right)}`,
+          !level.h ? `M${camera.localBounds.left} ${ground - camera.oy + 5}H${camera.localBounds.right}` : `M${Math.min(camera.localBounds.left, X(-8))} ${ground - camera.oy + 5}H${X(-8)} M${X(0)} ${ground - camera.oy + 5}H${Math.max(X(0), camera.localBounds.right)}`,
           7,
           'style="stroke:var(--red)" opacity=".3"',
         );
@@ -1116,7 +1188,7 @@ const Plate = (() => {
       ? Objects.bounds(entries)
       : sim || level.balls?.[0] || level.spawn || { x: 2, y: level.h * 0.5 };
     const z = svg.clientWidth < 600 ? 2.05 : 1.34;
-    camera.centerAt(X(anchor.x), Y(anchor.y), z);
+    camera.centerAt(paperX(anchor.x), paperY(anchor.y), z);
   }
   function sync(state, ids) {
     sim = state;
@@ -1135,6 +1207,7 @@ const Plate = (() => {
     buildGuide,
     visible,
     paperPoint,
+    localPoint,
     worldPoint,
     magnify,
     grid,

@@ -3,7 +3,7 @@
 const Assembly = (() => {
   const ball = (id, x, y, m = 1, v = 0, angle = 0) => ({ id, x, y, m, v, angle, fixed: false, drive: 0 });
   function paper(options = {}) {
-    return {
+    const level = {
       free: true,
       kind: 'lab',
       source: 0,
@@ -16,7 +16,9 @@ const Assembly = (() => {
       groundE: 0.8,
       restitution: 1,
       plan: false,
-      flat: false,
+      normalG: 10,
+      flat: true,
+      withMoon: false,
       slope: 0,
       peak: null,
       balls: [ball('A', -6, 4, 1, 6)],
@@ -24,7 +26,13 @@ const Assembly = (() => {
       links: [],
       ...options,
     };
+    // Anchor the planet when the drawing is created. Editing, adding or
+    // deleting a ball later must not translate the rest of the experiment.
+    level.earthX ??= level.balls[0]?.x ?? 0;
+    if (!level.flat && !level.plan && !level.moon && level.g > 0) level.g = Orbit.earthG;
+    return level;
   }
+  const terrestrial = (options = {}) => paper({ flat: false, normalG: 9.81, ...options });
   function fromQuestion(q) {
     const p = q.spawn ?? { x: -6, y: q.h },
       a = ball('A', p.x, p.y, q.m, q.v, q.angle);
@@ -192,6 +200,7 @@ const Assembly = (() => {
   return {
     ball,
     paper,
+    terrestrial,
     fromQuestion,
     design,
     node,

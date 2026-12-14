@@ -1,6 +1,7 @@
 // Input events are the source of truth. Poses are an expendable cache for the playhead.
 // The solver stays at the furthest computed instant, even when the player rewinds.
 class Experiment {
+  static inkDuration = 9;
   constructor(level) {
     this.level = level;
     // Only painted cells occupy storage, including on the far side of the ledge.
@@ -36,6 +37,10 @@ class Experiment {
   }
   get editableKick() {
     return !this.sim || this.kick?.tick === this.tick ? this.kick : null;
+  }
+  // Long arcs have a nonuniform physical time between recorded poses.
+  get kickSeconds() {
+    return this.kick ? this.poses[this.kick.tick]?.t ?? this.kick.time ?? this.kick.tick * Physics.dt : 0;
   }
   points(state = this.sim) {
     return state ? (state.id ? [state, ...state.others] : []) : Assembly.design(this.level).balls;
@@ -82,7 +87,7 @@ class Experiment {
   get durationTicks() {
     const q = this.level;
     const sky = this.poses.at(-1)?.sky;
-    if (sky?.ink) return Math.round((sky.entered + Orbit.collapseTime) / Physics.dt);
+    if (sky?.ink) return Math.round(Experiment.inkDuration / Physics.dt);
     if (q.duration) return Math.round(q.duration / Physics.dt);
     // A kick can end a trial early. Keep the rest of its rail available
     // so it can still be moved past that early arrival, even after replay.
@@ -99,6 +104,7 @@ class Experiment {
     if (this.kick || (!jx && !jy) || !this.at(target)) return false;
     this.remember(this.snapshot());
     this.kick = { tick: this.tick, jx, jy, target };
+    if (this.sim?.sky) this.kick.time = this.sim.t;
     if (this.sim) this.trim();
     return true;
   }
@@ -122,6 +128,8 @@ class Experiment {
     const ready = this.seek(tick, until);
     if (this.sim.done) this.seek(this.end - 1);
     this.kick = { ...kick, tick: this.tick };
+    if (this.sim.sky) this.kick.time = this.sim.t;
+    else delete this.kick.time;
     return ready;
   }
   commitKick(before) {
@@ -192,8 +200,19 @@ class Experiment {
     this.pending = null;
     this.inputs = null;
     this.solver = Physics.create(this.level, this.world);
+    if (this.inkSource) this.solver.sky = { id: this.solver.id, entered: 0, ink: true };
     this.cursor = 0;
     this.capture();
+  }
+  // A separately requested cartoon borrows the initial drawing and clock.
+  // It never advances the physics solver or consumes a scheduled impulse.
+  inkPreview() {
+    if (!this.level.free || !this.level.balls.length || this.sim) return null;
+    const demo = new Experiment(this.level);
+    demo.world = structuredClone(this.world);
+    demo.inkSource = this;
+    demo.start();
+    return demo;
   }
   // Save only render information. In particular, never share the solver's mutable contact arrays.
   capture(contactIndex) {
@@ -322,6 +341,15 @@ class Experiment {
     if (!this.solver) this.prepare();
     if (this.inputs) Object.assign(this.inputs, this.world);
     const s = this.solver;
+    if (s.sky?.ink) {
+      s.t = ++this.tick * Physics.dt;
+      if (this.tick === this.durationTicks) {
+        s.done = true;
+        s.sky.result = 'ink';
+      }
+      this.capture();
+      return;
+    }
     if (this.kick?.tick === this.tick && this.tick % 8) this.path.push(this.coordinates(s));
     s.step(this.kick);
     let contactIndex;
@@ -334,7 +362,6 @@ class Experiment {
     // Resolve fast rotation without filling a long, straight flight with samples.
     if (
       s.id &&
-      !s.sky?.ink &&
       (this.tick % 8 === 0 || Math.abs(s.omega) > 5 || s.others.some((p) => Math.abs(p.omega) > 5))
     )
       this.path.push(this.coordinates(s));

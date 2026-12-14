@@ -37,10 +37,13 @@ const Lab = (() => {
   const target = () => (isBall(get()) ? get() : (A.node(level, level.observe) ?? level.balls[0]));
   const height = (l, p) => p.y + (l.plan ? 0 : Physics.radius);
   const groundY = (l, y) => y - (l.plan ? 0 : Physics.radius);
-  const point = (l, p) => ({ x: round(p.x), y: round(l.plan ? p.y : Math.max(-Physics.radius, p.y)) });
+  function point(l, p) {
+    const x = round(p.x), y = round(p.y), globe = Orbit.system(l, Physics.radius);
+    return { x, y: globe ? Orbit.outsideY(globe, x, y) : l.plan ? y : Math.max(-Physics.radius, y) };
+  }
   function open() {
     index = -1;
-    level = A.paper();
+    level = A.terrestrial();
     mine = null;
     edit(new Experiment(level));
     tone(455, 0.08);
@@ -54,8 +57,10 @@ const Lab = (() => {
   function readout() {
     const q = questions.find((q) => q.no === level.source);
     $('#labHead h2').textContent = level.moon ? '달 표면' : '자유 실험';
-    $('#labData').textContent =
-      (q ? q.no + '. ' + q.title + '　' : '') + (level.plan ? '위에서 본 평면' : 'g = ' + level.g + ' m/s²');
+    const planet = Orbit.system(level, Physics.radius);
+    const model = level.plan ? '위에서 본 평면 · ' : planet?.satelliteMu ? '지구와 달 · 지표 ' : planet ? '지구 · 지표 ' : '';
+    const g = planet ? round(Orbit.earthG) : level.plan ? level.normalG ?? 10 : level.g;
+    $('#labData').textContent = (q ? q.no + '. ' + q.title + '　' : '') + model + 'g = ' + g + ' m/s²';
     $('#labPlay').disabled = !run.playable;
     $('#labImport').hidden = !!run.sim;
     $('#watch').hidden = !run.sim || !level.balls.length;
@@ -151,6 +156,8 @@ const Lab = (() => {
     $('#plate').classList.toggle('labDraw', !!tool);
     for (const b of tools.children) b.setAttribute('aria-pressed', tool === b.dataset.build);
     if (bar.hidden) return;
+    const globe = Orbit.system(level, Physics.radius);
+    const limit = globe ? Orbit.maxCoordinate : 1e6;
     let content = makeIcon('back', '선택 해제', 'partDone');
     const toggle = (t) => `<button id="partToggle" type="button" class="wordButton">${t}</button>`;
     if (tool) content += `<b>${names[tool]}</b><span>${pending ? '다른 끝을 고르세요.' : hints[tool]}</span>`;
@@ -158,7 +165,7 @@ const Lab = (() => {
       content += `<b>공 ${o.id}</b>` + field('bodyMass', '질량', o.m, 'kg', 0.1, 20, 0.01);
       if (!o.fixed)
         content +=
-          field('bodySpeed', '속력', o.v, 'm/s', 0, 250) +
+          field('bodySpeed', '속력', o.v, 'm/s', 0, globe ? Orbit.maxSpeed : 250) +
           field('bodyAngle', '방향', o.angle, '°', -360, 360);
       content +=
         makeIcon('controls', '위치와 세부 조건', 'partDetail') + makeIcon('copy', '공 복제', 'partCopy');
@@ -166,14 +173,14 @@ const Lab = (() => {
     } else if (A.isPin(o)) {
       content +=
         '<b>회전축</b>' +
-        field('partX', '가로', round(o.x), 'm', -1e6, 1e6) +
+        field('partX', '가로', round(o.x), 'm', -limit, limit) +
         field(
           'partY',
           level.plan ? '세로' : '높이',
           round(height(level, o)),
           'm',
-          level.plan ? -1e6 : 0,
-          1e6,
+          level.plan || globe ? -limit : 0,
+          limit,
         );
     } else {
       const [a, b] = A.ends(level, o),
@@ -195,7 +202,8 @@ const Lab = (() => {
         content += field('torqueForce', drive.id + ' 접선력', drive.drive, 'N', -60, 60);
       } else {
         content +=
-          field('wheelY', '높이', round(height(level, { y: o.height })), 'm', 0.5, 1e6) +
+          field('wheelY', '높이', round(height(level, { y: o.height })), 'm',
+            globe ? -limit : 0.5, limit) +
           field('wheelRadius', '반지름', round(A.wheel(level, o).r), 'm', 0.48, 1000);
       }
     }
@@ -290,7 +298,7 @@ const Lab = (() => {
       };
     }
   }
-  function snap(p, ball = false, alt = false) {
+  function snap(p, ball = false, alt = false, id) {
     let { x, y } = p;
     if (!alt && $('#grid').getAttribute('aria-pressed') === 'true') {
       x = Math.round(2 * x) / 2;
@@ -299,9 +307,14 @@ const Lab = (() => {
     }
     if (level.plan) return point(level, { x, y });
     if (!ball) return point(level, { x, y });
-    if (level.h && x >= -8 && x <= 0 && y < level.h + (alt ? 0 : 0.23)) y = level.h;
-    if (y < (alt ? 0 : 0.21)) y = 0;
-    if (level.slope) {
+    const globe = Orbit.system(level, Physics.radius);
+    if (level.h && x >= -8 && x <= 0 && y < level.h + (alt ? 0 : 0.23) &&
+      (!globe || y > -2 * Physics.radius)) y = level.h;
+    if (globe) {
+      const column = level.balls.length && id !== level.balls[0].id ? round(x) : globe.cx;
+      y = Orbit.outsideY(globe, column, round(y), Physics.radius, alt ? 0 : 0.21);
+    } else y = y < (alt ? 0 : 0.21) ? 0 : round(y);
+    if (level.slope && (!globe || y > -2 * Physics.radius)) {
       const ramp = Mechanics.slope(level, Physics.radius);
       if (x >= ramp.x && x <= ramp.end) {
         const tangent = ramp.y + (Physics.radius - (x - ramp.x) * ramp.s) / ramp.c;
@@ -312,7 +325,7 @@ const Lab = (() => {
           };
       }
     }
-    return { x: round(x), y: round(y) };
+    return { x: round(x), y };
   }
   function offset(l, o, dx, dy) {
     const shift = (p) => {
@@ -344,9 +357,12 @@ const Lab = (() => {
       }
     } else if (kind === 'pulley') {
       const q = exact ? p : snap(p);
-      const y = Math.max(0, q.y - 3.25);
-      const a = A.addBall(next, q.x - 1.5, y, 3),
-        b = A.addBall(next, q.x + 1.5, y, 2);
+      const a = A.addBall(next, q.x - 1.5, q.y - 3.25, 3),
+        b = A.addBall(next, q.x + 1.5, q.y - 3.25, 2);
+      const globe = Orbit.system(next, Physics.radius);
+      const floor = (x) => !globe ? 0 : q.y < globe.cy ? -Infinity : Orbit.surface(globe, x, Physics.radius);
+      const y = Math.max(a.y, floor(a.x), floor(b.x));
+      a.y = b.y = y;
       o = A.connect(next, kind, a, b);
       o.height = exact ? q.y : Math.max(q.y, y + 1.25);
     } else return false;
@@ -460,7 +476,8 @@ const Lab = (() => {
       if (!e.altKey && Math.abs(angle - Math.round(angle / 45) * 45) <= 3)
         angle = (Math.round(angle / 45) * 45) % 360;
       o.angle = angle;
-      o.v = clamp(Math.round(speedFor(d * g.part.gain) * 10) / 10, 0, 250);
+      const limit = Orbit.system(level, Physics.radius) ? Orbit.maxSpeed : 250;
+      o.v = clamp(Math.round(speedFor(d * g.part.gain) * 10) / 10, 0, limit);
       caption = o.v + ' m/s · ' + o.angle + '°';
     } else if (action === 'axis') {
       o.axis = ratio(next, o, p);
@@ -469,7 +486,7 @@ const Lab = (() => {
       const dx = p.x - g.origin.x,
         dy = p.y - g.origin.y;
       if (!o.kind) {
-        Object.assign(o, snap({ x: o.x + dx, y: o.y + dy }, isBall(o), e.altKey));
+        Object.assign(o, snap({ x: o.x + dx, y: o.y + dy }, isBall(o), e.altKey, o.id));
         caption = 'x ' + decimal(o.x) + ' m　y ' + decimal(height(next, o)) + ' m';
       } else {
         offset(next, o, dx, dy);
@@ -487,20 +504,72 @@ const Lab = (() => {
 
   const fields = form.elements;
   let changing;
+  function launchGuide() {
+    const model = fields.gravityModel.value;
+    const hidden = $('#modelField').hidden || model === 'flat';
+    $('#orbitGuide').hidden = hidden;
+    $('#gravityField').hidden = fields.g.disabled = !hidden;
+    fields.v.max = hidden ? 250 : Orbit.maxSpeed;
+    const limit = hidden ? 1e6 : Orbit.maxCoordinate;
+    fields.x.max = fields.y.max = limit;
+    fields.x.min = fields.y.min = -limit;
+    $('#gravityName').textContent = fields.terrain.value === 'plan' ? '수직 중력' : '중력 가속도';
+    const error = $('#labError');
+    error.textContent = fields.v.validity.rangeOverflow
+      ? (hidden ? '평면' : '지구') + ' 실험의 출발 속력은 ' + Number(fields.v.max).toLocaleString('ko-KR') + ' m/s까지입니다.'
+      : '';
+    if (hidden) return;
+    const { l, b } = conditions();
+    const globe = Orbit.system(l, Physics.radius);
+    const dx = b?.x - globe?.cx, dy = b?.y - globe?.cy;
+    const r = Math.hypot(dx, dy);
+    const valid = b && !b.fixed && !A.attached(l, b.id).length && r >= Orbit.earth + Physics.radius;
+    const onDesk = valid && l.h && b.x >= -8 && b.x <= 0 && Math.abs(b.y - l.h) < 1e-6;
+    $('#launchChoices').hidden = !valid;
+    $('#orbitHint').textContent = '지구 반지름 ' + Flight.length(Orbit.earth) +
+      ' · 지표 중력 ' + decimal(Orbit.earthG) + ' m/s²' +
+      (valid ? ' · 공 ' + b.id + ' 고도 ' + Flight.length(r - Orbit.earth) : '') +
+      (model === 'lunar' ? '. 달까지 평균 384,400 km. 아래 속력은 지구만 고려합니다.' : '') +
+      (onDesk ? ' 원궤도를 누르면 탁자에 닿지 않게 공을 1 cm 올립니다.' :
+        valid && (l.h || l.slope) ? ' 지형이 궤도를 가로막을 수 있습니다.' : '');
+    if (!valid) return;
+    const speeds = Orbit.speeds(globe.mu, r);
+    const radial = Math.atan2(dy, dx) * 180 / Math.PI;
+    function offer(id, label, speed, angle, formula, lift = 0) {
+      const button = $(id);
+      button.textContent = label + ' ≈ ' + Flight.speed(speed);
+      button.title = formula + ' ≈ ' + decimal(speed) + ' m/s · 반올림 전 속력과 방향을 적용합니다.';
+      button.onclick = () => {
+        fields.v.value = speed;
+        fields.angle.value = angle;
+        if (lift) fields.y.value = Number((height(l, b) + lift).toFixed(6));
+        launchGuide();
+      };
+    }
+    // The table's normal force over the first few metres would otherwise
+    // give a shallow nominal orbit enough radial velocity to hit Earth.
+    const lift = onDesk ? 0.01 : 0;
+    const circular = Orbit.speeds(globe.mu, Math.hypot(dx, dy + lift)).circular;
+    const tangent = Math.atan2(dy + lift, dx) * 180 / Math.PI - 90;
+    offer('#circularLaunch', '원궤도', circular, tangent, '√(GM/r)', lift);
+    offer('#escapeLaunch', '수직 탈출', speeds.escape, radial, '√(2GM/r)');
+  }
   function terrainFields() {
     const type = fields.terrain.value;
     $('#slopeField').hidden = type !== 'slope';
     $('#heightField').hidden = type === 'plan' || type === 'floor';
     $('#heightName').textContent = type === 'slope' ? '빗면 높이' : '탁자 높이';
-    $('#gravityField').hidden = $('#floorField').hidden = type === 'plan';
-    for (const item of form.querySelectorAll('input')) item.disabled = !!item.closest('[hidden]:not(dialog)');
+    $('#floorField').hidden = type === 'plan';
+    $('#modelField').hidden = type === 'plan' || level.moon;
+    $('#bodyYName').textContent = type === 'plan' ? '세로 위치' : '중심 높이';
+    for (const item of form.querySelectorAll('input, select')) item.disabled = !!item.closest('[hidden]:not(dialog)');
+    launchGuide();
   }
   function writeForm(l) {
     const b = A.node(l, changing);
     $('#particleSection').hidden = !b;
     $('#driveLabel').hidden = !b || !A.attached(l, b.id).some((link) => link.kind === 'rod');
     $('#massLegend').textContent = b ? '공 ' + b.id : '';
-    $('#bodyYName').textContent = l.plan ? '세로 위치' : '중심 높이';
     if (b)
       for (const k of ['m', 'v', 'angle', 'drive', 'x', 'y']) {
         const n = k === 'y' ? height(l, b) : b[k];
@@ -509,24 +578,23 @@ const Lab = (() => {
     fields.terrain.value = l.plan ? 'plan' : l.slope ? 'slope' : l.h ? 'desk' : 'floor';
     fields.slope.value = l.slope || 30;
     fields.h.value = l.slope ? l.peak.y + Physics.radius : l.h || 4;
-    fields.g.value = l.plan ? 10 : l.g;
+    fields.g.value = l.plan ? l.normalG ?? 10 : Orbit.system(l, Physics.radius) ? 9.81 : l.g;
     fields.groundE.value = l.groundE;
     fields.restitution.value = l.restitution;
-    fields.flat.checked = l.flat;
+    fields.gravityModel.value = !Orbit.system(l, Physics.radius) ? 'flat' : l.withMoon ? 'lunar' : 'earth';
     terrainFields();
-    $('#labError').textContent = '';
   }
   function settings() {
     changing = target()?.id;
     writeForm(level);
     $('#conditions').showModal();
   }
-  function apply(e) {
-    e.preventDefault();
+  function conditions() {
     const l = structuredClone(level);
     const type = fields.terrain.value;
     const val = (k) => Number(fields[k].value);
     const b = A.node(l, changing);
+    l.plan = type === 'plan';
     if (b) {
       for (const key of ['m', 'v', 'angle', 'drive', 'x', 'y']) {
         if (fields[key].disabled) continue;
@@ -535,20 +603,24 @@ const Lab = (() => {
       }
       b.angle = (b.angle + 360) % 360;
     }
-    l.plan = type === 'plan';
     l.g = l.plan ? 0 : val('g');
+    if (l.plan) l.normalG = val('g');
     l.h = type === 'desk' ? val('h') : 0;
     l.slope = type === 'slope' ? val('slope') : 0;
     l.peak = l.slope ? { x: level.peak?.x ?? -4.5, y: val('h') - Physics.radius } : null;
     l.groundE = val('groundE');
     l.restitution = val('restitution');
-    l.flat = fields.flat.checked;
+    l.flat = fields.gravityModel.disabled || fields.gravityModel.value === 'flat';
+    l.withMoon = !l.flat && fields.gravityModel.value === 'lunar';
+    if (!l.flat) l.g = Orbit.earthG;
     const newTerrain =
       l.h !== level.h || l.plan !== level.plan || l.slope !== level.slope || l.peak?.y !== level.peak?.y;
     if (newTerrain)
       for (const p of l.balls) {
         if (l.plan) continue;
-        p.y = Math.max(0, p.y);
+        const globe = Orbit.system(l, Physics.radius);
+        p.y = globe ? Orbit.outsideY(globe, p.x, p.y, Physics.radius) : Math.max(0, p.y);
+        if (globe && p.y <= -2 * Physics.radius) continue;
         if (l.h && p.x >= -8 && p.x <= 0 && (Math.abs(p.y - level.h) < 1e-6 || p.y < l.h)) p.y = l.h;
         if (l.slope) {
           const ramp = Mechanics.slope(l, Physics.radius);
@@ -563,6 +635,11 @@ const Lab = (() => {
             p.y = Math.max(0, surface);
         }
       }
+    return { l, b, newTerrain };
+  }
+  function apply(e) {
+    e.preventDefault();
+    const { l, b, newTerrain } = conditions();
     const issue = Physics.layoutError(l, run.world);
     if (issue) {
       $('#labError').textContent = issue;
@@ -628,16 +705,16 @@ const Lab = (() => {
   $('#intoLab').onclick = copyExam;
   $('#plainLab').onclick = () => {
     $('#patterns').close();
-    loadPaper(A.paper({ h: 0, balls: [], observe: null }));
+    loadPaper(A.terrestrial({ h: 0, balls: [], observe: null }));
   };
   $('#originalLab').onclick = () => {
     $('#patterns').close();
-    loadPaper(A.paper());
+    loadPaper(A.terrestrial());
   };
   $('#practice').onclick = open;
   $('#labParams').onclick = settings;
   $('#resetLab').onclick = () => {
-    const l = A.paper();
+    const l = A.terrestrial();
     if (changing) l.balls[0].id = changing;
     writeForm(l);
   };
@@ -649,10 +726,17 @@ const Lab = (() => {
     if (manual) {
       manualWatch = true;
       PaperView.follow();
+      drawFrame(false);
     }
   }
   $('#watchBall').onchange = (e) => watch(e.target.value, true);
-  fields.terrain.onchange = terrainFields;
+  fields.terrain.onchange = () => {
+    const plan = fields.terrain.value === 'plan';
+    if (plan !== $('#floorField').hidden && fields.y.value)
+      fields.y.value = Number((+fields.y.value + (plan ? -Physics.radius : Physics.radius)).toFixed(6));
+    terrainFields();
+  };
+  form.oninput = launchGuide;
   form.onsubmit = apply;
   tools.innerHTML = Object.keys(names)
     .map(

@@ -211,3 +211,26 @@ test('one second sand trial matches the printed measurements for empty, grazing 
     near(s.vx, expected, 0.0001);
   }
 });
+
+test('quadratic drag cannot accelerate or reverse an orbital-speed body in a single tick', () => {
+  const jet = { id: 1, x: -1, y: 4, power: 26, width: 2, angle: 0 };
+  const sand = { id: 2, fixed: true, size: 2, strength: 1, points: [[-2, 4], [100, 4]] };
+  for (const v of [250, 1000, 7909.79, 11200, 20000]) {
+    for (const m of [0.1, 1, 20]) {
+      const l = A.terrestrial({ h: 0, balls: [A.ball('A', 0, 4, m, v)] });
+      for (const w of [{ fans: [jet] }, { sand: [sand] }, { fans: [jet], sand: [sand] }]) {
+        const s = Physics.create(l, w);
+        s.step();
+        assert(s.vx > 0 && s.vx < v, JSON.stringify({ v, m, vx: s.vx }));
+        assert(s.x > 0 && s.x < v * s.t);
+        if (!w.fans) {
+          // At these speeds the regularised 4.5 N term is essentially
+          // constant. Integrate m dv/dt = -4.5 - 0.54 v² independently.
+          const c = Math.sqrt(4.5 / 0.54);
+          const expected = c * Math.tan(Math.atan(v / c) - Math.sqrt(4.5 * 0.54) * s.t / m);
+          near(s.vx, expected, 0.007 * expected);
+        }
+      }
+    }
+  }
+});

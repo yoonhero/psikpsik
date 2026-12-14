@@ -196,6 +196,8 @@
   <p id="rulesExam">정석이는 문제에 적힌 조건대로 풉니다. 실측값에 더 가까운 쪽이 이깁니다. 둘 다 맞혀도 통과입니다. 문제 번호를 누르면 다른 문제를 고를 수 있습니다.</p>
   <div id="rulesLab" hidden>
     <p><b>문항 불러오기</b>에서 시험지 그림이나 빈 도판을 고르세요. 공을 누르면 질량과 속력을 바꿀 수 있고, 빨간 화살표 끝을 끌면 방향과 속력이 함께 바뀝니다.</p>
+    <p><b>실험 조건 → 중력 모형</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
+    <p><b>보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다. 블랙홀은 보관함에서 따로 재생하는 만화입니다.</p>
     <p><b>판·막대</b>를 고르면 고정 고무판, 자유 막대, 회전 막대 중에서 선택할 수 있습니다. 그린 뒤에도 바꿀 수 있습니다. 회전축을 끌어서 옮겨 보세요. 휘어진 판은 먼저 펴세요.</p>
     <p><b>실 · 연결봉</b>으로 공끼리 이으세요. 연결봉은 질량 없이 두 끝 사이의 거리를 유지합니다. 공에서 빈 곳까지 끌면 그곳이 고정점이 됩니다. <b>도르래</b>로 두 공을 잇거나 빈 곳을 누르면 됩니다.</p>
     <p>빈 곳을 끌어 이동합니다. <b>L</b>로 좌표를 입력하고 놓을 장치를 고르세요. 모눈 아래에 표시된 좌표를 눌러도 됩니다. 재생 중에는 관찰할 공을 고르거나, 화면을 끌어 한곳에 고정하세요. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
@@ -222,6 +224,7 @@
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2 id="shelfTitle">보관함</h2>
   <div id="examples" hidden></div>
+  <button id="inkDemo" hidden>블랙홀 연출 보기 · 9초</button>
   <button id="moonSample" hidden>달 표면　g = 1.62 m/s²</button>
   <p id="shelfCaption"></p>
   <form id="saveForm"><input id="drawingName" maxlength="24" placeholder="배치 이름" aria-label="배치 이름" autocomplete="off"><button class="solid">저장</button></form>
@@ -270,10 +273,21 @@
       <label id="terrainChoice">도판<select name="terrain"><option value="desk">탁자</option><option value="floor">평지</option><option value="slope">빗면</option><option value="plan">위에서 본 평면</option></select></label>
       <label id="slopeField">기울기<input type="number" name="slope" min="10" max="80" step="1">°</label>
       <label>공끼리 반발<input type="number" name="restitution" min="0" max="1" step=".01"></label>
-      <label id="gravityField">중력 가속도<input required type="number" name="g" inputmode="decimal" value="10" min="0" max="30" step=".01">m/s²</label>
+      <label id="gravityField"><span id="gravityName">중력 가속도</span><input required type="number" name="g" inputmode="decimal" value="10" min="0" max="30" step=".01">m/s²</label>
       <label id="heightField"><span id="heightName">탁자 높이</span><input required type="number" name="h" inputmode="decimal" value="4" min="0.5" max="1000" step="any">m</label>
       <label id="floorField">지면 반발<input required type="number" name="groundE" inputmode="decimal" value=".8" min="0" max="1" step=".01"></label>
-      <label id="flatField"><input name="flat" type="checkbox">먼 곳까지 평면으로 계산</label>
+      <label id="modelField">중력 모형<select name="gravityModel">
+        <option value="flat">평면 · 일정한 중력</option>
+        <option value="earth">지구 · 실제 크기</option>
+        <option value="lunar">지구와 달 · 실제 크기</option>
+      </select></label>
+      <div id="orbitGuide" hidden>
+        <output id="orbitHint" aria-live="polite"></output>
+        <div id="launchChoices">
+          <button type="button" id="circularLaunch"></button>
+          <button type="button" id="escapeLaunch"></button>
+        </div>
+      </div>
     </fieldset>
     <p id="labError" role="status"></p>
     <div><button type="button" id="resetLab" class="quiet">기본값</button><button type="submit" class="solid">적용</button></div>

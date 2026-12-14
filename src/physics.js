@@ -211,6 +211,31 @@ const Physics = (() => {
     return out;
   }
 
+  // Resolve both the edge of a field and its fastest possible velocity
+  // relaxation. A translation cap alone cannot prevent quadratic drag from
+  // reversing a light body in one substep at orbital speeds.
+  function fieldSteps({ p, m }, nozzles, layers, magnets) {
+    if (!nozzles.length && !layers.length && !magnets?.length) return 1;
+    const speed = Math.hypot(p.vx, p.vy);
+    const reach = speed * dt + 0.01;
+    let rate = 0, steps = 1;
+    for (const f of nozzles) {
+      const fill = Air.maxFill(f, p, reach);
+      rate += airArea * fill * (speed + Math.abs(f.speed));
+      if (fill > 1e-6) steps = Math.max(steps, speed * dt / 0.02);
+    }
+    for (const layer of layers) {
+      const width = reach + radius + (layer.size ?? 0.96) / 2;
+      if (!sections(layer.points).some((box) => p.x >= box.x1 - width && p.x <= box.x2 + width &&
+        p.y >= box.y1 - width && p.y <= box.y2 + width)) continue;
+      rate += 4.5 / 0.24 + 0.54 * speed;
+      steps = Math.max(steps, speed * dt / 0.01);
+      break; // Overlapping brushes use the maximum density.
+    }
+    if (magnets?.some((o) => delta(o, p) < reach + 10)) steps = Math.max(steps, speed * dt / 0.02);
+    return Math.ceil(Math.max(steps, 50 * rate * dt / m));
+  }
+
   // A signed central angle keeps the circular profile when a player resizes or
   // mirrors a rail. Rendering, collision and the placement test share the same vertices.
   function rail({ x1, y1, x2, y2, bend = 0 }) {
@@ -383,10 +408,14 @@ const Physics = (() => {
   }
 
   // A fixed drawing can intersect other fixed ink. A moving plank needs clearance.
-  function clearance(level, lines, springs) {
+  function clearance(level, lines, springs, t = 0) {
     if (!lines.some((o) => o.kind === 'rod')) return true;
     const zero = new Transform();
     const caps = lines.map((o) => boardEdges(o, rubberRadius - 0.001));
+    const globe = Orbit.system(level, radius);
+    const surface = globe && new Circle(new Vec2(globe.cx, globe.cy), Orbit.earth);
+    const moon = globe && Orbit.moon(globe, t);
+    const satellite = moon && new Circle(new Vec2(moon.x, moon.y), Orbit.lunar);
     const table = level.h
       ? new Box(4, level.h / 2, new Vec2(-4, level.h / 2 - radius))
       : level.slope
@@ -396,8 +425,10 @@ const Physics = (() => {
       const o = lines[i];
       if (o.kind !== 'rod') continue;
       const overlaps = (part, xf = zero) => testOverlap(caps[i][0], 0, part, 0, zero, xf);
-      if ((!level.plan && Math.min(o.y1, o.y2) < -radius + rubberRadius - EPS) || (table && overlaps(table)))
+      if (surface ? overlaps(surface) : !level.plan && Math.min(o.y1, o.y2) < -radius + rubberRadius - EPS)
         return false;
+      if (satellite && overlaps(satellite)) return false;
+      if (table && overlaps(table)) return false;
       if (caps.some((vs, j) => j !== i && vs.some((v) => overlaps(v)))) return false;
       for (const r of springs) {
         const xf = new Transform(new Vec2(r.x, r.y), (r.angle * Math.PI) / 180);
@@ -464,6 +495,9 @@ const Physics = (() => {
   function layoutError(l, world) {
     const issue = Assembly.issue(l);
     if (issue) return issue;
+    const globe = Orbit.system(l, radius);
+    const moon = globe && Orbit.moon(globe, 0);
+    const earth = globe && new Circle(new Vec2(globe.cx, globe.cy), Orbit.earth);
     const floor = l.slope ? Mechanics.slope(l, radius) : null;
     const obstacle = l.h ? new Box(4, l.h / 2, new Vec2(-4, l.h / 2 - radius)) : floor?.shape();
     const wheels = l.links.filter((j) => j.kind === 'pulley').map((j) => Assembly.wheel(l, j));
@@ -474,8 +508,10 @@ const Physics = (() => {
     const touches = (p, r, shape) =>
       testOverlap(new Circle(new Vec2(p.x, p.y), r - 0.001), 0, shape, 0, zero, zero);
     for (const [i, p] of l.balls.entries()) {
-      if (!l.plan && p.y < -EPS) return '공을 지면 위에 놓으세요.';
-      if (l.h && Math.hypot(Math.max(0, p.x, -8 - p.x), Math.max(0, p.y - l.h + radius)) < radius - EPS)
+      if (globe ? Math.hypot(p.x - globe.cx, p.y - globe.cy) < Orbit.earth + radius - EPS : !l.plan && p.y < -EPS)
+        return '공을 지면 위에 놓으세요.';
+      if (moon && delta(moon, p) < Orbit.lunar + radius - EPS) return '공이 달과 겹칩니다.';
+      if (l.h && Math.hypot(Math.max(0, p.x, -8 - p.x), Math.max(0, p.y - l.h + radius, -radius - p.y)) < radius - EPS)
         return '공이 탁자와 겹칩니다.';
       if (floor && touches(p, radius, floor.shape())) return '공이 빗면 안에 있습니다.';
       for (let k = 0; k < i; k++) if (delta(p, l.balls[k]) < 2 * radius - EPS) return '공끼리 겹칩니다.';
@@ -484,14 +520,20 @@ const Physics = (() => {
         return '막대가 다른 공을 통과합니다.';
     }
     for (const [i, w] of wheels.entries()) {
-      if (w.y - w.r < -radius || (obstacle && touches(w, w.r, obstacle))) return '도르래가 지형과 겹칩니다.';
+      const buried = globe
+        ? Math.hypot(w.x - globe.cx, w.y - globe.cy) < Orbit.earth + w.r - EPS
+        : w.y - w.r < -radius;
+      if (buried || (obstacle && touches(w, w.r, obstacle))) return '도르래가 지형과 겹칩니다.';
+      if (moon && delta(moon, w) < Orbit.lunar + w.r - EPS) return '도르래가 달과 겹칩니다.';
       for (let k = 0; k < i; k++) if (delta(w, wheels[k]) < w.r + wheels[k].r) return '도르래끼리 겹칩니다.';
       if (bars.some(({ shape }) => touches(w, w.r, shape))) return '도르래가 막대와 겹칩니다.';
     }
     for (const { shape, j } of bars) {
+      if (moon && touches(moon, Orbit.lunar, shape)) return '연결봉이 달을 가로지릅니다.';
       if (
         (obstacle && testOverlap(shape, 0, obstacle, 0, zero, zero)) ||
-        (!l.plan && Assembly.ends(l, j).some((p) => p.y < -radius + 0.06))
+        (earth ? testOverlap(shape, 0, earth, 0, zero, zero) :
+          !l.plan && Assembly.ends(l, j).some((p) => p.y < -radius + 0.06))
       )
         return '막대가 지형을 가로지릅니다.';
     }
@@ -525,8 +567,9 @@ const Physics = (() => {
       const [u, w] = axis(p.angle);
       return { id: p.id, x: p.x, y: p.y, vx: p.v * u, vy: p.v * w };
     });
+    const planet = Orbit.system(level, radius);
     const engine = new World({
-      gravity: new Vec2(0, l.plan ? 0 : -g),
+      gravity: new Vec2(0, l.plan || planet ? 0 : -g),
       allowSleep: false,
       continuousPhysics: true,
     });
@@ -541,10 +584,18 @@ const Physics = (() => {
       }
     // Grow one continuous edge before anything reaches its end. Adjacent floor
     // pieces would otherwise create artificial landings at every seam.
-    let floor = null,
-      halfGround = 0;
+    let floor = null, satellite = null, halfGround = 0;
+    if (planet) {
+      const center = new Vec2(planet.cx, planet.cy);
+      floor = solid(terrain, new Circle(center, Orbit.earth), 'planet', groundE);
+      const m = Orbit.moon(planet, 0);
+      if (m) {
+        satellite = engine.createKinematicBody({ position: new Vec2(m.x, m.y) });
+        solid(satellite, new Circle(Orbit.lunar), 'moon', groundE);
+      }
+    }
     function coverFloor(x) {
-      if (l.plan || Math.abs(x) + 32 < halfGround) return;
+      if (planet || l.plan || Math.abs(x) + 32 < halfGround) return;
       halfGround = Math.max(256, Math.abs(x) * 2 + 64);
       if (floor) terrain.destroyFixture(floor);
       floor = solid(
@@ -590,9 +641,10 @@ const Physics = (() => {
       padUsed: false,
       roughUsed: false,
     };
+    if (planet) s.planet = planet;
     const set = Mechanics.assemble(engine, terrain, level, l, s, radius);
     const focus = set.byId.get(l.observe);
-    const orbit = level.balls && free && !level.flat ? Orbit.create(l, set, s, radius, dt) : null;
+    const orbit = planet ? Orbit.create(l, set, s, radius, world) : null;
     let tick = 0,
       idle = 0,
       top = false,
@@ -725,6 +777,12 @@ const Physics = (() => {
       return contact.getFixtureA() === item.fixture ? contact.getFixtureB() : contact.getFixtureA();
     }
 
+    // The tracked flight ends at first contact with a celestial surface;
+    // all other particles retain normal contacts with the same spheres.
+    function arriving(item, fixture) {
+      return item === orbit?.traveller && (fixture === floor || fixture.getBody() === satellite);
+    }
+
     // Contact friction is based on the normal impulse actually solved by Box2D.
     function friction(cells, x, vx) {
       if (!cells) return 0;
@@ -758,7 +816,7 @@ const Physics = (() => {
         const { points, normal } = contact.getWorldManifold(null);
         const p = points[0], v = support.getBody().getLinearVelocityFromWorldPoint(p);
         let e = material?.e ?? face.getRestitution(), mu = material?.mu;
-        if (type === 'ground') {
+        if (type === 'ground' || (type === 'planet' && p.y >= planet.cy)) {
           const pad = world.pads?.[Math.floor(p.x * 10)];
           e = pad?.strength ?? groundE;
           mu = friction(world.groundGrip, p.x, v.x);
@@ -776,7 +834,8 @@ const Physics = (() => {
         return;
       }
       const fixture = other(contact, item);
-      if (item === orbit?.traveller && fixture === floor) {
+      if (arriving(item, fixture) ||
+        (planet && fixture === floor && !item.rod && Orbit.clearsSurface(planet, item.p))) {
         contact.setEnabled(false);
         return;
       }
@@ -821,8 +880,15 @@ const Physics = (() => {
           if (upward && item === set.a) top = true;
           break;
         }
+        case 'planet':
         case 'ground': {
-          const x = item.center().x;
+          const point = planet || item.rod ? contact.getWorldManifold(null).points[0] : item.center();
+          if (planet && point.y < planet.cy) {
+            contact.setRestitution(groundE);
+            contact.setFriction(0);
+            break;
+          }
+          const x = point.x;
           const pad = world.pads?.[Math.floor(x * 10)];
           contact.setRestitution(pad?.strength ?? groundE);
           const mu = friction(world.groundGrip, x, item.velocity().x);
@@ -858,13 +924,13 @@ const Physics = (() => {
       const item = participant(contact);
       if (!item) return;
       const fixture = other(contact, item);
-      if (item === orbit?.traveller && fixture === floor) return;
+      if (arriving(item, fixture)) return;
       const type = fixture.getUserData();
       const { normal, points } = contact.getWorldManifold(null);
       const sign = fixture === contact.getFixtureA() ? 1 : -1;
       const nx = sign * normal.x,
         ny = sign * normal.y;
-      if (item === orbit?.traveller && (type === 'table' || type === 'incline') && s.t - s.sky.entered > 1)
+      if (item === orbit?.traveller && (type === 'table' || type === 'incline'))
         s.sky.landed = true;
       if (type === 'table' && ny > 0.7) return;
       if (type === 'incline') return;
@@ -875,7 +941,8 @@ const Physics = (() => {
       const relative = fixture.getBody().getLinearVelocityFromWorldPoint(points[0]);
       const approach = (relative.x - velocity.x) * nx + (relative.y - velocity.y) * ny;
       // Resting on the horizontal track at launch isn't an impact.
-      if (type === 'ground' && !s.t && approach <= 0) return;
+      if (type === 'planet' && !item.rod && Orbit.clearsSurface(planet, item.p)) return;
+      if ((type === 'ground' || type === 'planet') && !s.t && approach <= 0) return;
       // Neighbouring segments share one sliding contact for sound, scoring and
       // timeline marks. Every individual contact is still resolved by the solver.
       if (
@@ -928,6 +995,8 @@ const Physics = (() => {
         }
       }
       if (type === 'spring') s.springUsed = true;
+      if (type === 'planet' && item === focus && approach > 0.025)
+        s.hits.push({ x: points[0].x, y: points[0].y, t });
       if (type !== 'ground' || item !== focus || s.done || velocity.y >= -0.0001) return;
       // Interpolate the center back from the CCD contact skin to the floor tangent.
       const offset = velocity.y < 0 ? Math.max(-stepSize, Math.min(stepSize, -p.y / velocity.y)) : 0;
@@ -1043,7 +1112,6 @@ const Physics = (() => {
     const points = set.subjects.map((o) => o.p);
     let nozzles = [];
     function forces() {
-      if (s.sky) orbit.gravity();
       let screens;
       if (nozzles.length) {
         if (swinging.length) readRotors(true);
@@ -1073,20 +1141,21 @@ const Physics = (() => {
       }
     }
 
+    function advanceAir(seconds) {
+      if (!world.fans?.length) return;
+      const distance = {};
+      for (const f of world.fans) distance[f.id] = (s.flowDistance[f.id] || 0) + seconds * f.power;
+      s.flowDistance = distance;
+    }
+
     function step(kick) {
       if (s.done) return;
       s.impacts.length = 0;
-      if (s.sky?.ink) return orbit.absorb(++tick);
       sync('lines', segment);
       sync('springs', spring);
       for (const { p } of set.subjects) p.sandFx = p.sandFy = 0;
       sand.sync();
       nozzles = world.fans?.filter((f) => f.power).map(Air.nozzle) ?? [];
-      if (world.fans?.length) {
-        const distance = {};
-        for (const f of world.fans) distance[f.id] = (s.flowDistance[f.id] || 0) + dt * f.power;
-        s.flowDistance = distance;
-      }
       swinging = [];
       for (const dev of devices.lines.values()) if (dev.kind === 'rod') swinging.push(dev);
       const motors = world.motors ?? [];
@@ -1111,21 +1180,31 @@ const Physics = (() => {
         const item = set.byId.get(kick.target ?? s.id);
         item.body.applyLinearImpulse(new Vec2(kick.jx, kick.jy), item.center(), true);
         s.kickTarget = item.id;
-        s.kickTime = tick * dt;
+        s.kickTime = s.t;
         for (const item of set.subjects) item.read();
         s.kickUsed = true;
       }
       orbit?.enter(tick);
-      if (s.sky?.ink) return orbit.absorb(++tick);
+      if (s.sky) s.sky.hasField = !!(nozzles.length || world.magnets?.some((o) => o.force));
       s.compression.length = devices.springs.size;
-      // Inputs stay on the same fixed clock. A fast prismatic assembly needs
-      // finer solver steps near its hard stops than a static CCD surface.
-      let speed = 0;
-      if (devices.springs.size || jointMotion || set.b)
-        for (const item of set.subjects) {
-          if (item === orbit?.traveller && !devices.springs.size) item.body.setBullet(true);
-          else speed = Math.max(speed, item.velocity().length());
+      const before = s.t;
+      if (s.sky && Coast.step(orbit, s, l, world, set, devices, nozzles)) {
+        advanceAir(s.t - before);
+        if (satellite) {
+          const m = Orbit.moon(planet, s.t);
+          satellite.setPosition(new Vec2(m.x, m.y));
+          satellite.setLinearVelocity(new Vec2(m.vx, m.vy));
         }
+        orbit.measure(++tick);
+        measureFlight();
+        return;
+      }
+      advanceAir(dt);
+      // Pinned contacts and spring end stops need fine joint steps.
+      // Distant orbital motion must not force thousands of joint solves
+      // for a mechanism on the other side of Earth.
+      const maxSpeed = set.subjects.reduce((v, o) => Math.max(v, o.velocity().length()), 0);
+      let speed = 0;
       for (const { joint } of devices.springs.values())
         speed = Math.max(speed, Math.abs(joint.getJointSpeed()));
       for (const wing of swinging)
@@ -1133,9 +1212,33 @@ const Physics = (() => {
           speed,
           wing.base.getLinearVelocity().length() + Math.abs(wing.base.getAngularVelocity()) * wing.half,
         );
+      if (devices.springs.size || jointMotion || set.b)
+        for (const item of set.subjects) {
+          const v = item.velocity().length();
+          if (item === orbit?.traveller) {
+            const { x, y } = item.p;
+            const d = radius + (v + Math.max(maxSpeed, speed)) * dt + 0.01;
+            let nearby = false;
+            engine.queryAABB(new planck.AABB(new Vec2(x - d, y - d), new Vec2(x + d, y + d)), (fixture) => {
+              const body = fixture.getBody();
+              if (body !== item.body && body.isDynamic()) nearby = true;
+              return !nearby;
+            });
+            if (!nearby) {
+              item.body.setBullet(true);
+              continue;
+            }
+          }
+          speed = Math.max(speed, v);
+        }
       const slices = sand.count ? sand.subdivisions(dt) : 1;
-      const substeps = Math.max(6, slices, Math.ceil((speed * dt) / (jointMotion ? 0.0018 : 0.005)));
+      // Keep every displacement inside Planck's 2 m translation limit.
+      const field = set.subjects.reduce((n, o) =>
+        Math.max(n, fieldSteps(o, nozzles, sand.fixed, world.magnets)), 1);
+      const substeps = Math.max(6, slices, field, Math.ceil(maxSpeed * dt / 1.5),
+        Math.ceil((speed * dt) / (jointMotion ? 0.0018 : 0.005)));
       stepSize = dt / substeps;
+      const start = s.t;
       // Resolve fast grain and ball motion on subdivisions of the same
       // input clock. Gravity-driven piles need finer steps to limit compression.
       const stride = Math.floor(substeps / slices);
@@ -1146,7 +1249,14 @@ const Physics = (() => {
         }
         forces();
         top = false;
+        if (satellite) {
+          const m = Orbit.moon(planet, s.t + stepSize);
+          const here = satellite.getPosition();
+          satellite.setLinearVelocity(new Vec2((m.x - here.x) / stepSize, (m.y - here.y) / stepSize));
+        }
+        orbit?.gravity(s.t, stepSize, true, swinging);
         engine.step(stepSize, 12, 6);
+        orbit?.gravity(s.t + stepSize, stepSize, false, swinging);
         world.springs?.forEach((rig, j) => {
           const device = devices.springs.get(rig.id ?? rig);
           const travel = Math.min(device.travel, Math.max(0, -device.joint.getJointTranslation()));
@@ -1158,8 +1268,10 @@ const Physics = (() => {
           coverFloor(item.p.x);
         }
         if (!s.done) {
-          s.t = (tick * substeps + i + 1) * stepSize;
-          if (s.sky) orbit.measure();
+          // At a fixed-clock boundary use the same tick * dt timestamp as
+          // scheduled inputs, independent of this step's subdivision count.
+          s.t = s.sky ? start + (i + 1) * stepSize : (tick + (i + 1) / substeps) * dt;
+          if (s.sky) orbit.measure(tick + 1);
           s.onTable = top && Math.abs(s.vy) < 0.001;
           if (set.rods.length || level.duration) set.measure(stepSize);
         }
@@ -1202,6 +1314,7 @@ const Physics = (() => {
     ideal: Mechanics.ideal,
     grade,
     fieldAt,
+    airArea,
     sandFraction,
     magnetScale: Magnet.factor,
     overlaps,

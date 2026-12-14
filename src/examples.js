@@ -23,7 +23,7 @@ function practiceExamples() {
     '용수철 핀볼',
     `<path d="M10 27h14v29h85M92 55l17-18V7H43"/><path d="M14 22Q31 22 39 34Q56 6 84 34" stroke-dasharray="3 3"/><circle cx="39" cy="34" r="5" fill="#333"/>
     <path d="M29 40h23M40 40q14 2 0 4t0 4t0 4v4M66 47l24-24" stroke-width="2.4"/><circle cx="78" cy="35" r="3.5" fill="#fff"/>`,
-    Assembly.paper({ groundE: 0.98, balls: [Assembly.ball('A', -6, 4, 1, 5.5)] }),
+    Assembly.terrestrial({ groundE: 0.98, balls: [Assembly.ball('A', -6, 4, 1, 5.5)] }),
     {
       lines: [...arena, rotor(8.3, 2.2, 1.6), line(11.7, 4.9, 13.9, 5.8, 0.97)],
       springs: [spring(4.5, 2, 200)],
@@ -35,21 +35,21 @@ function practiceExamples() {
     `<path d="M13 18l30 19M48 25h46" stroke-width="3"/><circle cx="71" cy="25" r="4" fill="#ddd"/>
     <path d="M55 17q10-15 29-6m-3-5 4 6-8 1M79 42v-9m7 7v-9m5 10v-9" stroke-width="1.2"/><circle cx="28" cy="18" r="5" fill="#333"/>
     <g transform="translate(85 43) rotate(-90) scale(.59)">${fanRig(16, 0, false)}</g>`,
-    Assembly.paper({ h: 2, balls: [Assembly.ball('A', 2, 6.5)] }),
+    Assembly.terrestrial({ h: 2, balls: [Assembly.ball('A', 2, 6.5)] }),
     {
       lines: [...arena, line(0.1, 2, 0.1, 7.3), line(0.4, 6, 5, 2.5), rotor(8.4, 3, 2.25)],
       fans: [{ x: 9.8, y: 0.4, power: 16, angle: 90, width: 1.25 }],
-      springs: [spring(5, 1.5, 230)],
+      springs: [spring(5.25, 1.5, 230)],
     },
   );
-  const cradle = Assembly.paper({ h: 0, balls: [] });
+  const cradle = Assembly.terrestrial({ h: 0, balls: [] });
   for (let i = 0; i < 5; i++) {
     const x = 2 + 0.88 * i;
     const anchor = Assembly.pin(cradle, x, 6.35);
     const weight = Assembly.addBall(cradle, x - (i ? 0 : 3.36), 6.35 - (i ? 4.2 : 2.52));
     Assembly.connect(cradle, 'rope', anchor, weight);
   }
-  const twin = Assembly.paper({ h: 0, balls: [] });
+  const twin = Assembly.terrestrial({ h: 0, balls: [] });
   const origin = Assembly.pin(twin, 3.8, 6.6);
   const a = Assembly.addBall(twin, 1.5, 5, 2),
     b = Assembly.addBall(twin, 2.7, 2.65);
@@ -85,11 +85,26 @@ function practiceExamples() {
       { springs: [{ x: 204.43, y: 3.1, angle: 180, length: 3.5, k: 400 }] },
     ),
     preset(
+      '지구 원궤도',
+      '<circle cx="60" cy="32" r="17" fill="url(#hatch)"/><circle cx="60" cy="32" r="27" stroke-dasharray="3 3"/>' +
+        '<path d="M69 5h18m-6-4 6 4-6 4"/>' + icon(60, 6),
+      Assembly.terrestrial({
+        h: 0,
+        balls: [Assembly.ball('A', 0, 4, 1, Orbit.speeds(Orbit.earthMu, Orbit.earth + 4 + Physics.radius).circular)],
+      }),
+    ),
+    preset(
+      '달로 보내기',
+      '<path d="M12 58a33 33 0 0 1 60 0M42 39Q49 13 85 13" stroke-dasharray="4 2"/>' +
+        '<circle cx="94" cy="14" r="10" fill="#ccc"/>' + icon(43, 33),
+      Assembly.terrestrial({ h: 0, withMoon: true, balls: [Assembly.ball('A', -6, 4, 1, 11100, 90)] }),
+    ),
+    preset(
       '모래시계',
       '<path d="M34 5H86L64 31 86 59H34L56 31Z"/>' +
         '<path fill="#957543" stroke="none" d="M44 13H76L60 32ZM41 56L60 49 79 56Z"/>' +
         '<path d="M60 31V48" stroke-dasharray="1 3"/>',
-      Assembly.paper({ h: 0, balls: [] }),
+      Assembly.terrestrial({ h: 0, balls: [] }),
       {
         lines: [
           line(2, 7, 4.55, 3.5), line(8, 7, 5.45, 3.5),
@@ -103,7 +118,7 @@ function practiceExamples() {
       '바람에 날리는 모래',
       `<g transform="translate(21 45) rotate(-26) scale(.6)">${fanRig(24, 0, false)}</g>` +
         '<path d="M9 57H111M39 51Q69 5 99 43M43 48Q77 14 93 49" stroke-dasharray="1 4" stroke-width="3"/>',
-      Assembly.paper({ h: 0, balls: [] }),
+      Assembly.terrestrial({ h: 0, balls: [] }),
       {
         fans: [{ x: 0, y: 0.05, angle: 24, width: 2.5, power: 26 }],
         sand: [{ points: [[1, 0.4], [2.5, 0.4]], size: 1.25, strength: 0.6, fixed: false }],

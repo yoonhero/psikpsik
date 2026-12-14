@@ -5,6 +5,7 @@ const examples = practiceExamples();
 for (const [index, s] of examples.entries())
   test('example ' + s.name, () => {
     assert(Physics.canStart(s.level, s.world));
+    if (s.level.g > 0) assert(Physics.create(s.level, s.world).planet);
     assert(Physics.clearance(s.level, s.world.lines, s.world.springs));
     const r = new Experiment(s.level);
     r.world = s.world;
@@ -32,6 +33,11 @@ for (const [index, s] of examples.entries())
       assert(Math.abs(r.sim.lastContact.x - 200.93) < 0.004);
     }
     if (index === 2) assert(r.sim.windUsed);
+    if (s.name === '지구 원궤도') {
+      assert.equal(r.sim.sky.result, 'orbit');
+      assert(!r.sim.planet.satelliteMu);
+    }
+    if (s.name === '달로 보내기') assert.equal(r.sim.sky.result, 'moon');
     console.log(
       s.name,
       't',

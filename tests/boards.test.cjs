@@ -121,3 +121,20 @@ test('friction starts on the first substep, stops at zero and does not reappear 
   near(r.ball.x, x, 1e-12);
   near(r.ball.vx, 0, 1e-12);
 });
+test('a free tilted bar feels the gravity gradient along its length', () => {
+  for (const direction of [-1, 1]) {
+    const bar = Motors.bar(1, { x: -10, y: 15 - 10 * direction }, { x: 10, y: 15 + 10 * direction });
+    const s = P.create(A.paper({ h: 0, flat: false, balls: [] }), { lines: [bar] });
+    s.step();
+    // Independent midpoint integral of r × a over a 20√2 by 0.28 m rectangle.
+    let moment = 0;
+    for (let i = 0; i < 400; i++) {
+      for (let k = 0; k < 8; k++) {
+        const u = 20 * ((i + 0.5) / 400 - 0.5), v = 0.28 * ((k + 0.5) / 8 - 0.5) / Math.SQRT2;
+        const x = u - direction * v, y = u * direction + v, height = 6371000 + 15 + P.radius;
+        moment -= x * height * 3.986004418e14 / Math.hypot(x, y + height) ** 3 / 3200;
+      }
+    }
+    near(s.rotors[1].speed, P.dt * moment * 12 / (800 + 0.28 ** 2), 1e-12);
+  }
+});

@@ -13,10 +13,15 @@ const Editor = (() => {
   const subject = () => (armed ? defaults[armed] : single()?.item);
 
   const gridOn = () => $('#grid').getAttribute('aria-pressed') === 'true';
-  const pin = (p) => ({
-    x: round(p.x),
-    y: round(level.plan || run.sim?.sky ? p.y : Math.max(p.y, -Physics.radius)),
-  });
+  function outsideGround(x, y) {
+    if (level.plan) return y;
+    const globe = Orbit.system(level, Physics.radius);
+    return globe ? Orbit.outsideY(globe, x, y) : Math.max(y, -Physics.radius);
+  }
+  function pin(p) {
+    const x = round(p.x);
+    return { x, y: outsideGround(x, round(p.y)) };
+  }
   function start(reset = true) {
     if (reset) {
       defaults = Object.fromEntries(
@@ -78,7 +83,7 @@ const Editor = (() => {
     hand.disabled = !!level.free && !level.balls.length;
     if (level.free) $('#labPlay').disabled = !run.playable;
     hand.classList.toggle('kickSet', !!run.kick);
-    hand.title = run.kick ? '튕기기 삭제 (' + decimal(run.kick.tick * Physics.dt) + ' s)' : toolList.kick.tip;
+    hand.title = run.kick ? '튕기기 삭제 (' + Flight.clock(run.kickSeconds) + ')' : toolList.kick.tip;
     hand.setAttribute('aria-label', run.kick ? '튕기기 삭제' : '튕기기');
     hand.querySelector('span').textContent = run.kick ? '튕기기 삭제' : '튕기기';
   }
@@ -210,7 +215,7 @@ const Editor = (() => {
       if (!keys.includes(k)) continue;
       if (k === 'lines' && delta(...Objects.ends(o)) < (o.kind === 'rod' ? 0.5 : 0.14))
         return '끝점을 더 멀리 잡아 주세요.';
-      if (!level.plan && !run.sim?.sky && Objects.points(group[i]).some((p) => p.y < -Physics.radius - 0.001))
+      if (Objects.points(group[i]).some((p) => Math.abs(p.y - outsideGround(p.x, p.y)) > 0.001))
         return '지면 아래에 놓을 수 없습니다.';
       if (!Objects.valid(k, o, run.sim ? old[i]?.item : null, run))
         return level.wheel
@@ -231,7 +236,7 @@ const Editor = (() => {
       }));
       for (const { item, key } of group)
         (key === 'lines' ? lines : key === 'springs' ? springs : []).push(item);
-      if (!Physics.clearance(level, lines, springs)) return '막대가 다른 물체와 겹칩니다.';
+      if (!Physics.clearance(level, lines, springs, run.sim?.t)) return '막대가 다른 물체와 겹칩니다.';
     }
     return '';
   }
@@ -545,7 +550,6 @@ const Editor = (() => {
         return best;
       }
     }
-    const y = p.x >= -8 && p.x < 0 ? level.h - Physics.radius : -Physics.radius;
     if (gridOn()) {
       const pitch = 0.5;
       const point = pin({
@@ -558,7 +562,12 @@ const Editor = (() => {
       return point;
     }
     Plate.guide();
-    if (!level.plan && k === 'springs' && Math.abs(p.y - y) < 0.5) return { ...p, y };
+    if (!level.plan && k === 'springs') {
+      const globe = Orbit.system(level, Physics.radius);
+      const table = level.h && p.x >= -8 && p.x < 0;
+      const y = table ? level.h - Physics.radius : globe ? Orbit.surface(globe, p.x) : -Physics.radius;
+      if (Math.abs(p.y - y) < 0.5) return { ...p, y };
+    }
     return p;
   }
   function straight(a, p, e) {
@@ -778,14 +787,17 @@ const Editor = (() => {
     const margin = clamp(16 / Plate.ppm, 0.5, 0.95);
     const h = p.y + Physics.radius;
     if (level.plan || level.pivot || level.wheel) return null;
-    if (level.slope) {
+    if (k === 'paint' && level.slope) {
       const slope = Mechanics.slope(level, Physics.radius),
         u = slope.along(p);
       if (u >= -0.1 && u <= slope.length + 0.1 && Math.abs(slope.above(p)) < margin) return 'paint';
     }
-    const floor = (!level.h || p.x >= -0.2 || p.x <= -7.8) && h <= margin;
-    if (!level.h) return floor ? 'groundGrip' : null;
+    const globe = Orbit.system(level, Physics.radius);
+    if (globe && p.y < globe.cy) return null;
+    const gap = globe ? Math.hypot(p.x - globe.cx, p.y - globe.cy) - Orbit.earth : h;
+    const floor = (!level.h || p.x >= -0.2 || p.x <= -7.8) && Math.abs(gap) <= margin;
     if (k === 'pads') return floor ? 'pads' : null;
+    if (!level.h) return floor ? 'groundGrip' : null;
     const top = p.x >= -8.2 && p.x <= 0.2 && Math.abs(h - level.h) <= margin;
     if (
       Math.abs(p.x) <= margin &&

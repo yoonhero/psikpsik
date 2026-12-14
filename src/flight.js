@@ -4,11 +4,22 @@ const Flight = (() => {
   const status = $('#tracking'),
     readout = $('#altitude');
   const moonKey = 'paper-moon-surface';
-  let unlocked = false;
+  let unlocked = false, placeMoon;
   try {
     unlocked = localStorage.getItem(moonKey) === 'landed';
   } catch {}
   const n = (number) => Math.round(number * 10) / 10;
+  const speed = (v) => v >= 1000 ? (v / 1000).toFixed(3) + ' km/s' : decimal(v) + ' m/s';
+  const length = (m) => Math.abs(m) >= 1000
+    ? (m / 1000).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + ' km' : decimal(m) + ' m';
+  function clock(t) {
+    if (t < 100) return decimal(t) + ' s';
+    const total = Math.round(t);
+    const pair = (v) => String(v).padStart(2, '0');
+    const days = Math.floor(total / 86400);
+    return (days ? days + '일 ' : '') + pair(Math.floor(total / 3600) % 24) + ':' +
+      pair(Math.floor(total / 60) % 60) + ':' + pair(total % 60);
+  }
   const stack = (k, fn) => Array.from({ length: k }, (_, i) => fn(i)).join('');
   const cloud = `<g id="cloud" fill="white" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
    <path d="M-82 12h14q4-16 22-12 1-18 19-14 4-19 25-18 18 1 23 16 16-4 21 12 21-4 26 14h18"/>
@@ -57,9 +68,48 @@ const Flight = (() => {
     const X = (x) => edge + x * scale;
     const ruler = svg.querySelector('#ruler');
     const terrain = svg.querySelector('#terrain');
+    const globe = Orbit.system(level, Physics.radius);
     const backdrop = svg.querySelector('#backdrop');
     const grid = svg.querySelector('#gridPaper');
     const point = svg.querySelector('#dots circle');
+    // Project only the visible horizon. A full Earth disk at metre scale
+    // exceeds the precision of SVG transforms by several metres.
+    function horizon(id, pattern) {
+      const group = terrain.cloneNode(false);
+      group.id = id;
+      svg.querySelector('#board').before(group);
+      group.innerHTML = '<path fill="none" stroke="url(#' + pattern + ')" stroke-width="9" transform="translate(0 5)"/>' +
+        '<path fill="none" stroke="#111" stroke-width="1.7"/>';
+      return (x, y, radius) => {
+        const z = cam.zoom;
+        const dx = 460 - cam.x - X(x) * z;
+        const dy = 192 - cam.y - (ground - (y + Physics.radius) * scale) * z;
+        const distance = Math.hypot(dx, dy);
+        const r = radius * scale * z, gap = r - distance;
+        const reach = Math.max(1200, Math.hypot(cam.bounds.right - cam.bounds.left, cam.bounds.bottom - cam.bounds.top) * z);
+        if (Math.abs(gap) > reach) {
+          group.style.display = 'none';
+          return;
+        }
+        group.style.display = '';
+        const tx = 460 + gap * dx / distance, ty = 192 + gap * dy / distance;
+        group.setAttribute('transform', 'translate(' + tx + ' ' + ty + ') rotate(' + Math.atan2(dx, -dy) * 180 / Math.PI + ')');
+        const sag = reach ** 2 / (2 * r);
+        const path = 'M' + (-reach) + ' ' + sag + 'Q0 ' + (-sag) + ' ' + reach + ' ' + sag;
+        for (const line of group.children) line.setAttribute('d', path);
+      };
+    }
+    const chartEarth = globe && horizon('localEarth', 'hatch');
+    placeMoon = null;
+    let moonTime = 0;
+    if (globe?.satelliteMu) {
+      const chartMoon = horizon('localMoon', 'grit');
+      placeMoon = (time) => {
+        moonTime = time;
+        const m = Orbit.moon(globe, time);
+        chartMoon(m.x, m.y, Orbit.lunar);
+      };
+    }
     const graduation = svg.querySelector('#ruler').cloneNode(false);
     graduation.id = 'gridScale';
     svg.append(graduation);
@@ -97,7 +147,7 @@ const Flight = (() => {
       }
       for (let i = Math.ceil(lower / dy); i * dy < upper; i++) {
         const b = n(cam.y + (roof - i * dy * scale) * z);
-        if (b < y + size * 2 || b > cam.y + t.bottom * z - size || (!level.plan && !run.sim?.sky && i < 0))
+        if (b < y + size * 2 || b > cam.y + t.bottom * z - size || (!level.plan && !globe && i < 0))
           continue;
         ticks += `M${x} ${b}h${-size * 0.5}`;
         art += print(x - size * 0.91, b + size * 0.33, round(i * dy), 'end');
@@ -113,12 +163,18 @@ const Flight = (() => {
       scaleTile = '',
       previous = '';
     function landscape() {
+      if (globe) chartEarth(globe.cx, globe.cy, Orbit.earth);
+      placeMoon?.(moonTime);
       const z = cam.zoom,
         t = cam.bounds;
       // Printed captions leave as a unit when the viewport crosses a word.
       if (level.free) {
-        for (const el of svg.querySelectorAll('#plane > text')) {
+        for (const el of svg.querySelectorAll('#plane > text, #launchArrow > text')) {
           const b = el.getBBox();
+          if (el.parentNode.id === 'launchArrow') {
+            b.x += cam.ox;
+            b.y += cam.oy;
+          }
           const visible =
             b.x >= t.left + 1 &&
             b.x + b.width <= t.right - 1 &&
@@ -135,11 +191,21 @@ const Flight = (() => {
       const fine = z < 0.66 ? 5 : level.span > 16 ? 3 : 2;
       const big = Math.max(Math.abs(a), Math.abs(b));
       const major = big < 100 ? fine : Math.max(fine, interval((String(big).length * 12 + 33) / scale));
-      const next = a + '/' + b + '/' + major;
+      const next = [a, b, major, cam.ox, cam.oy].join('/');
       if (next !== tile) {
         tile = next;
         let art = '';
-        for (const [start, end] of level.plan || level.pivot || level.wheel
+        if (globe) {
+          for (let i = Math.ceil(a); i <= b; i++) {
+            const y = ground - scale * (Orbit.surface(globe, i) + Physics.radius) - cam.oy;
+            if (!Number.isFinite(y) || (level.h && i >= -8 && i <= 0)) continue;
+            const x = n(X(i) - cam.ox), big = i % major === 0;
+            art += `<path d="M${x} ${n(y + 10)}v${big ? 9 : 5}" stroke="#151515"/>`;
+            if (big) art += `<text class="ticks" x="${x}" y="${n(y + 42)}">${i}</text>`;
+          }
+        }
+        const baseline = ground - cam.oy;
+        for (const [start, end] of globe || level.plan || level.pivot || level.wheel
           ? []
           : !level.h
             ? [[a, b]]
@@ -148,25 +214,25 @@ const Flight = (() => {
                 [Math.max(0, a), b],
               ]) {
           if (start >= end) continue;
-          const sx = X(start),
-            ex = X(end);
-          art += `<path d="M${sx} ${ground + 0.85}H${ex}" fill="none" stroke="#111" stroke-width="1.7"/><rect x="${sx}" y="${ground + 1}" width="${ex - sx}" height="9" fill="url(#${level.moon ? 'grit' : 'hatch'})"/>`;
+          const sx = X(start) - cam.ox,
+            ex = X(end) - cam.ox;
+          art += `<path d="M${sx} ${baseline + 0.85}H${ex}" fill="none" stroke="#111" stroke-width="1.7"/><rect x="${sx}" y="${baseline + 1}" width="${ex - sx}" height="9" fill="url(#${level.moon ? 'grit' : 'hatch'})"/>`;
           if (level.slope) continue;
           const halfTicks = level.kind === 'transfer' && start >= 0;
           for (let i = start; i <= end; i += halfTicks ? 0.5 : 1) {
             if (level.h && (i === 0 || i === -8)) continue;
-            const x = n(X(i)),
+            const x = n(X(i) - cam.ox),
               big = i % (halfTicks ? 2.5 : major) === 0;
-            art += `<path d="M${x} ${ground + 10}v${big ? 9 : 5}" stroke="#151515" stroke-width="1"/>`;
+            art += `<path d="M${x} ${baseline + 10}v${big ? 9 : 5}" stroke="#151515" stroke-width="1"/>`;
             if (big && !(level.h && x > 882 && x < 937))
-              art += `<text class="ticks" x="${x}" y="${ground + 42}">${i}</text>`;
+              art += `<text class="ticks" x="${x}" y="${baseline + 42}">${i}</text>`;
           }
         }
         if (level.moon) {
-          art += `<g transform="translate(${X(-7.68)} ${n(ground - level.h * scale - 40)})"><path d="M0 40v-116" stroke="#111" stroke-width="1.5"/><path d="M0-74h39v22H0Z" fill="white" stroke="#111"/><path d="M12-63l5 5 10-11" stroke="#b32c21" fill="none" stroke-width="2.7"/></g>`;
+          art += `<g transform="translate(${X(-7.68) - cam.ox} ${n(baseline - level.h * scale - 40)})"><path d="M0 40v-116" stroke="#111" stroke-width="1.5"/><path d="M0-74h39v22H0Z" fill="white" stroke="#111"/><path d="M12-63l5 5 10-11" stroke="#b32c21" fill="none" stroke-width="2.7"/></g>`;
           for (let i = a; i <= b; i += 2) {
-            const x = n(X(i)),
-              y = ground + 61 + ((Math.abs(i) * 37) % 66),
+            const x = n(X(i) - cam.ox),
+              y = baseline + 61 + ((Math.abs(i) * 37) % 66),
               r = 12 + (Math.abs(i * 33) % 35);
             art += `<g transform="translate(${x} ${y})" opacity=".56"><ellipse rx="${r}" ry="${r * 0.21}" stroke="#222" stroke-width=".9" fill="url(#grit)"/><path d="M${-r * 1.1} 0q${r} ${r * 0.65} ${2 * r} 1M${-r} -1q${r} ${-0.32 * r} ${2 * r} 1" fill="none" stroke="#171717" stroke-width=".85"/></g>`;
           }
@@ -177,12 +243,12 @@ const Flight = (() => {
         yBase = (ground - t.bottom) / scale;
       const top = Math.ceil(yTop / 10) * 10 + 10,
         base = Math.floor(yBase / 10) * 10 - 10;
-      const xTile = a + '/' + b + '/' + top + '/' + base;
+      const xTile = [next, top, base].join('/');
       if (xTile !== previous) {
         previous = xTile;
-        grid.setAttribute('x', X(a));
+        grid.setAttribute('x', X(a) - cam.ox);
         grid.setAttribute('width', (b - a) * scale);
-        grid.setAttribute('y', ground - top * scale);
+        grid.setAttribute('y', ground - top * scale - cam.oy);
         grid.setAttribute('height', (top - base) * scale);
       }
       const altitude =
@@ -228,18 +294,18 @@ const Flight = (() => {
         point.setAttribute('r', clamp(1.28 / z, 0.34, 1.7));
         gridScale(t, z);
       } else if (graduation.childElementCount) graduation.replaceChildren();
-      if (altitude < 4 || gridOn) {
+      if (altitude < 4 || gridOn || (globe && altitude > 100000)) {
         ruler.setAttribute('display', 'none');
         return;
       }
       ruler.setAttribute('display', 'inline');
       const step = z < 0.68 ? 5 : 2;
-      const band = top + '/' + base + '/' + step + '/' + n(z);
+      const band = [top, base, step, n(z), cam.oy].join('/');
       if (scaleTile !== band) {
         scaleTile = band;
         let ticks = '';
         for (let i = Math.max(base, 1); i < top; i++) {
-          const y = ground - scale * i,
+          const y = ground - scale * i - cam.oy,
             long = i % step === 0;
           ticks += `<path d="M902 ${y}h${long ? -16 : -7}" stroke="#555" vector-effect="non-scaling-stroke"/>`;
           if (long)
@@ -247,11 +313,12 @@ const Flight = (() => {
         }
         ruler.innerHTML = ticks;
       }
-      ruler.setAttribute('transform', `translate(0 ${cam.y}) scale(1 ${z})`);
+      ruler.setAttribute('transform', `translate(0 ${cam.y + cam.oy * z}) scale(1 ${z})`);
     }
     cam.onMove = landscape;
   }
   function track(level, s, p) {
+    placeMoon?.(s.t);
     const away = s.inFlight && !s.sky;
     status.hidden = !away;
     if (away) {
@@ -260,7 +327,7 @@ const Flight = (() => {
         'x = ' +
         n(p.x) +
         ' m　h = ' +
-        n(Math.max(0, p.y + Physics.radius)) +
+        n(s.planet ? Math.hypot(p.x - s.planet.cx, p.y - s.planet.cy) - Orbit.earth : Math.max(0, p.y + Physics.radius)) +
         ' m';
       if (report !== readout.textContent) readout.textContent = report;
     }
@@ -276,6 +343,7 @@ const Flight = (() => {
     }
   }
   return {
+    speed, length, clock,
     reset,
     track,
     unlock,

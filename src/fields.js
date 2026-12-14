@@ -69,7 +69,14 @@ const Occlusion = (() => {
       } else if (j.kind === 'pulley') balls.push(Assembly.wheel(l, j));
     }
     for (const p of points) balls.push({ x: p.x, y: p.y, r: R, owner: p.id });
-    return { edges, balls, floor: !l.plan && !s?.sky };
+    const planet = s?.planet ?? Orbit.system(l, R);
+    if (planet) {
+      const { cx, cy } = planet;
+      balls.push({ x: cx, y: cy, r: Orbit.earth });
+      const m = Orbit.moon(planet, s?.t ?? 0);
+      if (m) balls.push({ ...m, r: Orbit.lunar });
+    }
+    return { edges, balls, floor: !l.plan && !planet };
   }
 
   // Return the first obstacle on a streamline, in axial metres. The surface
@@ -124,7 +131,7 @@ const Occlusion = (() => {
 // A round free jet in the drawing plane. b is the half-velocity width.
 // The fan and its ink use identical streamlines, aperture and obstruction tests.
 const Air = (() => {
-  const spread = 0.115;
+  const spread = 0.115, fillSpeed = 2.5;
   const aperture = (fan) => (fan.width ?? 1.4) * 0.5;
   const width = (fan, s) => aperture(fan) + spread * s;
   function nozzle(fan) {
@@ -153,10 +160,25 @@ const Air = (() => {
     const k = speedHere / Math.hypot(r.u, r.v);
     out.vx = r.u * k;
     out.vy = r.v * k;
-    out.fill = -Math.expm1((-speedHere * speedHere) / 6.25);
+    out.fill = -Math.expm1((-speedHere * speedHere) / (fillSpeed * fillSpeed));
     return out;
   }
-  return { nozzle, width, speed, ray, sample };
+  // Upper bound throughout a disk around the current position. Ignore
+  // occlusion here because a fast particle can cross the edge of a shadow.
+  function maxFill(f, p, reach) {
+    const x = p.x - f.x, y = p.y - f.y;
+    const along = x * f.u + y * f.v;
+    if (along < -reach) return 0;
+    const across = Math.max(0, Math.abs(y * f.u - x * f.v) - reach);
+    const lane = across / (f.b + spread * (along + reach));
+    const peak = speed(f, lane, Math.max(0, along - reach));
+    return -Math.expm1(-peak * peak / (fillSpeed * fillSpeed));
+  }
+  // At distance d, U² d² <= (U0 b0 / spread)² since the Gaussian
+  // dominates 1 + spread² lane². Also 1 - exp(-x) <= x.
+  // Hence fill <= tail(fan) / d², even if the shadow disappears.
+  const tail = (fan) => ((fan.power * aperture(fan)) / (spread * fillSpeed)) ** 2;
+  return { nozzle, width, speed, ray, sample, maxFill, tail };
 })();
 
 // In-plane section of fixed, parallel or antiparallel out-of-page dipoles.
@@ -164,7 +186,9 @@ const Air = (() => {
 const Magnet = (() => {
   const core2 = 1.35 ** 2;
   const factor = (d2) => ((1 + core2) / (d2 + core2)) ** 2.5;
+  // |F| <= tail(magnet) / d⁴ outside the finite core.
+  const tail = (magnet) => Math.abs(magnet.force) * (1 + core2) ** 2.5;
   const grip = (force) => 0.7 + Math.abs(force) / 38;
   const strength = (distance, sign) => Math.sign(sign) * clamp(Math.round((distance - 0.7) * 38), 1, 90);
-  return { factor, grip, strength, core2 };
+  return { factor, grip, strength, core2, tail };
 })();

@@ -97,7 +97,8 @@
 #location input,
 #watch select,
 .labPaper select,
-#terrainChoice select {
+#terrainChoice select,
+#modelField select {
   min-width: 0;
   border: 0;
   border-bottom: 1px solid #666;
@@ -155,11 +156,13 @@
 }
 #watch select,
 .labPaper select,
-#terrainChoice select {
+#terrainChoice select,
+#modelField select {
   font: 500 15px var(--sans);
   cursor: pointer;
 }
-#labForm #terrainChoice select {
+#labForm #terrainChoice select,
+#modelField select {
   grid-column: 2/-1;
 }
 #labForm input {
@@ -587,18 +590,37 @@
   }
 }
 
-#labForm #flatField {
+#labForm #modelField {
+  grid-template-columns: 1fr auto;
+}
+#labForm #modelField select {
+  min-width: 136px;
+}
+#orbitGuide {
+  grid-column: 1 / -1;
+  padding: 10px 0 0;
+  border-top: 1px dashed #aaa;
+  font: 400 14px/1.5 var(--sans);
+  word-break: keep-all;
+}
+#launchChoices {
   display: flex;
   gap: 8px;
-  justify-content: flex-start;
-  font: 500 14px var(--sans);
-  cursor: pointer;
+  flex-wrap: wrap;
+  margin-top: 8px;
 }
-#labForm #flatField input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--red);
+#launchChoices button, #inkDemo {
+  font: 500 14px var(--sans);
+  padding: 7px 10px;
+  border: 1px solid #888;
+  border-radius: 3px;
+}
+#launchChoices button:hover, #inkDemo:hover {
+  color: var(--red);
+  border-color: currentColor;
+}
+#inkDemo {
+  margin: 0 12px 9px 0;
 }
 @media (max-width: 360px) {
   #workbench #utilities button[data-icon] {
@@ -636,8 +658,12 @@
   #workbench.lab #liveHead #meter.measured {
     font-size: 14px;
   }
-  #workbench.lab #liveHead #reading {
+  #workbench.lab #liveHead #reading:not(:empty) {
+    display: block;
     font-size: 9px;
+  }
+  #workbench.lab #bench #liveHead:has(#meter.measured) {
+    margin-left: 60px;
   }
 }
 
@@ -655,4 +681,21 @@
     gap: 4px;
     justify-content: center;
   }
+}
+
+#workbench #now.elapsed {
+  width: auto;
+  white-space: nowrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#labForm #particleSection label {
+  grid-template-columns: 1fr minmax(76px, 100px) 34px;
+}
+#labForm #particleSection input {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+@media (max-width: 390px) {
+  #workbench #now.elapsed { font-size: 11px; }
 }

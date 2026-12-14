@@ -40,6 +40,8 @@ const Objects = (() => {
       return [0, Math.floor(Mechanics.slope(level, Physics.radius).length * 10)];
     if (key === 'paint') return [-20, 60];
     if (key === 'wallGrip') return [0, Math.ceil(level.h * 10)];
+    const globe = Orbit.system(level, Physics.radius);
+    if (globe) return [Math.ceil((globe.cx - Orbit.earth) * 10), Math.floor((globe.cx + Orbit.earth) * 10)];
     return [-Infinity, Infinity];
   }
   function strips(cells) {

@@ -171,6 +171,7 @@ const Workspace = (() => {
     openDialog('#shelf');
     $('#shelfTitle').textContent = level.free ? '예제와 보관함' : '보관함';
     $('#examples').hidden = !level.free;
+    $('#inkDemo').hidden = !level.free || !!run.sim || !level.balls.length;
     $('#moonSample').hidden = !level.free || !Flight.unlocked;
     if (level.free && !$('#examples').childElementCount) {
       for (const sample of practiceExamples()) {
@@ -183,8 +184,18 @@ const Workspace = (() => {
     try {
       entries = JSON.parse(localStorage.getItem(collectionKey()) || '[]');
       // Saved brushes from before moving grains represented fixed resistance.
-      for (const entry of entries)
+      for (const entry of entries) {
         for (const stroke of entry.world.sand ?? []) stroke.fixed ??= true;
+        // Old drawings with the flat-ground option off included the Moon.
+        if (entry.level?.free) {
+          const l = entry.level;
+          if (l.flat == null || l.plan || l.moon || !l.g) l.flat = true;
+          l.withMoon ??= !l.flat;
+          l.earthX ??= l.balls[0]?.x ?? 0;
+          if (!l.flat) l.g = Orbit.earthG;
+          l.normalG ??= 10;
+        }
+      }
     } catch {
       entries = [];
     }
@@ -228,6 +239,15 @@ const Workspace = (() => {
   $('#nextFrame').onclick = () => stepFrame(1);
   $('#labTrace').onclick = $('#previousTrace').onclick = showTrace;
   $('#labShelf').onclick = $('#showShelf').onclick = shelf;
+  $('#inkDemo').onclick = () => {
+    const demo = run.inkPreview();
+    if (!demo) return;
+    run = demo;
+    $('#shelf').close();
+    film();
+    tone(105, 0.62, 0, 0.045, 'triangle');
+    tone(61, 0.78, 0.23, 0.056, 'triangle');
+  };
   $('#moonSample').onclick = () => {
     if (!level.free || !Flight.unlocked) return;
     const moon = Assembly.paper({

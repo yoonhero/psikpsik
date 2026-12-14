@@ -14,6 +14,7 @@ const js = [
   'motors',
   'mechanics',
   'orbit',
+  'coast',
   'fields',
   'granular',
   'physics',

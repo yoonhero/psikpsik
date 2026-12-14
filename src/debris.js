@@ -4,7 +4,7 @@ const Debris = (() => {
   const box = (e) => e.getBoundingClientRect();
   const inside = (v, min, max) => Math.min(max, Math.max(min, v));
   const point = (p) => {
-    const a = Plate.paperPoint(p);
+    const a = Plate.localPoint(p);
     return new DOMPoint(a.x, a.y).matrixTransform($('#board').getScreenCTM());
   };
   const svg = (el) => new XMLSerializer().serializeToString(el);

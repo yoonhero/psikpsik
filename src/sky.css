@@ -11,8 +11,8 @@
 #plate.chart #coordinateNote,
 #plate.chart::before,
 #plate.chart::after,
-.beyond #terrain,
-.beyond #plane,
+.beyond.chart #terrain,
+.beyond.chart #plane,
 .beyond #ruler,
 .beyond #tracking {
   display: none;

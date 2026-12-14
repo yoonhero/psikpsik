@@ -86,3 +86,33 @@ test('a manual close-up uses a stable reference on repeated seeks', () => {
   frame(c, 0, 3);
   assert.deepEqual([c.x, c.y, c.zoom], shot);
 });
+
+test('recentring around Earth and Moon keeps SVG positions and nearby objects distinct', () => {
+  const fade = { hidden: true };
+  const CameraClass = Function('$', code('objects') + '\n' + code('camera') + '\nreturn Camera')(() => fade);
+  const cam = new CameraClass({
+    getScreenCTM: () => ({ a: 1, d: 1, e: 0, f: 0 }),
+    getBoundingClientRect: () => ({ left: 0, right: 920, top: 0, bottom: 384 }),
+  });
+  const unit = 790 / 22;
+  cam.tileSize = 2048 * unit;
+  cam.plan = true;
+  let transform;
+  cam.attach({ setAttribute: (k, value) => { transform = value; } }, true);
+  for (const [x, y] of [[0, -12742002], [281261195.2, 257388341.35], [-1e9, 1e9], [0, 4]]) {
+    const a = 84 + unit * (6 + x), b = 322 - unit * y;
+    for (const z of [0.25, 1, 2.5, 6]) {
+      cam.centerAt(a, b, z);
+      const [tx, ty] = transform.split('(')[1].split(')')[0].split(' ').map(Number);
+      const u = Math.fround(a - cam.ox), v = Math.fround(b - cam.oy);
+      assert(Math.abs(Math.fround(tx) + u * z - 460) < 0.05);
+      assert(Math.abs(Math.fround(ty) + v * z - 192) < 0.05);
+      assert(Math.fround(u + 0.01 * unit) > u);
+      const bounds = cam.localBounds;
+      assert(bounds.left < u && u < bounds.right && bounds.top < v && v < bounds.bottom);
+    }
+  }
+  cam.fit();
+  assert.equal(cam.ox, 0);
+  assert.equal(cam.oy, 0);
+});

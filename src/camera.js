@@ -3,6 +3,7 @@ class Camera {
   constructor(svg) {
     this.svg = svg;
     this.x = this.y = 0;
+    this.ox = this.oy = 0;
     this.framing = null;
     this.zoom = 1;
     this.atHome = true;
@@ -29,8 +30,26 @@ class Camera {
       bottom: (b.y - this.y) / this.zoom,
     };
   }
+  get localBounds() {
+    const b = this.bounds;
+    return { left: b.left - this.ox, right: b.right - this.ox, top: b.top - this.oy, bottom: b.bottom - this.oy };
+  }
+  // SVG stores transforms and paths in single precision. Retain the absolute
+  // camera in doubles and project the drawing relative to a nearby grid point.
   paint() {
-    this.board.setAttribute('transform', `translate(${this.x} ${this.y}) scale(${this.zoom})`);
+    const span = this.tileSize;
+    const tile = (offset, center) => {
+      if (!span || Math.abs(center) < span / 2) return 0;
+      return Math.abs(center - offset) > span ? Math.round(center / span) * span : offset;
+    };
+    const x = tile(this.ox, (460 - this.x) / this.zoom);
+    const y = tile(this.oy, (192 - this.y) / this.zoom);
+    const changed = x !== this.ox || y !== this.oy;
+    this.ox = x;
+    this.oy = y;
+    const dx = this.x + x * this.zoom, dy = this.y + y * this.zoom;
+    this.board.setAttribute('transform', `translate(${dx} ${dy}) scale(${this.zoom})`);
+    if (changed) this.onRebase?.();
     $('#fit').hidden = this.auto && this.zoom === 1;
     this.onMove?.();
   }

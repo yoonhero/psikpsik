@@ -59,10 +59,15 @@ const PaperView = (() => {
     const p = Sky.visible ? run.at(Lab.watched) : center(),
       offset = level.plan ? 0 : Physics.radius;
     form.elements.x.value = round(p.x);
-    form.elements.y.value = round(level.plan || run.sim?.sky ? p.y + offset : Math.max(0, p.y + offset));
-    drop.querySelector('[value=rod]').hidden = !level.free;
-    form.elements.y.min = level.plan || run.sim?.sky ? -1e6 : 0;
+    const globe = Orbit.system(level, Physics.radius);
+    const allowBelow = level.plan || run.sim?.sky || globe;
+    const limit = globe ? Orbit.maxCoordinate : 1e6;
+    form.elements.x.min = -limit;
+    form.elements.x.max = form.elements.y.max = limit;
+    form.elements.y.value = round(allowBelow ? p.y + offset : Math.max(0, p.y + offset));
+    form.elements.y.min = allowBelow ? -limit : 0;
     $('#coordName').textContent = level.plan || run.sim?.sky ? '세로' : '높이';
+    drop.querySelector('[value=rod]').hidden = !level.free;
     for (const opt of drop.options)
       if (['ball', 'pin', 'pulley'].includes(opt.value))
         opt.hidden = opt.disabled = !(level.free && !run.sim) || (opt.value === 'pulley' && level.plan);
@@ -87,6 +92,10 @@ const PaperView = (() => {
       places.append(button);
     };
     add('원점', { x: 0, y: -offset });
+    if (globe?.satelliteMu) {
+      const m = Orbit.moon(globe, run.sim?.t ?? 0);
+      add('달 위 2 m', { x: m.x, y: m.y + Orbit.lunar + 2 });
+    }
     for (const p of run.points()) add('공 ' + p.id, p, true);
     for (const [i, p] of (level.pins ?? []).entries()) add('회전축 ' + (i + 1), p);
     for (const j of level.links ?? []) {

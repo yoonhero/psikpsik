@@ -87,7 +87,8 @@ const Granular = (() => {
     const body = obstacle?.body;
     const point = body && new planck.Vec2(p.x - nx * radius, p.y - ny * radius);
     const v = body && body.getLinearVelocityFromWorldPoint(point);
-    const vx = p.vx - (v?.x ?? 0), vy = p.vy - (v?.y ?? 0);
+    const vx = p.vx - (v?.x ?? obstacle?.vx ?? 0);
+    const vy = p.vy - (v?.y ?? obstacle?.vy ?? 0);
     const speed = vx * nx + vy * ny;
     if (speed >= 0) return;
     let inverse = 1 / p.mass, spin = 0;
@@ -145,7 +146,11 @@ const Granular = (() => {
       return screens;
     }
     function snapshot() {
-      const xy = new Float32Array(2 * grains.length);
+      // A float32 snapshot cannot distinguish neighbours on the far side
+      // of Earth. Keep compact local frames, promote distant positions.
+      const type = grains.some((p) => Math.abs(p.x) > 4096 || Math.abs(p.y) > 4096)
+        ? Float64Array : Float32Array;
+      const xy = new type(2 * grains.length);
       for (let i = 0; i < grains.length; i++) {
         xy[2 * i] = grains[i].x;
         xy[2 * i + 1] = grains[i].y;
@@ -177,6 +182,8 @@ const Granular = (() => {
       grains.length = 0;
       grains.push(...retained);
       const screens = geometry();
+      const planet = state.planet;
+      const moon = planet && Orbit.moon(planet, state.t);
       state.sandFull = false;
       for (const s of live.sort((a, b) => b.strength - a.strength)) {
         if (keep.has(s.id)) continue;
@@ -186,8 +193,12 @@ const Granular = (() => {
             return false;
           }
           if (screens.floor && y < -Physics.radius) return true;
-          if (level.h && x > -8 && x < 0 && y < level.h - Physics.radius) return true;
-          if (slope && x > slope.x && x < slope.end && slope.above({ x, y }) < 0) return true;
+          if (planet && Math.hypot(x - planet.cx, y - planet.cy) < Orbit.earth) return true;
+          if (moon && Math.hypot(x - moon.x, y - moon.y) < Orbit.lunar) return true;
+          if (y >= -Physics.radius) {
+            if (level.h && x > -8 && x < 0 && y < level.h - Physics.radius) return true;
+            if (slope && x > slope.x && x < slope.end && slope.above({ x, y }) < 0) return true;
+          }
           const p = { id: s.id, key, x, y, vx: 0, vy: 0, mass: massAtFullDensity * s.strength };
           surfaces(p, screens, true);
           if (grains.some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < diameter ** 2)) return true;
@@ -238,11 +249,16 @@ const Granular = (() => {
       for (const p of grains) surfaces(p, screens);
     }
 
-    const air = {};
+    const air = {}, gravity = {};
     function advance(dt, nozzles) {
       const screens = geometry();
+      const satellite = state.planet && Orbit.moon(state.planet, state.t);
       for (const p of grains) {
-        if (!level.plan) p.vy -= level.g * dt;
+        if (state.planet) {
+          Orbit.acceleration(state.planet, satellite, p, gravity);
+          p.vx += gravity.x * dt;
+          p.vy += gravity.y * dt;
+        } else if (!level.plan) p.vy -= level.g * dt;
         for (const fan of nozzles) {
           if (!Air.sample(fan, p.x, p.y, screens, null, air)) continue;
           const dx = air.vx - p.vx, dy = air.vy - p.vy;
@@ -262,8 +278,16 @@ const Granular = (() => {
     }
     function subdivisions(dt) {
       let peak = 0;
-      for (const p of points) peak = Math.max(peak, p.vx ** 2 + p.vy ** 2);
       for (const p of grains) peak = Math.max(peak, p.vx ** 2 + p.vy ** 2);
+      const travel = dt * Math.sqrt(peak);
+      for (const p of points) {
+        const v2 = p.vx ** 2 + p.vy ** 2;
+        if (v2 <= peak) continue;
+        // Only a ball that can actually reach a grain in this tick needs
+        // to impose its (potentially orbital) speed on the grain solver.
+        const reach = Physics.radius + radius + 0.01 + travel + dt * Math.sqrt(v2);
+        if (grains.some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < reach ** 2)) peak = v2;
+      }
       return Math.max(level.plan || !level.g ? 1 : 2, Math.ceil(Math.sqrt(peak) * dt / (radius * 0.7)));
     }
     return {

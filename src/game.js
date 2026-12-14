@@ -76,7 +76,6 @@ function edit(experiment, reset = true) {
   cancelSeek();
   cancelAnimationFrame(frameId);
   run = experiment;
-  if (level.free) Horizon.prepare();
   if (reset) Workspace.reset();
   screen('workbench');
   $('#workbench').classList.toggle('lab', !!level.free);
@@ -145,6 +144,7 @@ function film(play = true) {
   else pauseAtCurrent(true);
 }
 function revise(world, keep = false) {
+  if (run.inkSource) return edit(run.inkSource, false);
   const cam = Plate.camera,
     pinned = level.free && cam.locked && !run.sim?.sky;
   const position = pinned ? { x: cam.x, y: cam.y, zoom: cam.zoom } : null;
@@ -209,9 +209,7 @@ function updateTransport() {
     $('#skip'),
     level.free
       ? s.sky?.ink
-        ? s.kickUsed && run.kick
-          ? '튕기기 삭제'
-          : '처음으로'
+        ? '연출 닫기'
         : s.done
           ? '배치 수정'
           : '처음부터'
@@ -227,13 +225,16 @@ function updateTransport() {
   if (!seeking) Inspector.range(track, run.tick, 0, KickTiming.span || fixedSpan || run.durationTicks, 1);
   else track.style.setProperty('--fill', (100 * run.tick) / +track.max + '%');
   const kickMark = $('#kickMark');
-  kickMark.hidden = !run.kick || run.kick.tick > +track.max;
+  kickMark.hidden = !!s.sky?.ink || !run.kick || run.kick.tick > +track.max;
   if (!kickMark.hidden) {
     kickMark.style.left = (100 * run.kick.tick) / track.max + '%';
-    kickMark.dataset.time = decimal(run.kick.tick * Physics.dt) + ' s';
+    kickMark.dataset.time = Flight.clock(run.kickSeconds);
     kickMark.setAttribute('aria-label', '튕기는 시점 ' + kickMark.dataset.time + ' · 좌우로 이동');
   }
-  textValue($('#now'), decimal(s.t) + ' s');
+  const clock = $('#now');
+  textValue(clock, Flight.clock(s.t));
+  clock.classList.toggle('elapsed', s.t >= 100);
+  clock.title = '경과 시간 ' + decimal(s.t) + ' s';
   track.setAttribute('aria-valuetext', decimal(s.t) + '초');
   const marks = $('#marks'),
     key = [run.impacts.length, run.log.length, track.max, run.impacts.at(-1), run.log.at(-1)?.tick].join('/');
@@ -252,7 +253,7 @@ function updateTransport() {
   const velocity = (p) => decimal(Math.hypot(p.vx, p.vy));
   const meter = level.free
     ? watching
-      ? watching.id + '　' + velocity(watching) + ' m/s'
+      ? watching.id + '　' + Flight.speed(Math.hypot(watching.vx, watching.vy))
       : s.grains?.length && !run.world.lines.some((o) => o.kind === 'rod')
         ? '모래 ' + s.grains.length / 2 + '개'
         : 'ω = ' + decimal(s.angularSpeed ?? 0) + ' rad/s'
@@ -294,6 +295,8 @@ function updateTransport() {
         line: s.lastContact.who === 'rod' ? '막대 충돌' : '고무판 충돌 ' + s.lineHits + '회',
         wall: '벽면 충돌',
         arm: '막대 충돌',
+        planet: '지표면 충돌',
+        moon: '달 표면 충돌',
         spring: '용수철',
         ground: level.free
           ? '지면 충돌 ' + s.hits.length + '회'
@@ -343,10 +346,11 @@ function updateTransport() {
     reading =
       (watching ? decimal(measurement.speed) + ' rad/s · ' : '') + decimal(measurement.torque) + ' N·m';
   textValue($('#reading'), reading);
-  if (s.sky) {
+  if (s.sky && (s.sky.ink || s.sky.id === watching?.id || s.done)) {
     const [speed, info] = Sky.read(s);
-    textValue($('#meter'), speed);
-    textValue($('#reading'), info);
+    const other = !s.sky.ink && s.sky.id !== watching?.id;
+    textValue($('#meter'), other ? meter : speed);
+    textValue($('#reading'), other ? s.sky.id + ' · ' + info : info);
   }
   Sky.rates();
 }
@@ -433,10 +437,6 @@ function render(now) {
 
     if (!kicked && run.sim.kickUsed) tone(290, 0.08, 0, 0.075, 'triangle');
     const flight = run.sim.sky;
-    if (flight?.ink && !sky?.ink) {
-      tone(105, 0.62, 0, 0.045, 'triangle');
-      tone(61, 0.78, 0.23, 0.056, 'triangle');
-    }
     if (flight?.result === 'escape' || flight?.result === 'return' || flight?.result === 'ink') pencil();
     if (flight?.result === 'orbit' || (Math.abs(sky?.sweep) < 4 && Math.abs(flight?.sweep) >= 4)) {
       tone(1040, 0.085, 0, 0.025);
@@ -478,7 +478,7 @@ $('#seek').oninput = (e) => {
         closest = distance;
       }
     }
-    if (run.kick && Math.abs(+e.target.value - run.kick.tick) <= closest) t = run.kick.tick;
+    if (!run.sim.sky?.ink && run.kick && Math.abs(+e.target.value - run.kick.tick) <= closest) t = run.kick.tick;
   }
   seek(t);
 };
@@ -494,12 +494,7 @@ window.addEventListener('pointercancel', () => {
 $('#skip').onclick = () => {
   if (phase !== 'film' || Editor.dragging) return;
   if (level.free) {
-    if (run.sim.sky?.ink) {
-      if (run.kick && run.sim.kickUsed) Editor.eraseKick();
-      else seek(0);
-      return;
-    }
-    if (run.sim.done) revise(run.world);
+    if (run.sim.sky?.ink || run.sim.done) revise(run.world);
     else {
       seek(0);
       resume();

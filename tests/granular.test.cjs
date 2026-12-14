@@ -145,3 +145,24 @@ test('overpainting a strip neither duplicates grains nor changes the fixed strip
   low.points = [[3, 2], [1, 2], [0, 2]];
   near(Physics.sandFraction([layer, low], 1, 2), Physics.sandFraction([layer], 1, 2));
 });
+test('remote grains keep sub-centimetre separation and cannot be seeded inside Earth or the Moon', () => {
+  const { Orbit } = require('./test-env.cjs');
+  const l = A.terrestrial({ h: 4, balls: [], withMoon: true });
+  const field = Orbit.system(l, Physics.radius), moon = Orbit.moon(field, 0);
+  const y = field.cy - Orbit.earth - 1;
+  const s = Physics.create(l, {
+    sand: [
+      dot(-3, y), { ...dot(-2.8, y), id: 2 }, { ...dot(0, field.cy), id: 3 },
+      { ...dot(moon.x, moon.y), id: 4 }, { ...dot(moon.x, moon.y + Orbit.lunar + 10), id: 5 },
+    ],
+  });
+  assert.deepEqual(s.grainIds, [1, 2, 5]);
+  const original = s.grains;
+  near(original[2] - original[0], 0.2, 1e-6);
+  near(original[1], y, 0.002);
+  near(original[4], moon.x, 0.002);
+  near(original[5], moon.y + Orbit.lunar + 10, 0.002);
+  for (let i = 0; i < 4; i++) s.step();
+  assert(s.grains[1] > original[1]);
+  assert(s.grains[5] < original[5]);
+});

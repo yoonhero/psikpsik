@@ -8,6 +8,7 @@ const code = [
   'motors',
   'mechanics',
   'orbit',
+  'coast',
   'fields',
   'granular',
   'physics',

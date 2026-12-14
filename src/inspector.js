@@ -183,18 +183,21 @@ const Inspector = (() => {
     if (Objects.brush(key)) add('size', '굵기', o.size, 0.2, 3, 0.1, 'm');
     if (Objects.stripKey(key) && placed) {
       const [lo, hi] = Objects.stripBounds(key);
-      add('from', '시작', o.a / 10, Math.max(-1e6, lo / 10), Math.min(1e6, hi / 10 - 0.1), 0.1, 'm');
+      const limit = Orbit.system(level, Physics.radius) ? Orbit.maxCoordinate : 1e6;
+      add('from', '시작', o.a / 10, Math.max(-limit, lo / 10), Math.min(limit, hi / 10 - 0.1), 0.1, 'm');
       add('length', '길이', (o.b - o.a) / 10, 0.1, Math.min(500, (hi - lo) / 10), 0.1, 'm');
     }
     if (placed && ['fans', 'magnets', 'springs', 'lines'].includes(key)) {
       const a = key === 'lines' ? { x: o.x1, y: o.y1 } : o;
-      add('x', '가로', a.x, -1e6, 1e6, 0.01, 'm');
+      const globe = Orbit.system(level, Physics.radius);
+      const limit = globe ? Orbit.maxCoordinate : 1e6;
+      add('x', '가로', a.x, -limit, limit, 0.01, 'm');
       add(
         'y',
         level.plan || run.sim?.sky ? '세로' : '높이',
         a.y + (level.plan ? 0 : Physics.radius),
-        level.plan || run.sim?.sky ? -1e6 : 0,
-        1e6,
+        level.plan || run.sim?.sky || globe ? -limit : 0,
+        limit,
         0.01,
         'm',
       );

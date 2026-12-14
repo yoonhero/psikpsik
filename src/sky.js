@@ -37,24 +37,26 @@ const Sky = (() => {
     }
   }
   function underBall(p) {
-    const v = Plate.paperPoint(p),
+    const v = Plate.localPoint(p),
       a = $('#board').getScreenCTM();
     return new DOMPoint(v.x, v.y).matrixTransform(a).matrixTransform(chart.getScreenCTM().inverse());
   }
   function viewpoint(s, p, m, o, age) {
     const x = p.x - s.cx,
       y = p.y - s.cy,
-      d = delta(p, m);
-    const reach = Orbit.earth + 42;
-    const top = Math.max(reach, y + 64),
-      bottom = Math.max(reach, -y + 64);
-    const left = Math.max(reach, -x + 86),
-      right = Math.max(reach, x + 86);
-    const moon = ease((255 - d) / 196);
+      d = m ? delta(p, m) : Infinity;
+    m ??= p; // No lunar camera target in a two-body experiment.
+    const R = Orbit.earth, L = Orbit.lunar;
+    const reach = R * 1.25, gap = Math.max(R * 0.4, o.r * 0.16);
+    const top = Math.max(reach, y + gap),
+      bottom = Math.max(reach, -y + gap);
+    const left = Math.max(reach, -x + gap * 1.35),
+      right = Math.max(reach, x + gap * 1.35);
+    const moon = ease((7.5 - d / L) / 5.7);
     let k = Math.min((W - 100) / (left + right), (H - 40) / (top + bottom));
     let cx = s.cx + (right - left) * 0.5,
       cy = s.cy + (top - bottom) * 0.5;
-    if (o.apo < 850 && o.peri > 130) {
+    if (o.apo < 5 * R && o.peri > 0.8 * R) {
       // Frame the whole ellipse, including its far side when the ball comes
       // back to the start. Blend out for an elongated or suborbital arc.
       const a = (o.apo + o.peri) * 0.5,
@@ -63,14 +65,14 @@ const Sky = (() => {
         ny = Math.sin(o.axis);
       const sx = Math.hypot(a * nx, b * ny),
         sy = Math.hypot(a * ny, b * nx);
-      const weight = ease((850 - o.apo) / 310) * ease((o.peri - 130) / 28);
+      const weight = ease((5 - o.apo / R) / 2) * ease((o.peri / R - 0.8) / 0.18);
       k = lerp(k, Math.min((W - 152) / (2 * sx), (H - 96) / (2 * sy)), weight);
       cx = lerp(cx, s.cx - a * o.e * nx, weight);
       cy = lerp(cy, s.cy - a * o.e * ny, weight);
     }
     // Start on the marble and reveal the round horizon. A lunar encounter
     // pulls the focus across without a cut, including on a grazing miss.
-    const km = Math.min(3.65, (H - 97) / Math.max(98, d * 1.49), (W - 120) / Math.max(102, d * 1.49));
+    const km = Math.min(125 / L, (H - 97) / Math.max(2.9 * L, d * 1.49), (W - 120) / Math.max(3 * L, d * 1.49));
     const px = lerp(W / 2 + (p.x - cx) * k, W / 2 + (p.x - m.x) * km * 0.66, moon);
     const py = lerp(H / 2 - (p.y - cy) * k, H / 2 + 10 - (p.y - m.y) * km * 0.66, moon);
     k = lerp(k, km, moon);
@@ -90,7 +92,7 @@ const Sky = (() => {
     return { k, moon, X, Y, at, px: X(p.x), py: Y(p.y), ex: X(s.cx), ey: Y(s.cy), mx: X(m.x), my: Y(m.y) };
   }
   function prediction(s, o) {
-    if (!Number.isFinite(o.apo) || o.e > 0.995 || o.apo > 6000) return '';
+    if (s.satelliteMu || !Number.isFinite(o.apo) || o.e > 0.995 || o.apo > 40 * Orbit.earth) return '';
     const a = (o.peri + o.apo) / 2,
       b = Math.sqrt(o.peri * o.apo);
     const dx = -a * o.e * Math.cos(o.axis),
@@ -123,7 +125,7 @@ const Sky = (() => {
       rm = Orbit.lunar * k;
     let art = '';
     if (ex + r >= -24 && ex - r <= W + 24 && ey + r >= -24 && ey - r <= H + 24) {
-      art += `<circle cx="${ex}" cy="${ey}" r="${n(Orbit.distance * k)}" stroke="#aaa" stroke-dasharray="8 5 2 5" fill="none"/>`;
+      if (m) art += `<circle cx="${ex}" cy="${ey}" r="${n(Orbit.distance * k)}" stroke="#aaa" stroke-dasharray="8 5 2 5" fill="none"/>`;
       art += pen(`M${px} ${py}L${ex} ${ey}`, 1, dotted);
       // A close-up horizon keeps the paper's line weight. Reveal the
       // engraved globe as there is room to resolve its coast and hatching.
@@ -143,7 +145,7 @@ const Sky = (() => {
         }
       }
     }
-    if (mx + rm >= -30 && mx - rm <= W + 30 && my + rm >= -30 && my - rm <= H + 30) {
+    if (m && mx + rm >= -30 && mx - rm <= W + 30 && my + rm >= -30 && my - rm <= H + 30) {
       art += draw('lunarPrint', mx, my, rm / 68);
       if (moon > 0.5) {
         const az = mx > W - 150 ? -1 : 1;
@@ -182,7 +184,7 @@ const Sky = (() => {
     if (s.result === 'return') {
       part += pen('M-14-7Q-32 8-6 13C21 20 24-14 2-14Q-9-14-18-5', 2.3, red);
     }
-    if (s.result === 'escape' || (o.energy > 0 && o.r > 860)) {
+    if (s.result === 'escape' || (o.outbound && o.r > 5 * Orbit.earth)) {
       part += '<path fill="#111" d="M-12-4L-87-7-47-2ZM-15 3-113 8-42 6ZM-17 1-71 0-29-2Z"/>';
     }
     const left = px > W - 75 || (p.vx > 0 && px > 115);
@@ -218,8 +220,8 @@ const Sky = (() => {
   }
   // The last few centimetres of the drawing tear open on an unbound path.
   function tear(p, o) {
-    if (o.energy <= 0 || o.r < 895) return '';
-    const f = ease((o.r - 895) / 150);
+    if (!o.outbound || o.r < 5 * Orbit.earth) return '';
+    const f = ease(o.r / Orbit.earth - 5);
     const az = (Math.atan2(-p.vy, p.vx) * 180) / Math.PI;
     const d =
       'M-5-44L1-28 8-30 4-20 13-14 11-9 17 0 11 7 13 18 4 15 7 31 1 28 -4 49 -7 23 -14 14 -10 8 -18 5 -12-12 -16-18 -9-19Z';
@@ -269,35 +271,48 @@ const Sky = (() => {
       moon > 0.55
         ? 'g = 1.62 m/s²'
         : result === 'orbit'
-          ? 'T = ' + decimal(run.sim.t) + ' s'
+          ? 'T = ' + decimal(run.sim.t / 60) + ' min'
           : result === 'escape'
-            ? 'v∞ ≈ ' + decimal(Math.sqrt(2 * o.energy)) + ' m/s'
-            : 'vₑ = ' + decimal(o.escape) + ' m/s';
+            ? s.satelliteMu || s.hasField
+              ? 'v = ' + Flight.speed(Math.hypot(p.vx, p.vy))
+              : 'v∞ ≈ ' + Flight.speed(Math.sqrt(Math.max(0, 2 * o.energy)))
+            : 'vₑ = ' + Flight.speed(o.escape);
     const label =
       moon > 0.55
         ? '달 표면'
         : result === 'orbit'
           ? '한 바퀴 도는 데 걸린 시간'
           : result === 'escape'
-            ? '잔여 속력'
-            : '탈출 속력';
+            ? s.satelliteMu || s.hasField ? '탈출 확인 시 속력' : '무한히 멀리서의 속력'
+            : s.satelliteMu || s.hasField ? '지구 단독 탈출 속력' : '이 위치의 탈출 속력';
     let art = '';
     if (
       moon < 0.35 &&
       age > 0.25 &&
       turned < 0.55 &&
-      !(view.mx < 232 && view.my < 85 && view.my > -48) &&
+      !(s.satelliteMu && view.mx < 232 && view.my < 85 && view.my > -48) &&
       !(py < 82 && px < 238)
     ) {
       const x = narrow ? 7 : 21;
-      const width = 139 * ease((age - 0.38) / 0.46);
-      art += move(
-        x,
-        26,
-        text(0, 0, '(단, 지표면은 평면이다.)', 'premise') +
-          pen(`M37 -5l${width} -6`, 2.6, red) +
-          pen(`M43-11l${width * 0.9} 7`, 1.6, red),
-      );
+      const launch = Assembly.node(level, s.id);
+      const r0 = Math.hypot(launch.x - s.cx, launch.y - s.cy);
+      const initial = Orbit.speeds(s.mu, r0).escape;
+      const comparison = !s.satelliteMu && (result === 'escape' || result === 'return' || result === 'distant');
+      // A typed 11186 m/s and the exact escape threshold would otherwise
+      // both read 11.186 km/s, even though one is still bound to Earth.
+      const difference = Math.abs(initial - launch.v);
+      const compare = (v) => difference < 1
+        ? v.toFixed(difference ? clamp(Math.ceil(-Math.log10(difference)) + 1, 2, 6) : 2) + ' m/s'
+        : Flight.speed(v);
+      const caption = comparison
+        ? text(0, 0, '출발 속력  ' + compare(launch.v), 'legend') +
+          text(0, 26, '출발점 탈출 속력  ' + compare(initial), 'legend')
+        : text(0, 0, '지구 · 반지름 ' + Flight.length(Orbit.earth), 'premise');
+      art += move(x, 26, caption);
+    }
+    if (age > 0.7 && !(px > W - 160 && py < 76) &&
+      run.sim.t - s.entered > (run.tick - s.firstTick) * Physics.dt * 1.01) {
+      art += text(W - (narrow ? 112 : 95), 26, '시간 압축', 'legend');
     }
     const left = px >= W / 2 || (px < W / 2 && py < bottom - 70);
     const u = narrow ? 18 : 36;
@@ -316,6 +331,7 @@ const Sky = (() => {
   function flight(state, s, p, age) {
     const m = Orbit.moon(s, state.t),
       o = Orbit.conic(s, p);
+    o.outbound = s.outbound;
     view = viewpoint(s, p, m, o, age);
     const fade = ease(age / 0.64);
     const dx = n(-p.x * 0.024),
@@ -342,7 +358,9 @@ const Sky = (() => {
   function show(state, track) {
     const s = state.sky,
       cam = Plate.camera;
-    if (level.free && !cam.locked) Lab.watch(s?.id ?? level.observe);
+    // Pinning the camera affects the view only. Lab.watch still honours any
+    // explicit choice of which ball to measure.
+    if (level.free) Lab.watch(s?.id ?? level.observe);
     if (s?.ink) {
       if (plate.classList.contains('chart')) clear();
       Singularity.show(state);
@@ -351,8 +369,10 @@ const Sky = (() => {
     Singularity.clear();
     if (s?.result === 'moon') Flight.unlock();
     const active = s && s.id === Lab.watched && !cam.locked && !(run.editableKick && paused);
-    const age = s ? state.t - s.entered : 0;
-    cam.plan = !!(level.plan || (s && !s.ink));
+    // A start beside the Moon can reach its surface before the zoom ends.
+    // Show the complete chart and landing control on the final frame.
+    const age = s ? Math.max(s.result ? 1.5 : 0, (run.tick - s.firstTick) * Physics.dt) : 0;
+    cam.plan = !!(level.plan || state.planet);
     if (!active) {
       if (plate.classList.contains('chart')) clear();
       plate.classList.toggle('beyond', !!s && !s.ink);
@@ -370,7 +390,7 @@ const Sky = (() => {
             ? '지구를 벗어난 공'
             : s.result === 'return'
               ? '다시 지표면에 닿은 공'
-              : '지구와 달, 물체 ' + s.id + '의 궤적';
+              : (s.satelliteMu ? '지구와 달' : '지구') + ', 물체 ' + s.id + '의 궤적';
     plate.classList.add('chart');
     chart.style.display = 'block';
     chart.setAttribute('aria-hidden', 'false');
@@ -389,41 +409,47 @@ const Sky = (() => {
     if (customRate !== null) return customRate;
     const a = s.sky;
     if (a.ink) return 1;
-    const age = s.t - a.entered;
+    const age = (run.tick - a.firstTick) * Physics.dt;
     const p = run.at(a.id),
-      moonDistance = delta(p, Orbit.moon(a, s.t));
-    const r = Math.hypot(p.x - a.cx, p.y - a.cy);
-    const multiplier = 1 + ease((r - 330) / 690) * 2.4;
-    const cruise = 4.8 * multiplier;
-    return lerp(0.42, cruise, ease(age / 1.9)) * lerp(0.165, 1, ease((moonDistance - Orbit.lunar - 3) / 145));
+      m = Orbit.moon(a, s.t),
+      moonDistance = m ? delta(p, m) : Infinity;
+    return lerp(0.9, 1.6, ease(age / 1.9)) * lerp(0.5, 1, ease((moonDistance / Orbit.lunar - 1) / 5));
   }
   function rates() {
     const auto = !!run.sim?.sky;
     $('#orbitSpeed').hidden = !auto;
     const chosen = auto ? customRate : rate;
+    const explanation = auto && !run.sim.sky.ink
+      ? '기록 재생 속도 · 긴 비행은 시간을 압축합니다. 시계는 실제 경과 시간입니다.' : '재생 속도';
+    $('#speed').title = explanation;
+    $('#speed').setAttribute('aria-label', explanation);
     textValue($('#speed'), chosen == null ? '자동' : chosen + '×');
     for (const b of $('#rates').children)
       b.setAttribute('aria-pressed', b.id === 'orbitSpeed' ? chosen == null : +b.dataset.rate === chosen);
   }
   function read(s) {
     const a = s.sky;
-    if (a.ink) return [a.id + '　' + decimal(a.speed) + ' m/s', ''];
+    if (a.ink) return ['블랙홀 연출', '만화 장면'];
     const p = run.at(a.id),
       o = Orbit.conic(a, p),
       v = Math.hypot(p.vx, p.vy);
-    const track = decimal(o.r - Orbit.earth);
-    const moon = delta(p, Orbit.moon(a, s.t)) - Orbit.lunar - Physics.radius;
-    const left = p.id + '　' + decimal(v) + ' m/s';
+    const track = Flight.length(o.r - Orbit.earth);
+    const m = Orbit.moon(a, s.t);
+    const moon = m ? delta(p, m) - Orbit.lunar - Physics.radius : Infinity;
+    const left = p.id + '　' + Flight.speed(v);
+    if (a.result === 'distant') return [left, '관측 종료 · 탈출 미확인'];
+    if (a.result === 'escape') return [left, a.satelliteMu ? '지구와 달 탈출' : '지구 탈출'];
+    if (a.result === 'orbit') return [left, '한 바퀴 완료'];
     const right =
       a.result === 'moon'
         ? '달 표면'
-        : moon < 165
-          ? '달까지 ' + decimal(Math.max(0, moon)) + ' m'
+        : moon < 5 * Orbit.lunar
+          ? '달까지 ' + Flight.length(Math.max(0, moon))
           : a.result === 'return'
             ? a.landed
               ? '도판에 닿음'
               : '지면에 닿음'
-            : '고도 ' + track + ' m';
+            : '고도 ' + track;
     return [left, right];
   }
   function detail(p) {

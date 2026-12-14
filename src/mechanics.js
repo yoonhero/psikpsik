@@ -181,12 +181,23 @@ const Mechanics = (() => {
         const w = Assembly.wheel(l, j),
           gap = Math.sqrt((w.r + radius) ** 2 - w.r ** 2);
         for (const item of [a, b]) {
+          // The vertical guide ends at the local surface, not the tangent
+          // through the first ball. Outside the globe the other weight
+          // reaching the wheel is the only limit on downward travel.
+          let lower = -item.p.y;
+          if (state.planet) {
+            const y = Orbit.surface(state.planet, item.p.x, radius);
+            const other = item === a ? b : a;
+            lower = y <= item.p.y + 1e-9 && Number.isFinite(y)
+              ? y - item.p.y
+              : other.p.y - (w.y - gap);
+          }
           engine.createJoint(
             new PrismaticJoint(
               {
                 enableLimit: true,
                 collideConnected: true,
-                lowerTranslation: -item.p.y,
+                lowerTranslation: lower,
                 upperTranslation: w.y - item.p.y - gap,
               },
               terrain,
@@ -212,7 +223,7 @@ const Mechanics = (() => {
     }
     function drive(item, mu) {
       const { p, m, body, frame, offset, friction } = item;
-      if (frame.hinge && !l.plan && l.g) body.applyForce(new Vec2(0, -m * l.g), item.center(), true);
+      if (frame.hinge && !state.planet && !l.plan && l.g) body.applyForce(new Vec2(0, -m * l.g), item.center(), true);
       if (item.drive) {
         const c = body.getPosition(),
           r = Math.hypot(offset.x, offset.y);
