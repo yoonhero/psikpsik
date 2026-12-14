@@ -350,6 +350,7 @@ const Workspace = (() => {
       }
       return;
     }
+    if (phase !== 'workbench' && phase !== 'film') return;
     if (Singularity.visible && k === 'escape') {
       e.preventDefault();
       revise(run.world);

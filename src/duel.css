@@ -1,0 +1,646 @@
+/* The printed questions stay black. The player's changes and the teacher's
+   circles use the same red ink as the marks on the cover. */
+#openBook {
+  border: 1.4px solid;
+  padding: 12px 24px;
+  font-size: 18px;
+}
+#openBook:hover { color: var(--red); }
+:is(#duel, #notebook, #lastPage) {
+  padding: clamp(12px, 3vh, 36px) clamp(16px, 5vw, 70px);
+  font: 500 16px/1.5 var(--sans);
+}
+.folio {
+  width: min(100%, 980px);
+  min-width: 0;
+  animation: emerge .24s ease-out;
+}
+.folio button {
+  min-height: 40px;
+}
+.folio button:not(.solid, :disabled, [aria-pressed=true]):hover,
+.exerciseDialog button:not(.solid):hover { color: var(--red); }
+.paperTop, .duelHelp, .paperTop button, .duelActions, .duelActions button,
+#tryPuzzle, .stepRow, #duelTransport, #duelBar, .duelFoot, .bookFooter,
+#duelProgress, .pageLink, .bookHeading, .endingGrade, #duelResult {
+  display: flex;
+  align-items: center;
+}
+.paperTop {
+  justify-content: space-between;
+  border-bottom: 3px double;
+  padding-bottom: 7px;
+}
+.paperTop > span {
+  font: 700 18px var(--serif);
+}
+.paperTop button { font-size: 15px; gap: 5px; }
+.duelHelp { gap: 15px; }
+#duelSound { justify-content: center; min-width: 34px; }
+#duelProgress { gap: clamp(6px, 1.5vw, 20px); margin-left: 42px; padding: 0 5px; }
+#duelProgress span, .pageLink > span, #closingMarks button {
+  position: relative;
+  font: bold 17px var(--serif);
+  color: #777;
+  width: 21px;
+  text-align: center;
+}
+#duelProgress .here, #duelProgress .passed { color: var(--red); }
+#duelProgress .here::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 40%;
+  border: 4px solid transparent;
+  border-bottom: 6px solid var(--red);
+}
+#duelProgress .passed::before, .solved.pageLink > span::before, #closingMarks .solved::before {
+  content: '';
+  position: absolute;
+  inset: -2px -1px;
+  border: 1.8px solid var(--red);
+  border-radius: 52% 44% 54% 48%;
+  transform: rotate(-21deg);
+}
+.questionHead {
+  display: grid;
+  grid-template-columns: 1fr 35%;
+  align-items: center;
+  column-gap: 30px;
+  padding: clamp(15px, 2.8vh, 30px) 0 6px;
+  min-height: 148px;
+}
+.challenge h2, .bookHeading h2, .endingGrade h2 {
+  margin: 0;
+  font: 800 clamp(27px, 3vw, 36px)/1.2 var(--sans);
+  letter-spacing: -.045em;
+  outline: none;
+}
+#duelNo { font: 700 1.14em/1 var(--serif); }
+.challenge p {
+  margin-top: 10px;
+  font: 700 clamp(18px, 2vw, 21px)/1.56 var(--serif);
+  letter-spacing: -.03em;
+  text-wrap: pretty;
+}
+.marginComic {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+#duelFacts {
+  margin-top: 9px;
+  font: 500 14px/1.5 var(--sans);
+  color: #615e58;
+}
+.faceCut {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.02;
+  overflow: hidden;
+  border: 1.8px solid;
+  isolation: isolate;
+  background: radial-gradient(#a19e96 .75px, transparent .87px) 0 0 / 4px 4px;
+}
+.faceCut .actor {
+  top: 1%;
+  width: 118%;
+  height: 120%;
+  left: -9%;
+  background-color: #fff;
+}
+.marginComic b {
+  color: #57534f;
+  font: 500 13px var(--sans);
+}
+#banter {
+  font: 500 17px/1.42 var(--sans);
+  letter-spacing: -.025em;
+  margin-top: 4px;
+  text-wrap: pretty;
+}
+#duel[data-state=result] .faceCut { animation: markIn .3s ease-out; }
+.drawing { position: relative; }
+#puzzlePaper {
+  display: block;
+  width: 100%;
+  height: clamp(275px, 41vh, 410px);
+  height: clamp(275px, 41svh, 410px);
+}
+#duel[data-state=edit] canvas[data-interactive=true] {
+  cursor: pointer;
+  touch-action: none;
+}
+#duelStamp {
+  position: absolute;
+  top: 3%;
+  right: 3%;
+  padding: 0 10px;
+  transform: rotate(-11deg);
+  background: #ffffffed;
+  color: var(--red);
+  font: 400 clamp(35px, 4.7vw, 52px)/1.25 var(--pen);
+  pointer-events: none;
+  animation: markIn .36s cubic-bezier(.16,.8,.27,1.22);
+}
+#duelStamp::after, #duelStamp::before {
+  content: '';
+  position: absolute;
+  inset: -4px -9px;
+  border: 3px solid;
+  border-radius: 54% 47% 55% 44%;
+}
+#duelStamp::after { transform: rotate(-6deg); inset: -6px -5px; border-width: 1.8px; }
+@keyframes markIn {
+  from { opacity: 0; scale: 1.42; }
+  to { opacity: 1; scale: 1; }
+}
+#duelBar {
+  min-height: 48px;
+  padding: 4px 0;
+  border-bottom: 1px solid;
+  gap: 18px;
+}
+#duelBar button, .duelFoot button { font-size: 14px; }
+#duelBar button { color: #555; }
+#showTrace[aria-pressed=true]::before { content: '✓ '; color: var(--red); }
+#howTo {
+  flex: 1;
+  font: 500 16px/1.45 var(--sans);
+  color: #494641;
+  font-variant-numeric: tabular-nums;
+}
+#duel:not([data-state=edit]) #howTo {
+  font: 700 22px/1.35 var(--serif);
+  color: var(--ink);
+}
+#duelSaved {
+  color: var(--red);
+  font: 400 23px/1 var(--pen);
+}
+#adjustments {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  gap: clamp(30px, 5vw, 72px);
+}
+#variables {
+  display: grid;
+  grid-auto-columns: minmax(0,1fr);
+  grid-auto-flow: column;
+  align-items: center;
+  gap: clamp(25px, 4.5vw, 62px);
+}
+#duel[data-page='3'] #variables { gap: 22px; }
+:is(#adjustments, #duelTransport, #duelResult) {
+  padding-block: 18px;
+  min-height: 112px;
+}
+.dial {
+  min-width: 0;
+}
+.dial > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  gap: 5px;
+  min-height: 25px;
+  margin-bottom: 5px;
+}
+.dial output {
+  color: var(--red);
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.choiceRow {
+  display: flex;
+}
+.choiceRow button {
+  flex: 1;
+  border: 1px solid #a29f9b;
+  font-size: 16px;
+}
+.choiceRow button + button { margin-left: -1px; }
+.choiceRow button[aria-pressed='true'] {
+  position: relative;
+  border: 1.5px solid var(--red);
+  background: #fff6f2;
+  color: var(--red);
+  font-weight: 800;
+}
+[data-variable='dir'] .choiceRow button { font-size: 23px; }
+.stepRow { gap: 11px; }
+.stepRow button {
+  min-width: 40px;
+  border: 1px solid #b3b0ad;
+  font-size: 21px;
+}
+.stepRow button:disabled { color: #bbb; border-color: #ddd; }
+.stepRow input { width: 0; }
+.stepRow input[type=range]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right,var(--red) var(--fill),#c9c9c9 var(--fill));
+}
+.stepRow input[type=range]::-webkit-slider-thumb {
+  margin-top: -8px;
+  width: 18px;
+  height: 18px;
+  background: var(--red);
+  border: none;
+}
+#tryPuzzle, #duelNext { min-width: 170px; padding: 16px 22px; justify-content: center; gap: 10px; }
+#duelTransport, .duelActions { gap: 20px; }
+#duelPause { width: 44px; }
+#duelFast { padding: 0 15px; border: 1px solid; }
+#duelClock { min-width: 60px; font-variant-numeric: tabular-nums; }
+#duelResult { justify-content: space-between; gap: 16px; }
+.resultCopy strong {
+  display: block;
+  font: 800 23px/1.25 var(--sans);
+  letter-spacing: -.035em;
+  margin-bottom: 4px;
+}
+#duelResult[data-won=true] strong { color: var(--red); }
+.resultCopy span { font-size: 15px; }
+.duelActions button { justify-content: center; gap: 6px; }
+.duelFoot {
+  gap: 22px;
+  justify-content: end;
+  color: #605d58;
+  min-height: 42px;
+  border-top: 1px solid #c9c6c0;
+}
+#openRecord { margin-right: auto; color: var(--red); }
+#makeShort { font-weight: 800; color: var(--ink); }
+#makeShort span { color: var(--red); }
+:is(.paperTop, .duelActions, #duelTransport, #adjustments) [data-icon] svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#duelPause svg { margin: auto; }
+#clue {
+  width: min(calc(100% - 30px), 455px);
+}
+#clueLines { padding-left: 1.4em; margin: 16px 0 25px; }
+#clueLines li { padding: 10px 0 10px 4px; font: 500 17px/1.6 var(--sans); }
+#clueLines li::marker { color: var(--red); font-weight: 800; }
+#moreClues { width: 100%; }
+
+/* Fold-out question index and the last panel of the story. */
+#notebook .folio { width: min(100%, 1000px); }
+.bookHeading, .endingGrade { justify-content: space-between; margin: 24px 0 8px; }
+#bookScore, #endingScore { color: var(--red); font: 400 36px/1.2 var(--pen); }
+#bookNote, #endingLine { font: 400 17px/1.6 var(--serif); }
+#bookPages { margin: 24px 0 14px; border-block: 1.6px solid; }
+.chapter {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 1.14fr);
+  padding: 11px 0;
+  min-height: 82px;
+  align-items: center;
+}
+.chapter + .chapter { border-top: 1px dashed #aaa; }
+.chapterTitle b, .pageLink b { display: block; font: 700 17px/1.35 var(--serif); }
+.chapterTitle small, .pageLink small { display: block; font: 500 14px/1.35 var(--sans); margin-top: 4px; color: #5f5d59; }
+.chapterTitle { padding-right: 12px; }
+.pageLink {
+  gap: 13px;
+  text-align: left;
+  padding: 7px 14px;
+  border-left: 1px solid #ccc;
+  white-space: normal;
+  height: 100%;
+}
+.pageLink > span {
+  font-size: 22px;
+  width: 29px;
+  flex: none;
+  color: inherit;
+}
+.pageLink.solved > span, .pageLink.solved small, .pageLink.recommended small { color: var(--red); }
+.pageLink.recommended b { text-decoration: underline var(--red); text-underline-offset: 5px; }
+.pageLink[aria-disabled=true] { cursor: help; color: #76736f; }
+.bookFooter { gap: 16px; justify-content: space-between; }
+#bookProgress { font-size: 14px; flex: 1; }
+#lastPage .folio { width: min(100%,820px); }
+.lastStrip {
+  position: relative;
+  aspect-ratio: 2.55;
+  isolation: isolate;
+  overflow: hidden;
+  border: 2px solid;
+  margin-top: 20px;
+}
+.lastWords {
+  position: absolute;
+  left: 6%;
+  top: 13%;
+  width: 46%;
+  padding: 3.25% 5%;
+  border: 2px solid;
+  border-radius: 48% 51% 49% 47%;
+  background: white;
+  text-align: center;
+}
+.lastWords small { font-size: 14px; color: #635f5a; }
+.lastWords p { font-size: clamp(17px, 2vw, 23px); line-height: 1.46; letter-spacing: -.02em; }
+.lastPortrait { position: absolute; bottom: -12%; width: 43%; right: 3%; aspect-ratio: 1; }
+#closingMarks { display: flex; justify-content: space-around; margin: 13px 0 22px; padding: 15px 0; border-block: 1px solid; }
+#closingMarks button { width: 40px; font-size: 24px; }
+#closingMarks .solved { color: var(--ink); }
+#closingMarks .solved::before { border-width: 2.8px; }
+#lastPage .bookFooter { margin-top: 16px; }
+
+@media (max-width: 850px) {
+  .marginComic { grid-template-columns: 76px 1fr; gap: 10px; }
+  #banter { font-size: 15px; }
+  .questionHead { grid-template-columns: 1fr 39%; gap: 12px; }
+  .pageLink { padding: 5px 8px; gap: 6px; }
+  .pageLink b, .chapterTitle b { font-size: 15px; }
+  .dial > div:first-child { font-size: 14px; }
+  #tryPuzzle, #duelNext { min-width: 135px; padding-inline: 15px; }
+  .stepRow { gap: 6px; }
+  .duelActions { gap: 14px; }
+  #variables { gap: 16px; }
+  #duel[data-page='3'] #variables { gap: 10px; }
+}
+@media (max-width: 680px) {
+  :is(#duel, #notebook, #lastPage) { padding: 10px 15px; }
+  .paperTop { padding-bottom: 3px; }
+  .paperTop > span { font-size: 14px; }
+  .paperTop button { font-size: 14px; gap: 2px; }
+  .duelHelp { gap: 3px; }
+  #duelProgress { margin-left: 12px; gap: 3px; }
+  #duelProgress span { width: 16px; font-size: 13px; }
+  .questionHead { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; padding: 14px 0 6px; }
+  .challenge h2 { font-size: 25px; }
+  .challenge p { margin-top: 7px; font-size: 17px; line-height: 1.48; }
+  #duelFacts { font-size: 13px; margin-top: 5px; }
+  .marginComic { grid-template-columns: 58px 1fr; gap: 11px; }
+  .marginComic b { display: none; }
+  #banter { font-size: 15px; margin: 0; line-height: 1.4; }
+  #puzzlePaper { height: clamp(180px, 28svh, 310px); }
+  #duel:is([data-page='1'],[data-page='2'],[data-page='6'],[data-page='7'],[data-page='10']) #puzzlePaper {
+    height: clamp(148px, min(54vw, 25svh), 235px);
+  }
+  #duelStamp { font-size: 30px; right: 4%; top: 7%; }
+  #duelBar { gap: 9px; min-height: 45px; }
+  #howTo { font-size: 14px; }
+  #duel:not([data-state=edit]) #howTo { font-size: 16px; }
+  #duelSaved { font-size: 19px; }
+  #duelBar button, .duelFoot button { font-size: 13px; }
+  #adjustments { display: flex; flex-direction: column; align-items: stretch; gap: 13px; }
+  :is(#adjustments, #duelTransport, #duelResult) { padding-block: 12px; }
+  #variables { grid-auto-flow: row; grid-template-columns: 1fr; gap: 8px; }
+  .dial { display: grid; grid-template-columns: 33% 1fr; align-items: center; }
+  .dial > div:first-child { flex-direction: column; align-items: start; justify-content: center; margin: 0; gap: 0; line-height: 1.35; padding-right: 5px; }
+  .stepRow { gap: 11px; }
+  .stepRow input { width: 0; }
+  #duel[data-page='3'] .dial { grid-template-columns: 22% 1fr; }
+  #duel[data-page='5'] .dial { display: block; }
+  [data-variable='dir'] .choiceRow button { font-size: 20px; }
+  #duelTransport { gap: 10px; min-height: 85px; }
+  #duelFast { padding: 0 8px; font-size: 14px; }
+  #duelPause { width: 36px; }
+  #duelSeek { width: 0; }
+  #duelClock { min-width: 46px; font-size: 14px; }
+  #duelResult { flex-direction: column; align-items: stretch; gap: 12px; }
+  .resultCopy strong { font-size: 20px; }
+  .resultCopy span { font-size: 14px; }
+  .duelActions { justify-content: space-between; gap: 10px; }
+  .duelActions button { font-size: 14px; gap: 3px; }
+  #tryPuzzle, #duelNext { padding-block: 13px; font-size: 17px; }
+  #duelNext { padding-inline: 13px; min-width: 0; flex: 1; max-width: 58%; }
+  .duelFoot { gap: 13px; }
+  .bookHeading h2, .endingGrade h2 { font-size: 23px; }
+  #bookScore, #endingScore { font-size: 28px; }
+  #bookNote, #endingLine { font-size: 15px; }
+  #bookPages { margin-top: 15px; }
+  .chapter { min-height: 0; grid-template-columns: repeat(3, minmax(0,1fr)); padding: 9px 0; gap: 6px; }
+  .chapterTitle { grid-column: 1/-1; display: flex; gap: 9px; align-items: center; }
+  .chapterTitle b { font: 800 14px/1.4 var(--sans); }
+  .chapterTitle small { margin: 0; font-size: 12px; }
+  .pageLink { padding: 7px 2px; flex-direction: column; text-align: center; justify-content: start; border: 0; gap: 5px; }
+  .pageLink b { font-size: 14px; line-height: 1.38; }
+  .pageLink small { font-size: 12px; }
+  .pageLink > span { font-size: 19px; }
+  .chapter:has(.pageLink:only-of-type) { grid-template-columns: 37% 1fr; }
+  .chapter:has(.pageLink:only-of-type) .chapterTitle { grid-column: 1; display: block; }
+  .chapter .pageLink:only-of-type { flex-direction: row; text-align: left; gap: 10px; }
+  .bookFooter .solid { font-size: 16px; padding: 12px 14px; }
+  .bookFooter button { font-size: 14px; }
+  #bookProgress { font-size: 13px; }
+  .lastStrip { aspect-ratio: 1.4; }
+  .lastWords { padding: 7% 6%; left: 2%; top: 5%; width: 57%; }
+  .lastWords p { font-size: 16px; }
+  .lastPortrait { width: 59%; right: -9%; bottom: -5%; }
+  #closingMarks { padding: 12px 0; gap: 2px; }
+  #closingMarks button { font-size: 18px; min-height: 32px; width: 29px; }
+}
+@media (max-width: 570px) {
+  .coverActions { gap: 8px; }
+  #start { padding-inline: 13px; }
+  #practice, #openBook { padding: 11px 10px; font-size: 15px; }
+  #start span { margin-left: 4px; }
+  .coverFoot button { font-size: 13px; padding: 5px 2px; }
+}
+@media (max-width: 374px) {
+  #duelProgress { gap: 2px; margin-left: 0; }
+  #duelProgress span { width: 12px; font-size: 11px; }
+  #duelProgress .passed::before { inset: -1px -1.5px; }
+  #start { font-size: 15px; padding-inline: 9px; }
+  #start span { display: none; }
+  #practice, #openBook { font-size: 14px; padding-inline: 7px; }
+  .duelActions button { font-size: 13px; }
+  #duelNext { font-size: 15px; padding-inline: 10px; }
+  .duelActions { gap: 8px; }
+  .duelFoot button { font-size: 12px; }
+  [data-variable='dir'] .choiceRow button { font-size: 18px; }
+}
+
+
+/* A panel between chapters doubles as the next choice of problem. */
+#chapterBreak { width: min(94vw, 536px); font-family: var(--sans); }
+.breakHead, .breakFoot { display: flex; align-items: center; gap: 13px; }
+.breakHead span { font: 400 32px var(--pen); color: var(--red); }
+.breakHead h2 { margin: 0; font: 800 23px var(--sans); letter-spacing: -.045em; }
+.interlude {
+  margin: 15px 0;
+  position: relative;
+  aspect-ratio: 2.65;
+  border: 2px solid;
+  isolation: isolate;
+  overflow: hidden;
+}
+.interlude .lastWords {
+  display: grid;
+  align-items: center;
+  width: 57%;
+  left: 3%;
+  top: 8%;
+  min-height: 79%;
+  padding: 4% 6%;
+}
+.interlude .lastWords p { margin: 0; font: 500 17px/1.45 var(--sans); }
+.interlude .lastPortrait { width: 43%; right: -1%; bottom: -17%; }
+#breakRule { font-size: 16px; }
+#breakOptions { border-block: 1.5px solid; }
+#breakOptions button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 32px 1fr 22px;
+  align-items: center;
+  padding: 12px 0;
+  gap: 8px;
+  font: 500 16px/1.4 var(--sans);
+  white-space: normal;
+}
+#breakOptions button + button { border-top: 1px dashed #aaa; }
+#breakOptions span { font: 700 23px var(--serif); }
+#breakOptions div { text-align: left; }
+#breakOptions small { display: block; font-size: 14px; color: #595651; margin-top: 4px; }
+#breakOptions i { font-style: normal; }
+.breakFoot { justify-content: space-between; margin-top: 10px; }
+.breakFoot button { min-height: 36px; font-size: 14px; }
+@media (max-width: 500px) {
+  .interlude { aspect-ratio: 2.1; }
+  .interlude .lastPortrait { width: 50%; right: -5%; bottom: -6%; }
+  .interlude .lastWords p { font-size: 15px; }
+  .breakHead h2 { font-size: 20px; }
+  #breakOptions button { grid-template-columns: 24px 1fr 20px; }
+  #breakOptions small { font-size: 13px; }
+  .duelFoot { flex-wrap: wrap; row-gap: 2px; }
+}
+@media (max-width: 370px) {
+  .interlude { aspect-ratio: 1.9; }
+  .interlude .lastWords p { font-size: 14px; }
+  .breakHead h2 { font-size: 17px; }
+}
+
+
+#studio { width: min(92vw, 736px); padding: 32px; max-height: 95dvh; }
+.studioBody { display: flex; gap: 24px; align-items: center; justify-content: center; }
+.filmStrip { display: flex; flex-direction: column; min-width: 0; }
+#movie { width: min(44dvh, 334px, 42vw); height: auto; border: 1px solid; }
+#movieSeek { flex: none; width: 100%; }
+.studioControls { flex: 1; max-width: 300px; }
+.studioControls p { font: 500 15px/1.5 var(--sans); }
+.studioControls .choiceRow { margin-block: 16px; }
+.movieButtons { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4px 10px; }
+.movieButtons button { font-size: 15px; padding: 12px 0; }
+.movieButtons .solid { grid-column: span 2; font-size: 17px; }
+#movieStatus { min-height: 3em; color: #5b5854; font-size: 14px; }
+@media (max-width: 660px) and (orientation: portrait) {
+  #studio { padding: 16px; width: min(94vw,450px); }
+  .studioBody { flex-direction: column; gap: 4px; }
+  .studioControls { width: 100%; }
+  .studioControls h2 { display: none; }
+  .studioControls .choiceRow { margin-block: 6px; }
+  #videoSpec { margin: 0; font-size: 14px; text-align: center; }
+  #movie { width: min(29dvh, 63vw); }
+  #movieStatus { margin-bottom: 0; }
+  .movieButtons button { font-size: 14px; padding: 11px 0; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #studio { padding: 10px 30px; }
+  .studioControls h2 { font-size: 19px; }
+  #movie { width: 40dvh; }
+  #movieStatus { margin-bottom: 0; }
+}
+
+
+.studioControls .choiceRow button { min-height: 41px; }
+.studioControls #filmCode { font-weight: 700; margin-bottom: 0; text-align: center; }
+/* The blank back page is shared by authors and the people solving their sheet. */
+#afterword {
+  padding: clamp(15px, 4vw, 38px);
+  font: 500 16px/1.5 var(--sans);
+}
+#afterword .folio { width: min(910px,100%); }
+#afterword select, #paperCode, #manualCopy {
+  border: 1px solid #96908b;
+  border-radius: 0;
+  color: var(--ink);
+  background-color: white;
+  padding: 8px;
+  min-height: 41px;
+  font: 500 16px var(--sans);
+}
+.backTitle, .quizNotes, .quizFeedback, #quizEdit, #quizInputs, #readQuestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.backTitle { margin-top: 23px; }
+.backTitle h2 { font: 700 24px/1.55 var(--serif); outline: none; }
+#sourceLabel { white-space: nowrap; font-size: 14px; }
+#sourceQuestion { margin-left: 9px; }
+#quizSetup { margin-top: 12px; font: 500 18px/1.5 var(--serif); }
+#quizPaper { display: block; width: 100%; height: clamp(235px,39svh,440px); }
+.quizNotes { font-size: 15px; color: #5a554f; padding-block: 8px; border-bottom: 1.5px solid var(--ink); }
+#quizTime { white-space: nowrap; }
+#quizEdit { padding-block: 20px; align-items: end; }
+#quizInputs { flex: 1; justify-content: flex-start; }
+#quizInputs label { flex: 1; min-width: 0; }
+#quizInputs select { display: block; width: 100%; margin-top: 5px; }
+#quizInputs select:focus { outline: 2px solid var(--red); }
+#quizAnswers { display: flex; justify-content: space-around; padding: 15px 0; }
+#quizAnswers button { font: 400 22px/1.4 var(--serif); min-width: 15%; }
+#quizAnswers [aria-pressed=true] { text-decoration: underline 2px; text-underline-offset: 6px; }
+#quizAnswers button:hover:not(:disabled), #quizAnswers button.answer { color: var(--red); }
+#quizAnswers button.answer { border-radius: 51% 44% 57% 43%; outline: 2.5px solid var(--red); }
+.quizFeedback { border-block: 1px solid #bdb7b0; padding: 16px 0; }
+.quizFeedback strong { font-size: 19px; display: block; }
+#quizExplain { display: block; margin-top: 5px; font-size: 15px; }
+#quizMessage, #codeError { color: #615d57; font: 500 15px/1.55 var(--sans); }
+#manualCopy { width: 100%; }
+#paperCode { min-width: 0; flex: 1; }
+#codeError { color: var(--red); }
+@media (max-width: 680px) {
+  .backTitle { flex-direction: column-reverse; align-items: start; margin-top: 14px; gap: 10px; }
+  .backTitle h2 { font-size: 19px; }
+  #quizSetup { font-size: 16px; margin-top: 7px; }
+  #quizPaper { height: clamp(175px, 29svh, 290px); }
+  .quizNotes { font-size: 13px; }
+  #quizEdit { flex-direction: column; align-items: stretch; padding-block: 12px; }
+  #quizInputs { align-items: end; font-size: 14px; gap: 10px; }
+  #quizInputs select { padding-inline: 2px; }
+  #quizAnswers button { flex: 1; font-size: 17px; }
+  #quizAnswers span { display: block; }
+  .quizFeedback { flex-direction: column; align-items: stretch; padding-block: 12px; }
+  .quizFeedback strong { font-size: 17px; }
+  #quizExplain { font-size: 14px; }
+  #readQuestion button { padding-inline: 18px; }
+  #quizMessage { font-size: 14px; }
+}
+
+
+@media (min-width: 681px) and (max-height: 800px) {
+  #duel { padding-block: 11px; }
+  #puzzlePaper { height: clamp(246px, 39svh, 325px); }
+  .questionHead { min-height: 124px; padding-top: 13px; }
+}
+@media (max-width: 680px) and (max-height: 730px) {
+  #duel { padding-block: 6px; }
+  #duelSaved { display: none; }
+  .questionHead { padding-top: 10px; gap: 7px; }
+  .challenge h2 { font-size: 23px; }
+  .challenge p { font-size: 16px; line-height: 1.42; margin-top: 5px; }
+  .marginComic { grid-template-columns: 48px 1fr; gap: 9px; }
+  #banter { font-size: 14px; }
+  #duelBar { min-height: 38px; margin-top: 4px; }
+  #duelBar button { min-height: 36px; }
+  .stepRow { gap: 6px; }
+  #puzzlePaper { height: clamp(145px, 25svh, 181px); }
+  #duel:is([data-page='1'],[data-page='2'],[data-page='6'],[data-page='7'],[data-page='10']) #puzzlePaper {
+    height: clamp(136px, 23svh, 163px);
+  }
+}

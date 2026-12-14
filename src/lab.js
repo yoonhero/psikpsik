@@ -694,12 +694,12 @@ const Lab = (() => {
     }
     $('#patterns').showModal();
   }
-  function copyExam() {
-    const l = A.fromQuestion(level),
+  function copyExam(original = level, source = run) {
+    const l = A.fromQuestion(original),
       next = new Experiment(l);
-    next.world = structuredClone(run.design ?? run.world);
-    next.kick = run.kick;
-    next.nextId = run.nextId;
+    next.world = structuredClone(source.design ?? source.world);
+    next.kick = structuredClone(source.kick);
+    next.nextId = source.nextId;
     Atlas.leave();
     index = -1;
     level = l;
@@ -707,7 +707,7 @@ const Lab = (() => {
     edit(next);
   }
   $('#labImport').onclick = templates;
-  $('#intoLab').onclick = copyExam;
+  $('#intoLab').onclick = () => copyExam();
   $('#plainLab').onclick = () => {
     $('#patterns').close();
     loadPaper(A.terrestrial({ h: 0, balls: [], observe: null }));
@@ -786,6 +786,7 @@ const Lab = (() => {
   }
   return {
     open,
+    copyExam,
     readout,
     replot,
     clear,

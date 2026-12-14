@@ -615,7 +615,7 @@ $('#replay').onclick = () => {
   film();
 };
 $('#submit').onclick = submit;
-$('#start').onclick = () => {
+$('#classic').onclick = () => {
   tone(530, 0.12);
   Atlas.show();
 };

@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="답은 이미 칠했다. 사포 한 장으로 착지점을 바꿀 수 있을까? 한정석과 물리학 모의고사 열 문제를 풀고 뒷장에 나만의 문제를 내 보세요.">
 <title>시험지를 망쳐라! · 물리학Ⅰ</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='white' rx='8'/%3E%3Cpath d='M29 6C9 6 1 25 10 36C22 50 46 31 42 15C38 0 10 10 5 27' fill='none' stroke='%23b32c21' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>/*FONTS*/
 /*CSS*/</style>
 </head>
@@ -21,11 +22,11 @@
         <svg id="frontispiece" viewBox="0 0 920 350" aria-hidden="true"></svg>
         <h2>시험지를 망쳐라!<svg viewBox="0 0 370 28"><path d="M5 15Q185 -3 365 9Q296 7 221 21" stroke="currentColor" stroke-linecap="round" stroke-width="3.2" fill="none"/></svg></h2>
       </div>
-      <div class="rules">그림에 장난을 쳐서 <b>내가 찍은 답</b>을 정답으로 만드시오.</div>
-      <div class="coverActions"><button id="start" class="solid">시험 시작 <span>→</span></button><button id="practice">자유 실험</button></div>
+      <div class="rules">답은 이미 칠했다. <b>그림을 고쳐서</b> 정답으로 만드시오.</div>
+      <div class="coverActions"><button id="start" class="solid">시험 시작 <span>→</span></button><button id="openBook">문항표</button><button id="practice">자유 실험</button></div>
       <div class="coverFoot">
         <button class="quiet" id="instructions">응시 요령</button>
-        <span>총 10문항</span>
+        <button id="classic" class="quiet">원본 10문항 자유 풀이</button>
         <button class="quiet" id="audio">소리 켜짐</button>
       </div>
     </div>
@@ -189,11 +190,194 @@
       </div>
     </div>
   </section>
+  <section id="notebook" class="scene" aria-label="내기 시험 문항표" hidden>
+    <div class="folio">
+      <div class="paperTop">
+        <button id="bookHome"><i data-icon="back"></i>표지로</button>
+        <span>제 4 교시　물리학Ⅰ</span>
+        <button id="bookClassic">자유 풀이</button>
+      </div>
+      <div class="bookHeading"><h2>문항표</h2><span id="bookScore"></span></div>
+      <p id="bookNote" role="status"></p>
+      <div id="bookPages"></div>
+      <div class="bookFooter">
+        <button id="bookEnding" hidden>마지막 장 다시 보기</button>
+        <span id="bookProgress"></span>
+        <button id="bookResume" class="solid"></button>
+      </div>
+      <div class="duelFoot"><button id="readCode">받은 문제 풀기</button></div>
+    </div>
+  </section>
+  <section id="duel" class="scene" aria-label="정석이와의 내기" hidden>
+    <div class="folio">
+      <div class="paperTop">
+        <button id="duelBook"><i data-icon="back"></i>문항표</button>
+        <div id="duelProgress"></div>
+        <div class="duelHelp">
+          <button id="duelSound" aria-label="소리 끄기" data-icon="speaker"></button>
+          <button id="duelHint"><i data-icon="help"></i>힌트</button>
+        </div>
+      </div>
+      <div class="questionHead">
+        <div class="challenge">
+          <h2 tabindex="-1"><span id="duelNo"></span> <span id="duelTitle"></span></h2>
+          <p id="duelGoal"></p>
+          <p id="duelFacts"></p>
+        </div>
+        <div class="marginComic">
+          <span class="faceCut"><i class="actor" aria-hidden="true" data-mood="normal"></i></span>
+          <div><b>옆자리 한정석</b><p id="banter" aria-live="polite"></p></div>
+        </div>
+      </div>
+      <div class="drawing">
+        <canvas id="puzzlePaper" role="img"></canvas>
+        <div id="duelStamp" aria-hidden="true" hidden></div>
+      </div>
+      <div id="duelBar">
+        <span id="howTo"></span>
+        <span id="duelSaved" hidden></span>
+        <button id="showTrace" aria-pressed="true" hidden>지난 궤적</button>
+        <button id="resetPuzzle">처음 배치</button>
+      </div>
+      <div id="adjustments">
+        <div id="variables"></div>
+        <button class="solid" id="tryPuzzle"><i data-icon="play"></i>실험하기</button>
+      </div>
+      <div id="duelTransport" hidden>
+        <button id="duelPause" data-icon="pause" aria-label="일시정지"></button>
+        <input id="duelSeek" aria-label="실험 시간" type="range" min="0" max="1" step="1" value="0">
+        <output id="duelClock" for="duelSeek"></output>
+        <button id="duelFast">결과 보기</button>
+      </div>
+      <div id="duelResult" hidden>
+        <div class="resultCopy" role="status"><strong id="resultGrade"></strong><span id="resultDetail"></span></div>
+        <div class="duelActions">
+          <button id="duelAgain"><i data-icon="replay"></i>다시 보기</button>
+          <button id="revisePuzzle">고쳐 보기</button>
+          <button id="duelNext" class="solid"></button>
+        </div>
+      </div>
+      <div class="duelFoot">
+        <button id="openRecord" hidden>내 풀이 보기</button>
+        <button id="openOther" hidden>높은 길 보기</button>
+        <button id="copyPuzzle">자유 실험으로 복사</button>
+        <button id="makeShort" hidden>세로 영상 만들기 <span>↗</span></button>
+      </div>
+    </div>
+  </section>
+  <section id="lastPage" class="scene" aria-label="마지막 장" hidden>
+    <div class="folio">
+      <div class="paperTop">
+        <button id="endingBook"><i data-icon="back"></i>문항표</button>
+        <span>제 4 교시　종료</span><button id="endingHome">표지로</button>
+      </div>
+      <div class="lastStrip">
+        <span class="room"></span>
+        <div class="lastWords"><small>한정석</small><p id="farewell"></p></div>
+        <div class="lastPortrait"><span class="actor" data-mood="happy"></span></div>
+      </div>
+      <div class="endingGrade"><h2 id="endingTitle"></h2><strong id="endingScore"></strong></div>
+      <div id="closingMarks"></div>
+      <p id="endingLine"></p>
+      <div class="bookFooter">
+        <button id="endingFilm">마지막 실험 영상</button>
+        <button id="postscript" class="solid"></button>
+      </div>
+    </div>
+  </section>
+  <section id="afterword" class="scene" aria-label="뒷장의 11번" hidden>
+    <div class="folio">
+      <div class="paperTop">
+        <button id="backFromQuiz"><i data-icon="back"></i><span></span></button>
+        <span>물리학Ⅰ　뒷장</span>
+        <button id="afterHome">표지로</button>
+      </div>
+      <div class="backTitle">
+        <h2 tabindex="-1">11. <span id="quizAsk"></span></h2>
+        <label id="sourceLabel">원본 <select id="sourceQuestion"></select></label>
+      </div>
+      <p id="quizSetup"></p>
+      <canvas id="quizPaper" role="img"></canvas>
+      <div class="quizNotes"><span id="quizPhysics"></span><output id="quizTime"></output></div>
+      <div id="quizEdit">
+        <div id="quizInputs"></div>
+        <button id="setQuestion" class="solid">문제 만들기 →</button>
+      </div>
+      <div id="predict" hidden>
+        <div id="quizAnswers" role="group" aria-label="측정값 예상하기"></div>
+        <div class="quizFeedback">
+          <div role="status"><strong id="quizGrade"></strong><span id="quizExplain"></span></div>
+          <button id="checkQuiz" class="solid">실험하기</button>
+        </div>
+      </div>
+      <div class="duelFoot">
+        <button id="changeSetup">다시 출제</button>
+        <button id="copyCode"></button>
+        <button id="afterVideo">세로 영상 만들기 ↗</button>
+      </div>
+      <p id="quizMessage" role="status"></p>
+      <input id="manualCopy" aria-label="복사할 문제 주소 또는 코드" readonly hidden>
+    </div>
+  </section>
 </main>
+<dialog id="enterCode" class="exerciseDialog" aria-labelledby="codeTitle">
+  <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
+  <h2 id="codeTitle">받은 문제 풀기</h2>
+  <p>친구가 만든 11번 문제의 코드나 주소를 입력하세요. 내 시험 기록은 그대로 남습니다.</p>
+  <form id="readQuestion">
+    <input id="paperCode" aria-label="문제 코드 또는 주소" maxlength="512" autocapitalize="characters"
+           placeholder="예시  P1-6-33" required autofocus>
+    <button class="solid">열기</button>
+  </form>
+  <p id="codeError" role="alert"></p>
+</dialog>
+<dialog id="chapterBreak" class="exerciseDialog" aria-labelledby="breakTitle">
+  <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
+  <div class="breakHead"><span id="breakNo"></span><h2 id="breakTitle"></h2></div>
+  <div class="interlude">
+    <div class="room"></div>
+    <div class="lastPortrait"><span class="actor" aria-hidden="true"></span></div>
+    <div class="lastWords"><p id="breakLine"></p></div>
+  </div>
+  <p id="breakRule"></p>
+  <div id="breakOptions"></div>
+  <div class="breakFoot"><button id="breakMap">문항표 보기</button><button id="extraPage"></button></div>
+</dialog>
+<dialog id="clue" class="exerciseDialog" aria-labelledby="clueTitle">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <h2 id="clueTitle">힌트</h2>
+  <ol id="clueLines"></ol>
+  <button class="solid" id="moreClues"></button>
+</dialog>
+<dialog id="studio" class="exerciseDialog" aria-label="세로 영상 만들기">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <div class="studioBody">
+    <div class="filmStrip">
+      <canvas id="movie" width="1080" height="1920" aria-label="풀이 영상 미리보기"></canvas>
+      <input type="range" id="movieSeek" min="0" step="0.01" value="0" aria-label="영상 시간">
+    </div>
+    <div class="studioControls">
+      <h2>세로 영상</h2>
+      <p id="videoSpec"></p>
+      <div class="choiceRow" role="group" aria-label="영상 형식">
+        <button id="moviePair">반전 비교</button>
+        <button id="movieStyle">실험 풀이</button>
+        <button id="movieQuiz">5지선다</button>
+      </div>
+      <div class="movieButtons">
+        <button id="movieRestart">처음부터 보기</button>
+        <button id="movieStill">현재 장면 PNG</button>
+        <button class="solid" id="movieRecord">영상 저장</button>
+      </div>
+      <p id="filmCode" hidden></p>
+      <p id="movieStatus" role="status"></p>
+    </div>
+  </div>
+</dialog>
 <dialog id="help">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2>응시 요령</h2>
-  <p id="rulesExam">정석이는 문제에 적힌 조건대로 풉니다. 실측값에 더 가까운 쪽이 이깁니다. 둘 다 맞혀도 통과입니다. 문제 번호를 누르면 다른 문제를 고를 수 있습니다.</p>
+  <p id="rulesExam"><b>시험 시작</b>을 누르면 내가 찍은 답에 맞춰 그림을 고칩니다. 빨간 표시를 옮기거나 아래 설정을 바꾼 뒤 실험하세요. 막히면 힌트를 한 줄씩 열거나 문항표에서 다른 문제를 고르세요. 풀이는 이 브라우저에 남습니다.<br><br><b>원본 10문항 자유 풀이</b>에서는 답과 도구를 직접 고릅니다. 정석이는 문제에 적힌 조건대로 풉니다. 실측값에 더 가까운 쪽이 이기고, 둘 다 맞혀도 통과입니다.</p>
   <div id="rulesLab" hidden>
     <p><b>문항 불러오기</b>에서 시험지 그림이나 빈 도판을 고르세요. 공을 누르면 질량과 속력을 바꿀 수 있고, 빨간 화살표 끝을 끌면 방향과 속력이 함께 바뀝니다.</p>
     <p><b>실험 조건 → 중력 모형</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
