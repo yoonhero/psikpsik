@@ -87,6 +87,7 @@
           <button id="menu" data-icon="more" aria-label="메뉴" title="메뉴" aria-expanded="false"></button>
           <div id="menuPanel" class="paperMenu" hidden>
             <button id="intoLab"><i data-icon="copy"></i>자유 실험으로</button>
+            <button id="returnToPuzzle" hidden><i data-icon="back"></i><span>내 문제로</span></button>
             <button id="toMap"><i data-icon="map"></i>문항 선택</button>
             <button id="showShelf"><i data-icon="folder"></i>보관함</button>
             <button id="vector" aria-pressed="false" title="바람, 자석, 모래가 공에 가하는 힘의 합"><i data-icon="go"></i>장치 힘 표시</button>
@@ -231,6 +232,7 @@
       </div>
       <div class="drawing">
         <canvas id="puzzlePaper" role="img"></canvas>
+        <button id="cueSwitch" type="button" aria-pressed="false" hidden>튕기기 직전 보기</button>
         <div id="duelStamp" aria-hidden="true" hidden></div>
       </div>
       <div id="duelBar">
@@ -243,6 +245,7 @@
         <div id="variables"></div>
         <button class="solid" id="tryPuzzle"><i data-icon="play"></i>실험하기</button>
       </div>
+      <div id="moments" role="group" aria-label="결정적 순간으로 되감기" hidden></div>
       <div id="duelTransport" hidden>
         <button id="duelPause" data-icon="pause" aria-label="일시정지"></button>
         <input id="duelSeek" aria-label="실험 시간" type="range" min="0" max="1" step="1" value="0">
@@ -279,9 +282,13 @@
       <div class="endingGrade"><h2 id="endingTitle"></h2><strong id="endingScore"></strong></div>
       <div id="closingMarks"></div>
       <p id="endingLine"></p>
+      <p id="reviewNote">동그라미를 누르면 내 풀이를 다시 볼 수 있습니다.</p>
       <div class="bookFooter">
-        <button id="endingFilm">마지막 실험 영상</button>
+        <button id="showSheet">공동 답안지</button>
         <button id="postscript" class="solid"></button>
+      </div>
+      <div class="duelFoot">
+        <button id="endingFilm">마지막 실험 영상 <span>↗</span></button>
       </div>
     </div>
   </section>
@@ -320,6 +327,14 @@
     </div>
   </section>
 </main>
+<dialog id="sheetDialog" class="exerciseDialog" aria-label="공동 답안지">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <canvas id="sheetImage" width="1080" height="1920" role="img" aria-label="두 사람의 공동 답안지"></canvas>
+  <div>
+    <span id="sheetStatus" role="status"></span>
+    <button class="solid" id="saveSheet" disabled>PNG 저장</button>
+  </div>
+</dialog>
 <dialog id="enterCode" class="exerciseDialog" aria-labelledby="codeTitle">
   <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
   <h2 id="codeTitle">받은 문제 풀기</h2>

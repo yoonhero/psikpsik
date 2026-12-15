@@ -50,9 +50,11 @@ const js = [
   'atlas',
   'puzzles',
   'puzzle-script',
+  'evidence',
   'puzzle-ink',
   'prediction',
   'studio',
+  'answer-sheet',
   'afterword',
   'duel',
 ];

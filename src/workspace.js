@@ -288,11 +288,15 @@ const Workspace = (() => {
     close();
     Editor.command('clear');
   };
-  $('#home').onclick = () => {
+  function leave() {
     close();
     if (!level.free) Atlas.leave();
     cancelSeek();
     cancelAnimationFrame(frameId);
+    $('#returnToPuzzle').hidden = true;
+  }
+  $('#home').onclick = () => {
+    leave();
     screen('cover');
   };
   $('#guide').onclick = $('#instructions').onclick = () => openDialog('#help');
@@ -450,6 +454,7 @@ const Workspace = (() => {
   return {
     reset,
     close,
+    leave,
     history,
     fit,
     focus,

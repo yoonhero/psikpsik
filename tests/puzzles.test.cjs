@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Puzzles, Notebook, Prediction, Margin, Physics, Assembly, questions } = require('./test-env.cjs');
+const { Puzzles, Notebook, Prediction, Margin, Evidence, Physics, Assembly, questions } = require('./test-env.cjs');
 
 const examples = {
   1: { surface: 0, length: 2 },
@@ -149,9 +149,34 @@ test('older or damaged records and out-of-range settings cannot unlock a closed 
     last: 10,
   });
   assert.deepEqual(book, { answers: {}, drafts: { 1: examples[1] }, last: 1 });
+  const invalid = Notebook.read({ answers: { 1: { win: Puzzles.defaults(1) }, 2: { win: examples[2] } } });
+  assert.deepEqual(invalid.answers, {});
+  const swapped = Notebook.read({ answers: {
+    1: { win: examples[1] }, 2: { win: examples[2] }, 4: { win: examples[4] }, 6: { low: high, high: examples[6] },
+  } });
+  assert.equal(swapped.answers[6], undefined);
   assert.throws(() => Puzzles.prepare(1, { surface: '0', length: 1 }));
   for (const code of [null, '<img>', 'P1-B-00', 'P1-1-Z3', 'P1-5-10', 'P1-5-', 'P1-0-X', 'P1-6-12abc'])
     assert.equal(Prediction.decode(code), null);
+});
+
+test('the evidence follows the applied impulse even at contact, then distinguishes the two final landings', () => {
+  const a = { ball: 1, when: 1 };
+  const r = run(2, a);
+  const [kick, contact] = Evidence.moments(r, a);
+  assert.deepEqual([kick.label, contact.label], ['B 튕김', '충돌']);
+  assert.equal(kick.tick + 1, contact.tick);
+  assert.match(kick.detail, /1.00 m.s/);
+  assert.match(contact.detail, /4.33 m.s/);
+  assert.match(Margin.observation(2, r.sim), /튕김 → 충돌/);
+  const last = run(10);
+  const marks = Evidence.moments(last, examples[10]);
+  assert.deepEqual(marks.map((m) => m.label), ['충돌', 'B 튕김', 'B 이탈', 'B 착지', 'A 착지']);
+  assert.equal(marks[3].time, last.sim.landings.B.t);
+  assert.equal(marks[4].time, last.sim.landings.A.t);
+  assert.deepEqual(Evidence.moments(run(8, Puzzles.defaults(8)), Puzzles.defaults(8)).map((m) => m.label),
+    ['접촉', '촬영']);
+  assert.deepEqual(Evidence.moments(run(8), examples[8]).map((m) => m.label), ['접촉', '반전', '분리', '촬영']);
 });
 
 test('every allowed setting finishes, exports a unique, answerable question, and stays in the lab', () => {
@@ -159,12 +184,32 @@ test('every allowed setting finishes, exports a unique, answerable question, and
   for (const n of Notebook.pages) {
     const inputs = Puzzles.controls[n].reduce((cases, c) =>
       cases.flatMap((a) => c.values.map((v) => ({ ...a, [c.key]: v }))), [{}]);
-    let solutions = 0;
+    let solutions = 0, preview;
     for (const a of inputs) {
       const r = run(n, a);
       assert.ok(!Physics.layoutError(Assembly.fromQuestion(r.level), r.world));
       assert.ok(!r.sim.stopped && Number.isFinite(r.sim.value), JSON.stringify(a));
       const result = Puzzles.evaluate(r);
+      const events = Evidence.moments(r, a);
+      assert.ok(events.length >= 2 && events.length <= 5);
+      let last = -1;
+      for (const { tick, label, detail, time } of events) {
+        assert.ok(r.poses[tick] && tick >= last, label);
+        assert.ok(Math.abs(r.poses[tick].t - time) <= Physics.dt + 1e-7, label);
+        assert.doesNotMatch(detail, /NaN|undefined|—/);
+        last = tick;
+      }
+      assert.equal(r.tick, r.end, 'review must not seek the original record');
+      if ('when' in a) {
+        preview = Evidence.preview(n, a, preview);
+        preview.record.seek(r.kick.tick);
+        const s = preview.record.sim;
+        assert.deepEqual(s, r.poses[r.kick.tick]);
+        assert.ok(!s.kickUsed);
+        assert.doesNotMatch(Evidence.before(n, s, a), /NaN|undefined|—/);
+        if (result.pass) for (const [k, v] of Object.entries(a))
+          assert.notEqual(v, Puzzles.defaults(n)[k], 'the timing puzzle on page ' + n + ' needs both controls');
+      }
       if (result.pass) solutions++;
       const detail = Margin.measure(n, r.sim, result.peak);
       assert.doesNotMatch(detail, /NaN|undefined|—/);

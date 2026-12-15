@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const iconPaths = {
+  camera: 'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
   undo: 'M9 4 3 10l6 6M3 10h10q8 0 8 8v1',
   redo: 'M15 4 21 10l-6 6M21 10H11Q3 10 3 18v1',
   edit: 'M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4m-14 6 4 4',

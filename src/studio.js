@@ -184,7 +184,7 @@ const Studio = (() => {
     $('#movieRecord').textContent = recording ? '녹화 중…' :
       !format ? '영상 저장 불가' : format.includes('mp4') ? 'MP4 저장' : 'WebM 저장';
   }
-  function saveFile(blob, name) {
+  function saveFile(blob, name, report = status) {
     const a = document.createElement('a');
     a.download = name;
     a.href = URL.createObjectURL(blob);
@@ -192,7 +192,7 @@ const Studio = (() => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    status('저장 요청을 보냈습니다. 다운로드 목록을 확인하세요.');
+    report('저장 요청을 보냈습니다. 다운로드 목록을 확인하세요.');
   }
   const filename = () => 'psikpsik-' + (scene.quiz ? scene.question.code :
     String(scene.n).padStart(2, '0') + (scene.first ? '-compare' : ''));
@@ -233,8 +233,12 @@ const Studio = (() => {
       preview();
     } catch { fail(); }
   }
-  function open(trial, input, other, quiz = false) {
+  function portrait() {
     if (!image.src) image.src = getComputedStyle($('.faceCut .actor')).backgroundImage.slice(5, -2);
+    return image;
+  }
+  function open(trial, input, other, quiz = false) {
+    portrait();
     scene = {
       n: trial.level.no, number: quiz ? 11 : trial.level.no,
       main: take(trial, input), question: Prediction.create(trial, input),
@@ -243,10 +247,7 @@ const Studio = (() => {
     if (!scene.other && scene.main.result.pass && !quiz) {
       const alt = Puzzles.contrast(scene.n, input);
       if (alt) {
-        const comparison = Puzzles.prepare(scene.n, alt);
-        comparison.start();
-        comparison.seek(Infinity);
-        scene.other = take(comparison, alt);
+        scene.other = take(Puzzles.replay(scene.n, alt), alt);
       }
     }
     $('#moviePair').hidden = !scene.other;
@@ -277,5 +278,5 @@ const Studio = (() => {
       status('다른 창으로 이동해 녹화를 취소했습니다.');
     }
   });
-  return { open };
+  return { open, saveFile, portrait };
 })();

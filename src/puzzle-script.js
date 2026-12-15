@@ -32,7 +32,7 @@ const Margin = (() => {
       title: '답은 맞았는데',
       facts: 'g = 10 m/s²　추가 도르래에 닿으면 멈춤',
       goal: '1.5초 뒤 A가 출발점보다 2.25 m 위에 오도록 추를 걸어라.',
-      cue: '각 추를 A나 B에 걸 수 있어요. 남겨 둬도 됩니다.',
+      cue: '그림 속 추를 끌어 걸거나 눌러 옮기세요. 남겨 둬도 돼요.',
       opening: '2.25 m 맞잖아. …잠깐, 위로 가야 해?',
       hook: '같은 거리만큼 거꾸로 올라갈 수 있을까?',
       hints: [
@@ -161,7 +161,8 @@ const Margin = (() => {
     const check = (ok, text) => (ok ? '✓ ' : '× ') + text;
     switch (n) {
       case 1: return '수평면을 떠날 때 ' + velocity(s.vx) + ' · 낙하 시간 1초';
-      case 2: return '충돌 ' + time(s.pairTime) + ' · 튕긴 시각 ' + time(s.kickTime);
+      case 2: return near(s.kickTime, s.pairTime) ? '1.00초에 튕김 → 충돌 순으로 계산' :
+        (s.kickTime < s.pairTime ? '충돌 전' : '충돌 후') + '에 ' + s.kickTarget + '를 튕김';
       case 3: return s.lastContact ? '도르래와 접촉 · ' + time(s.lastContact.t) :
         [check(rise(s) > 0, '위쪽'), check(near(s.value, 2.25), '2.25 m')].join('　');
       case 5: return [check(s.turn < 0, '아래쪽 통과'), check(near(s.t, 3.14), '3.14초')].join('　');
@@ -183,6 +184,7 @@ const Margin = (() => {
         return v > 6 ? '아직 멀리 가네. 사포 위를 조금 더 달리게 하면?' : '너무 느려졌어. 사포를 조금 잘라 낼까?';
       case 2:
         if (outcome.pass) return '충돌이 끝나고 밀었구나. B 혼자 1 m/s를 다 챙겼어.';
+        if (near(s.kickTime, s.pairTime)) return '두 공이 맞닿을 때 바로 밀었네. 늦게 밀면 어떨까?';
         if (s.kickTarget === 'A') return v > 5 ? 'A를 밀면 B가 조금 더 빨라지네. B를 직접 밀어 볼까?' : 'A를 밀 때 두 공은 이미 멀어지고 있었어.';
         return 'B가 미리 얻은 운동량을 충돌 때 다시 나눠 가졌어.';
       case 3:

@@ -11,12 +11,13 @@ const PuzzleInk = (() => {
     9: [-1.6, 6.5, 0.6, 7.55], 10: [-8.6, 11.7, -2.1, 7.7],
   };
   function draw(c, w, h, model) {
-    const { trial, input: a, compare, peakIndex, compact, quiz } = model;
+    const { trial, input: a, compare, peakIndex, compact, quiz, pendingKick, drag, sheet } = model;
     const q = trial.level, n = q.no, now = trial.sim, t = now?.t ?? 0;
     const bodies = trial.points(), [A, B] = bodies;
     const W = 800, H = W * h / w, font = compact ? 26 : 18, pen = compact ? 2.2 : 1.55;
     const rad = Physics.radius;
     let [xmin, xmax, ymin, ymax] = bounds[n];
+    if (n === 4 && model.interactive && !now) [xmin, xmax, ymin, ymax] = [0.85, 7.15, 1.1, 5.15];
     if (n === 10) {
       for (const record of [trial, compare]) {
         const last = record?.poses.at(-1);
@@ -29,8 +30,9 @@ const PuzzleInk = (() => {
     }
     const scale = Math.min((W - 42) / (xmax - xmin), (H - font) / (ymax - ymin));
     const X = (x) => W / 2 + (x - (xmax + xmin) / 2) * scale - (n === 9 ? 122 : 0);
-    const Y = (y) => H / 2 - (y - (ymax + ymin) / 2) * scale;
+    const Y = (y) => H / 2 - (y - (ymax + ymin) / 2) * scale - (sheet && n === 2 ? font * 1.45 : 0);
     const R = rad * scale, floor = Y(-rad);
+    let pickWeight;
     c.save();
     c.scale(w / W, w / W);
     c.lineJoin = c.lineCap = 'round';
@@ -147,6 +149,83 @@ const PuzzleInk = (() => {
       arrow(x + r * dx, y + r * dy, x + (size + r) * dx, y + (size + r) * dy, red, pen * 2.2);
       if (!now) guide(x + (size + r) * dx, y + (size + r) * dy, 7);
     }
+    function weights() {
+      const gap = 3.5 * font, size = 1.48 * font, height = 0.8 * font;
+      const shelf = H - 1.3 * font, row = Math.min(Y(A.y) + R + 1.58 * font, shelf - 2.32 * font);
+      const positions = [], counts = [0, 0, 0];
+      const destination = (x, y) => y > (row + shelf) / 2 ? 0 : x < W / 2 ? 1 : 2;
+      const active = drag ? destination(drag.fx * W, drag.fy * H) : -1;
+      const drawWeight = (x, y, text, color, fill) => {
+        dot(x, y - height, font * 0.33, white, color);
+        rect(x - size, y - height, 2 * size, 2 * height, fill, color);
+        line(x - size + 2, y + height - 4, x + size - 2, y + height - 4, color, 1);
+        label(x, y - 1, text, color, font * 0.9);
+      };
+      for (const [i, { key, title }] of Puzzles.controls[3].entries()) {
+        const side = a[key], sign = side === 1 ? -1 : 1;
+        const home = W / 2 + (i - 1) * gap * 1.26;
+        const x = side ? X(side === 1 ? A.x : B.x) + sign * (2.75 * font + gap * counts[side]++) : home;
+        const y = side ? row : shelf;
+        if (side || drag?.key === key) line(home - size, shelf + height, home + size, shelf + height, grey, pen, [4, 5]);
+        if (drag?.key === key) continue;
+        if (side) {
+          const px = X(side === 1 ? A.x : B.x);
+          line(px, Y(A.y) + R, px, row, red);
+          line(px, row, x, row, red);
+        }
+        positions.push({ x, y, key, title, side });
+      }
+      for (const p of positions) drawWeight(p.x, p.y, p.title, p.side ? red : ink, white);
+      if (drag) {
+        const p = active === 1 ? A : B;
+        if (active) {
+          const r = Math.max(R + 12, 1.4 * font);
+          dot(X(p.x), Y(p.y), r, null, red, pen * 1.5);
+          label(X(p.x), Y(p.y) - r - font, p.id, red);
+        }
+        drawWeight(drag.fx * W, drag.fy * H, drag.key.slice(4) + ' kg', red, '#fff6f2');
+      }
+      pickWeight = (fx, fy) => {
+        const x = fx * W, y = fy * H;
+        if (drag) return [drag.key, destination(x, y)];
+        const p = positions.find((p) => Math.abs(p.x - x) <= size + 6 && Math.abs(p.y - y) <= height + 12);
+        return p ? [p.key, (p.side + 1) % 3] : null;
+      };
+    }
+    function proofPair() {
+      for (const [route, x, name] of [['low', 216, '낮은 길'], ['high', 584, '높은 길']]) {
+        const answer = model.routes[route], color = answer ? red : grey, y = font * 1.1;
+        const h = route === 'low' ? font * 0.34 : font * 0.8;
+        const px = x - 4.75 * font;
+        c.beginPath();
+        c.moveTo(px - 1.3 * font, y + 5);
+        c.quadraticCurveTo(px, y + 5 - h * 2, px + 1.3 * font, y + 5);
+        c.lineWidth = pen;
+        c.strokeStyle = color;
+        c.setLineDash(answer ? [] : [4, 4]);
+        c.stroke();
+        c.setLineDash([]);
+        const note = answer ? 'e ' + answer.bounce + '  μ ' + answer.grip : '미발견';
+        label(x - font * 3, y, name, color, font * 0.93, 'left', 'ExamSans');
+        label(x + font * 0.4, y, note, color, font * 0.88, 'left', 'ExamSans');
+      }
+    }
+    // Photograph the observed velocity and actual distance to the end
+    // plate. The uphill target arrow belongs only to the question.
+    function snapshot() {
+      for (const x of [9, W - 9]) for (const y of [10, H - 10]) {
+        const dx = x < W / 2 ? 23 : -23, dy = y < H / 2 ? 23 : -23;
+        path([[x + dx, y], [x, y], [x, y + dy]], grey, pen * 1.3);
+      }
+      const released = Puzzles.separated(trial, now);
+      const note = !now.springUsed ? '접촉 전' : released ?
+        '틈 ' + Margin.fmt(Puzzles.springGap(trial, now) * 100) + ' cm' : '용수철과 접촉 중';
+      label(36, font * 1.33, Margin.fmt(now.t) + ' s   ·   ' + note, ink, font, 'left', 'ExamSans');
+      const { c: dx, s: dy } = Mechanics.slope(q, rad);
+      const length = (now.vx < 0 ? -1 : 1) * Math.min(100, 13 * Puzzles.speed(now));
+      const x = X(A.x) + dy * (R + font * 1.4), y = Y(A.y) - dx * (R + font * 1.4);
+      if (Math.abs(length) > 4) arrow(x, y, x + length * dx, y + length * dy, red, pen * 1.9);
+    }
     function track(record, ghost) {
       if (!record?.poses.length) return;
       const end = ghost ? record.end : record.tick;
@@ -248,6 +327,7 @@ const PuzzleInk = (() => {
       } else if (n === 6) {
         tape(5, 7, floor);
         if (!now) label(X(6), floor - font * 1.6, '첫 착지', red);
+        if (model.routes && !now) proofPair();
       } else if (n === 7) {
         tape(-6 + a.offset, -2 + a.offset, top);
         if (!now) label(X(-4 + a.offset), top + font * 1.4, '사포 4 m', red);
@@ -282,11 +362,11 @@ const PuzzleInk = (() => {
       for (const p of [A, B]) {
         const side = p === A ? -1 : 1;
         line(X(p.x), y, X(p.x), Y(p.y), ink, 2);
-        line(X(p.x), Y(q.spawn.y), X(p.x) + side * 116, Y(q.spawn.y), grey, 1.5, [4, 5]);
+        if (now) line(X(p.x), Y(q.spawn.y), X(p.x) + side * 116, Y(q.spawn.y), grey, 1.5, [4, 5]);
         const py = Y(p.y), pw = 1.25 * R + 6;
         rect(X(p.x) - pw, py - R, 2 * pw, 2 * R, white, ink);
         line(X(p.x) - pw, py + R - 4, X(p.x) + pw, py + R - 4, ink);
-        label(X(p.x) + side * (pw + font * 2), py,
+        label(X(p.x) + side * (pw + font * 2.3), py - (model.interactive && !now ? R + font * 0.75 : 0),
           p.id + '  ' + (p === A ? q.m : q.second.m) + ' kg');
       }
       const ux = X(A.x) - Math.min(211, X(A.x) - 24);
@@ -295,6 +375,7 @@ const PuzzleInk = (() => {
         arrow(ux, Y(q.spawn.y), ux, end, red, 2.5);
         label(ux, end - font, '+2.25 m', red);
       }
+      if (model.interactive && !now) weights();
     }
     if (n === 8) {
       const { x, y, c: co, s: si, end } = Mechanics.slope(q, rad);
@@ -317,7 +398,10 @@ const PuzzleInk = (() => {
       rect(-length, -height, cap, 2 * height, '#f9e4de', red);
       if (!now) guide(-length, 0);
       c.restore();
-      if (!quiz) {
+      if (sheet && now?.done) {
+        arrow(X(4.7), Y(3.55), X(3.3), Y(4.35), red, 3);
+      } else if (model.interactive && now?.done) snapshot();
+      else if (!quiz && (!model.interactive || !now)) {
         arrow(X(4.7), Y(3.55), X(3.3), Y(4.35), red, 3);
         label(X(4.5), Y(4.8), '5 m/s', red);
       }
@@ -335,7 +419,15 @@ const PuzzleInk = (() => {
         dot(cx - r, cy, 4, red);
         if (!now) {
           arrow(cx + r, cy - R, cx + r - 12, cy - R - 34);
-          arrow(cx, cy - r, cx - 32, cy - r, grey);
+          if (model.interactive) {
+            const reach = Math.max(14, R) + Math.min(47, scale * 1.1);
+            for (let i = 0; i < 8; i++) {
+              const x = cx + reach * Math.cos(i * tau / 8);
+              const y = cy - r - reach * Math.sin(i * tau / 8);
+              line(cx, cy - r, x, y, '#bbb7af', pen, [3, 5]);
+              dot(x, y, 4.5, white, grey);
+            }
+          } else arrow(cx, cy - r, cx - 32, cy - r, grey);
           dot(cx, cy - r, 5, red);
           impulse(cx, cy - r, a.dir * tau / 8, Math.min(47, scale * 1.1));
         }
@@ -438,13 +530,23 @@ const PuzzleInk = (() => {
         label((u + z) / 2, Y(3.25) + font * 1.15, Margin.fmt(a.when) + '초', red);
       }
     }
+    if (pendingKick) {
+      const p = trial.at(pendingKick.target);
+      const x = X(p.x), y = Y(p.y), r = Math.max(R, compact ? 12 : 10) + 5;
+      dot(x, y, r, null, red, pen);
+      const right = pendingKick.jx > 0;
+      const py = n === 2 ? y - r - font * 1.65 : y + r + font * 1.4;
+      line(x, y + (n === 2 ? -r : r), x, py, red, pen, [4, 4]);
+      arrow(x, py, x + (right ? 64 : -64), py, red, pen * 2.1);
+      if (n !== 2) label(x, py + font, Margin.fmt(t) + '초', red);
+    }
     const kick = trial.kick;
     if (now?.kickUsed && kick && t - kick.tick * Physics.dt < 0.2) {
       const p = trial.at(kick.target, trial.poses[kick.tick]);
       impulse(X(p.x), Y(p.y), Math.atan2(kick.jy, kick.jx));
     }
     const hit = now?.lastContact;
-    if (hit && hit.approach > 0.2 && t - hit.t < 0.13) {
+    if (hit && !pendingKick && !sheet && !(model.interactive && now.done) && hit.approach > 0.2 && t - hit.t < 0.13) {
       const px = X(hit.x), py = Y(hit.y), r = 11 + (t - hit.t) * 100;
       for (let j = 0; j <= 8; j++) {
         const alpha = j * tau / 9, x = Math.cos(alpha), y = Math.sin(alpha);
@@ -464,8 +566,14 @@ const PuzzleInk = (() => {
       switch (n) {
         case 1: return ['surface', y > 2.5 ? 0 : 1];
         case 2: return ['ball', x < (A.x + B.x) / 2 ? 0 : 1];
+        case 3: return pickWeight?.(fx, fy);
         case 4: return set('arm', x - q.second.x);
-        case 5: return ['dir', (Math.round(8 * Math.atan2(y - (q.pivot.y + 2.5), x - q.pivot.x) / tau) + 8) % 8];
+        case 5: {
+          const dx = x - q.pivot.x, dy = y - (q.pivot.y + q.spawn.x - q.pivot.x);
+          const distance = Math.hypot(dx, dy) * scale;
+          if (distance < 11 || distance > 155) return null;
+          return ['dir', (Math.round(8 * Math.atan2(dy, dx) / tau) + 8) % 8];
+        }
         case 7: return set('offset', x + 4);
         case 8: return set('distance', (x - q.spawn.x) * Math.sqrt(0.75) - (y - q.spawn.y) * 0.5 - rad);
         case 9: return set('position', q.pivot.x - x);

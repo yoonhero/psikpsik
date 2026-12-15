@@ -5,10 +5,14 @@ const Duel = (() => {
   const canvas = $('#puzzlePaper'), ctx = canvas.getContext('2d');
   const faces = ['smug', 'normal', 'confused', 'smug', 'normal', 'confused', 'normal', 'smug', 'confused', 'normal'];
   const directions = ['오른쪽', '오른쪽 위', '위', '왼쪽 위', '왼쪽', '왼쪽 아래', '아래', '오른쪽 아래'];
+  const actions = ['실험하기', '두 공 놓기', '추 놓기', '막대 돌리기', '공 돌리기', '튕겨 보기', '시간 재기', '1.5초에 촬영', '진자 놓기', '두 공 놓기'];
   const $face = $('.faceCut .actor');
   const book = load();
-  let n, item, input, trial, previous, outcome, peakIndex, pickPoint, bestSpin;
+  const spins = new Map();
+  let n, item, input, trial, previous, outcome, peakIndex, pickPoint;
   let state, job, start, length, painted, grading, clues, grabbed;
+  let preview, cue, cueJob, cueActive, editCaption, reviewed;
+  let drag, review;
   let storeFailed = false;
   const passed = (page) => Notebook.passed(book, page);
   const count = () => Notebook.count(book);
@@ -34,7 +38,9 @@ const Duel = (() => {
   }
   function cancel() {
     cancelAnimationFrame(job);
+    cancelAnimationFrame(cueJob);
     grabbed = null;
+    drag = null;
   }
   function recommended() {
     if (!passed(book.last)) return book.last;
@@ -136,9 +142,10 @@ const Duel = (() => {
       b.onclick = choose(page);
       root.append(b);
     }
-    const extra = Notebook.chapter(n).pages.find((i) => i !== n && !passed(i));
+    const lastChapter = Notebook.chapter(book.last);
+    const extra = lastChapter.pages.find((i) => i !== book.last && !passed(i));
     const spare = $('#extraPage');
-    spare.hidden = !extra || chapter === Notebook.chapter(n);
+    spare.hidden = !extra || chapter === lastChapter;
     if (!spare.hidden) {
       spare.textContent = '남겨 둔 ' + extra + '번 풀기';
       spare.onclick = choose(extra);
@@ -154,34 +161,38 @@ const Duel = (() => {
     $face.dataset.mood = mood;
     $('#banter').textContent = text;
   }
-  function enter(page) {
+  function enter(page, fromEnding = false) {
     if (!Notebook.open(book, page)) return;
     cancel();
     n = page;
+    review = fromEnding && passed(page);
     item = Margin.problems[n];
     input = { ...(book.drafts[n] ?? Puzzles.defaults(n)) };
-    bestSpin = 0;
+    preview = null;
     clues = 0;
     $('#clueLines').replaceChildren();
     previous = null;
     if (n === 6 && book.answers[n]) {
-      const first = bank().low ?? bank().high;
-      previous = Puzzles.prepare(n, first);
-      previous.start();
-      previous.seek(Infinity);
+      const low = bank().low;
+      const sameLow = low && low.bounce === input.bounce && low.grip === input.grip;
+      const first = sameLow && bank().high ? bank().high : low ?? bank().high;
+      previous = Puzzles.replay(n, first);
     }
     screen('duel');
     progressDots();
     $('#duelNo').textContent = n + '.';
     $('#duelTitle').textContent = item.title;
-    $('#duelGoal').textContent = item.goal;
+    $('#duelGoal').textContent = item.goal.replace(/(\d) (m|kg|N)/g, '$1\u00a0$2');
+    $('#tryPuzzle').lastChild.textContent = actions[n - 1];
+    icon($('#tryPuzzle i'), n === 8 ? 'camera' : 'play');
     $('#duelFacts').textContent = item.facts;
     canvas.ariaLabel = item.goal + ' ' + item.cue + ' 아래의 설정으로도 조작할 수 있습니다.';
     icon($('#duelSound'), unmuted ? 'speaker' : 'mute', unmuted ? '소리 끄기' : '소리 켜기');
     $('#showTrace').setAttribute('aria-pressed', 'true');
     controls();
-    save();
+    if (!review) save();
     editPaper();
+    if (review) play(bank().win ?? bank().high, true);
     tone(560, 0.07);
     $('.challenge h2').focus({ preventScroll: true });
   }
@@ -197,7 +208,10 @@ const Duel = (() => {
     }
     ctx.clearRect(0, 0, w, h);
     const compare = !$('#showTrace').hidden && $('#showTrace').getAttribute('aria-pressed') === 'true' ? previous : null;
-    pickPoint = PuzzleInk.draw(ctx, w, h, { trial, input, compare, peakIndex, compact: box.width < 580 });
+    pickPoint = PuzzleInk.draw(ctx, w, h, {
+      trial: cue ?? trial, input, compare, peakIndex, compact: box.width < 580,
+      interactive: true, pendingKick: cue ? trial.kick : null, drag, routes: bank(),
+    });
   }
   new ResizeObserver(redraw).observe(canvas);
   document.fonts.ready.then(redraw);
@@ -209,10 +223,41 @@ const Duel = (() => {
     input[key] = value;
     trial = Puzzles.prepare(n, input);
     readControls();
-    redraw();
+    if (key === 'when' || cueActive) previewKick(true);
+    else redraw();
     save();
     tone(390 + 26 * c.values.indexOf(value), 0.04, 0, 0.022);
   }
+  // Scrub only up to the chosen instant, without revealing the outcome.
+  // A new mass or surface invalidates the unforced trajectory. Moving
+  // the time backwards, or choosing a different ball, can reuse it.
+  function previewKick(active) {
+    cancelAnimationFrame(cueJob);
+    const b = $('#cueSwitch');
+    cue = null;
+    cueActive = active;
+    b.setAttribute('aria-pressed', String(active));
+    b.textContent = active ? '출발 장면으로' : '튕기기 직전 보기';
+    if (!active) {
+      $('#howTo').textContent = editCaption;
+      redraw();
+      return;
+    }
+    preview = Evidence.preview(n, input, preview);
+    const { record } = preview;
+    const draw = () => {
+      if (!record.seek(trial.kick.tick, performance.now() + 7)) {
+        $('#howTo').textContent = '튕기기 직전까지 계산 중…';
+        cueJob = requestAnimationFrame(draw);
+        return;
+      }
+      cue = record;
+      $('#howTo').textContent = Evidence.before(n, record.sim, input);
+      redraw();
+    };
+    draw();
+  }
+  $('#cueSwitch').onclick = () => previewKick(!cueActive);
   function controls() {
     const root = $('#variables');
     root.replaceChildren();
@@ -225,7 +270,16 @@ const Duel = (() => {
       group.innerHTML = '<div><span>' + c.title + '</span>' + (c.labels ? '' : '<output></output>') + '</div>';
       const row = document.createElement('div');
       row.className = c.labels ? 'choiceRow' : 'stepRow';
-      if (c.labels) {
+      if (c.key === 'arm') {
+        group.firstElementChild.innerHTML = '<span>B에서 축까지 (m)</span><span>내 기록 (rad/s)</span>';
+        row.className = 'pivotTests';
+        for (const arm of c.values) {
+          const b = document.createElement('button');
+          b.innerHTML = '<b>' + arm + '</b><span></span>';
+          b.onclick = () => set(c.key, arm);
+          row.append(b);
+        }
+      } else if (c.labels) {
         c.labels.forEach((label, i) => {
           const b = document.createElement('button');
           b.textContent = label;
@@ -254,14 +308,22 @@ const Duel = (() => {
       root.append(group);
     }
     $('#duel').dataset.page = n;
-    canvas.dataset.interactive = String(![3, 6, 10].includes(n));
+    canvas.dataset.interactive = String(![6, 10].includes(n));
   }
   function readControls() {
     const root = $('#variables');
     for (const [i, c] of Puzzles.controls[n].entries()) {
       const g = root.children[i], row = g.lastElementChild;
       const x = input[c.key], j = c.values.indexOf(x);
-      if (c.labels) {
+      if (c.key === 'arm') {
+        [...row.children].forEach((b, i) => {
+          const arm = c.values[i], value = spins.get(arm);
+          b.setAttribute('aria-pressed', String(i === j));
+          b.lastElementChild.textContent = value ? Margin.fmt(value) : '·';
+          b.ariaLabel = arm + ' m, ' + (value ? Margin.fmt(value) + ' rad/s' : '아직 측정 안 함');
+          b.style.setProperty('--height', (value || 0) * 25 + '%');
+        });
+      } else if (c.labels) {
         [...row.children].forEach((el, k) => el.setAttribute('aria-pressed', String(k === j)));
       } else {
         const text = (['grip', 'bounce', 'when'].includes(c.key) ? Margin.fmt(x) : x) + (c.unit ? ' ' + c.unit : '');
@@ -281,6 +343,10 @@ const Duel = (() => {
     $('#adjustments').hidden = name !== 'edit';
     $('#duelResult').hidden = name !== 'result';
     $('#duelTransport').hidden = name === 'edit' || name === 'result';
+    $('#moments').hidden = name !== 'result' && !(reviewed && (name === 'play' || name === 'paused'));
+    if (name === 'result' || name === 'play') clearMoment();
+    $('#cueSwitch').hidden = name !== 'edit' || input.when == null;
+    if (name !== 'edit') { cue = null; cueActive = false; }
     $('#duelStamp').hidden = true;
     $('#resetPuzzle').hidden = name !== 'edit';
     $('#duelSaved').hidden = name !== 'edit' || !Object.keys(bank()).length;
@@ -300,26 +366,57 @@ const Duel = (() => {
     stage('edit');
     trial = Puzzles.prepare(n, input);
     readControls();
-    $('#howTo').textContent = message || item.cue;
+    editCaption = message || item.cue;
+    previewKick(false);
     const partial = n === 6 && book.answers[n] && !passed(n);
     speakInMargin(suggestion || (partial ? (bank().low ? '낮은 길은 찾았어. 높게 튀어도 12 m가 나올까?' :
       '이번엔 낮게 튀겨서 같은 곳에 보내 볼래?') : item.opening), suggestion ? 'normal' : faces[n - 1]);
-    redraw();
   }
   canvas.onpointerdown = (e) => {
     if (state !== 'edit' || !e.isPrimary || e.button !== 0 || canvas.dataset.interactive !== 'true') return;
+    if (n === 3) {
+      const [fx, fy] = coordinates(e), pair = pickPoint(fx, fy);
+      if (!pair) return;
+      drag = { key: pair[0], tap: pair[1], x: e.clientX, y: e.clientY, fx, fy };
+    }
     canvas.setPointerCapture(e.pointerId);
     grabbed = e.pointerId;
     move(e);
   };
+  function coordinates(e) {
+    const b = canvas.getBoundingClientRect();
+    return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height];
+  }
   function move(e) {
     if (grabbed !== e.pointerId || state !== 'edit') return;
-    const b = canvas.getBoundingClientRect();
-    const pair = pickPoint?.((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+    const [fx, fy] = coordinates(e);
+    if (drag) {
+      drag.fx = fx;
+      drag.fy = fy;
+      drag.moved ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5;
+      redraw();
+      const [, target] = pickPoint(fx, fy);
+      $('#howTo').textContent = drag.key.slice(4) + ' kg ' + ['빼기', 'A에 걸기', 'B에 걸기'][target];
+      return;
+    }
+    const pair = pickPoint?.(fx, fy);
     if (pair) set(...pair);
   }
   canvas.onpointermove = move;
-  canvas.onlostpointercapture = () => { grabbed = null; };
+  canvas.onpointerup = (e) => {
+    if (!drag || grabbed !== e.pointerId || state !== 'edit') return;
+    move(e);
+    if (drag.fx < 0 || drag.fx > 1 || drag.fy < 0 || drag.fy > 1) return;
+    const pair = drag.moved ? pickPoint(drag.fx, drag.fy) : [drag.key, drag.tap];
+    set(...pair);
+  };
+  canvas.onlostpointercapture = () => {
+    grabbed = null;
+    if (!drag) return;
+    drag = null;
+    $('#howTo').textContent = editCaption;
+    redraw();
+  };
   $('#resetPuzzle').onclick = () => {
     input = Puzzles.defaults(n);
     save();
@@ -342,6 +439,8 @@ const Duel = (() => {
     trial = Puzzles.prepare(n, input);
     trial.start();
     grading = !fromRecord;
+    reviewed = false;
+    $('#duelFast').textContent = '결과 보기';
     pencil();
     const compute = () => {
       if (!trial.seek(Infinity, performance.now() + 10)) {
@@ -349,6 +448,7 @@ const Duel = (() => {
         return;
       }
       outcome = Puzzles.evaluate(trial);
+      markMoments();
       peakIndex = n === 9 ? trial.poses.findIndex((p) => Puzzles.speed(p) === outcome.peak) : null;
       $('#duelFast').disabled = $('#duelSeek').disabled = $('#duelPause').disabled = false;
       $('#duelSeek').max = trial.end;
@@ -357,6 +457,27 @@ const Duel = (() => {
       restart();
     };
     compute();
+  }
+  function clearMoment() {
+    for (const b of $('#moments').children) b.setAttribute('aria-pressed', 'false');
+  }
+  function markMoments() {
+    const root = $('#moments');
+    root.replaceChildren();
+    for (const moment of Evidence.moments(trial, input)) {
+      const b = document.createElement('button');
+      const caption = Margin.fmt(moment.time) + '초';
+      b.innerHTML = '<b>' + moment.label + '</b><span>' + caption + '</span>';
+      b.ariaLabel = moment.label + ' ' + caption + ' 보기. ' + moment.detail;
+      b.onclick = () => {
+        pause();
+        frame(moment.tick);
+        b.setAttribute('aria-pressed', 'true');
+        $('#howTo').textContent = moment.detail;
+        $('#duelClock').textContent = Margin.fmt(moment.time) + ' s';
+      };
+      root.append(b);
+    }
   }
   function restart() {
     painted = -1;
@@ -379,6 +500,7 @@ const Duel = (() => {
     else read = 'A ' + Margin.fmt(Puzzles.speed(s)) + ' m/s';
     if (n === 9 && trial.tick >= peakIndex) read += ' · 최고 ' + Margin.fmt(outcome.peak) + ' m/s';
     $('#howTo').textContent = read;
+    if (state === 'paused') clearMoment();
     if (state === 'play' && painted >= 0 && trial.tick > painted) {
       if (s.kickUsed && !trial.poses[painted].kickUsed) tone(294, 0.14, 0, 0.052, 'triangle');
       if (s.lastContact && s.lastContact !== trial.poses[painted].lastContact) tone(187, 0.1, 0, 0.065, 'triangle');
@@ -415,9 +537,7 @@ const Duel = (() => {
   function routeTrace(route) {
     const solution = bank()[route === 'high' ? 'low' : 'high'];
     if (!solution) return;
-    previous = Puzzles.prepare(6, solution);
-    previous.start();
-    previous.seek(Infinity);
+    previous = Puzzles.replay(6, solution);
     $('#showTrace').setAttribute('aria-pressed', 'true');
   }
   function finish() {
@@ -431,7 +551,7 @@ const Duel = (() => {
       grading = false;
       save();
     }
-    if (n === 6 && pass && passed(6)) routeTrace(route);
+    if (!reviewed && n === 6 && pass && passed(6)) routeTrace(route);
     stage('result');
     const partial = n === 6 && pass && !passed(n);
     const won = pass && !partial;
@@ -439,6 +559,7 @@ const Duel = (() => {
     result.dataset.won = String(pass);
     progressDots();
     const s = trial.sim;
+    if (n === 4) spins.set(input.arm, s.value);
     const detail = Margin.measure(n, s, peak);
     $('#howTo').textContent = detail;
     const line = Margin.comment(n, s, outcome, bank());
@@ -448,14 +569,15 @@ const Duel = (() => {
     $('#resultGrade').textContent = label;
     const next = Notebook.next(book, n), chapter = Notebook.pending(book);
     const chooseNext = chapter && (outcome.unlock || chapter.pages.filter((p) => !passed(p)).length > 1);
-    const endingNow = won && (n === 10 || count() === 10);
+    const endingNow = won && (review || n === 10 || count() === 10);
     let note;
     if (!pass) {
       if (n === 4) {
-        bestSpin = Math.max(bestSpin, s.value);
+        const bestSpin = Math.max(...spins.values());
         note = '내 최고 기록 ' + Margin.fmt(bestSpin) + ' rad/s';
       } else note = Margin.observation(n, s, outcome);
     } else if (partial) note = outcome.first ? '첫 궤적을 남겼어요. 다른 길도 찾아보세요.' : '이 길은 이미 찾았어요. 다른 높이에 도전하세요.';
+    else if (review) note = '공동 답안지에 남긴 풀이입니다.';
     else if (endingNow) note = count() === 10 ? '열 문제를 모두 풀었습니다.' : '마지막 종이 울렸습니다.';
     else if (outcome.unlock) note = count() + '문제 해결 · 다음 장이 열렸어요.';
     else note = count() + '문제 해결' + (chooseNext ? ' · 다음 문제를 고르세요.' : next ? ' · 다음은 ' + title(next) : '');
@@ -470,11 +592,16 @@ const Duel = (() => {
       next ? next + '번 풀기 →' : '문항표 →';
     action.onclick = !won ? reviseTrial : endingNow ? ending : chooseNext ? () => choosePage(chapter) :
       next ? () => enter(next) : showBook;
-    if (pass) fanfare();
-    else tone(220, 0.16, 0, 0.035);
+    if (!reviewed) {
+      if (pass) fanfare();
+      else tone(220, 0.16, 0, 0.035);
+    }
+    reviewed = true;
+    $('#duelFast').textContent = '결과로';
     redraw();
   }
   function reviseTrial() {
+    review = false;
     const text = !outcome.pass && n !== 6 ? $('#howTo').textContent : '';
     if (n !== 6 || !Object.keys(bank()).length || outcome.pass) previous = trial;
     if (n === 6 && outcome.pass && !passed(6)) $('#showTrace').setAttribute('aria-pressed', 'true');
@@ -494,7 +621,7 @@ const Duel = (() => {
     $('#closingMarks').innerHTML = Notebook.pages.map((i) => '<button data-review="' + i +
       '" class="' + (passed(i) ? 'solved' : '') + '" aria-label="' + i + '번 ' + title(i) +
       (passed(i) ? ' 해결' : ' 미해결') + '">' + i + '</button>').join('');
-    for (const b of $('#closingMarks').children) b.onclick = () => enter(+b.dataset.review);
+    for (const b of $('#closingMarks').children) b.onclick = () => enter(+b.dataset.review, true);
     $('#postscript').textContent = all ? '11번 만들기 →' : '빈칸 채우기 →';
     $('#postscript').onclick = all ? () => Afterword.compose(ending) : () => enter(Notebook.next(book, 10));
     fanfare();
@@ -532,6 +659,16 @@ const Duel = (() => {
   $('#copyPuzzle').onclick = () => {
     cancel();
     Lab.copyExam(trial.level, trial);
+    $('#returnToPuzzle').hidden = false;
+    $('#returnToPuzzle span').textContent = n + '번 문제로 돌아가기';
+  };
+  $('#returnToPuzzle').onclick = () => {
+    Workspace.leave();
+    screen('duel');
+    icon($('#duelSound'), unmuted ? 'speaker' : 'mute', unmuted ? '소리 끄기' : '소리 켜기');
+    if (cueActive) previewKick(true);
+    else redraw();
+    $('.challenge h2').focus({ preventScroll: true });
   };
   $('#makeShort').onclick = () => {
     const other = n === 6 && outcome.pass && passed(6) ?
@@ -539,17 +676,22 @@ const Duel = (() => {
     Studio.open(trial, input, other);
   };
   $('#endingFilm').onclick = () => {
-    const settings = book.answers[10].win, record = Puzzles.prepare(10, settings);
-    record.start();
-    record.seek(Infinity);
-    Studio.open(record, settings);
+    const settings = book.answers[10].win;
+    Studio.open(Puzzles.replay(10, settings), settings);
   };
+  $('#showSheet').onclick = () => AnswerSheet.open(book);
   $('#duelBook').onclick = $('#openBook').onclick = $('#endingBook').onclick = showBook;
   $('#bookHome').onclick = $('#endingHome').onclick = () => screen('cover');
   $('#bookEnding').onclick = ending;
   $('#readCode').onclick = () => Afterword.read(showBook);
   $('#bookClassic').onclick = () => Atlas.show();
-  $('#start').onclick = () => showEnding() ? ending() : enter(recommended() ?? 1);
+  $('#start').onclick = () => {
+    if (showEnding()) return ending();
+    const chapter = Notebook.pending(book);
+    if (!passed(book.last) || !chapter) return enter(recommended() ?? 1);
+    showBook();
+    choosePage(chapter);
+  };
   window.addEventListener('blur', () => {
     if (phase === 'duel' && state === 'play') pause();
   });

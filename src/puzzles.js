@@ -14,9 +14,9 @@ const Puzzles = (() => {
       options('surface', '사포 위치', ['수평면', '지면'], 1),
       scale('length', '사포 길이', 'm', steps(1, 4, 0.5), 2),
     ],
-    2: [options('ball', '튕길 공', ['A', 'B'], 1), time(0, 1.8, 0.2, 0.6)],
+    2: [options('ball', '튕길 공', ['A', 'B']), time(0, 1.8, 0.2, 0.6)],
     3: clips.map((m) => options('clip' + m, m + ' kg', ['빼기', 'A', 'B'])),
-    4: [scale('arm', 'B에서 축까지', 'm', [0.25, 0.5, 1, 1.5, 2, 2.5, 2.75], 0.25)],
+    4: [scale('arm', 'B에서 축까지', 'm', [0.25, 0.5, 1, 1.5, 2, 2.5, 2.75], 1.5)],
     5: [options('dir', '꼭대기에서 튕길 방향', ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'], 6)],
     6: [
       scale('bounce', '반발 계수 e', '', [0.25, 0.5, 0.75, 1], 1),
@@ -24,7 +24,7 @@ const Puzzles = (() => {
     ],
     7: [
       scale('offset', '출발점에서 사포까지', 'm', steps(0, 2, 0.5), 1),
-      time(0.75, 2, 0.25, 1.25),
+      time(0.75, 2, 0.25, 1.75),
     ],
     8: [
       scale('distance', '빗면을 내려갈 거리', 'm', steps(2, 5.5, 0.25), 5),
@@ -116,6 +116,8 @@ const Puzzles = (() => {
   // apparatus. Page 6 instead compares the player's two saved successes.
   function contrast(n, input) {
     switch (n) {
+      case 2: return { ball: 1, when: 0.6 };
+      case 4: return { arm: 0.25 };
       case 6: return null;
       case 7: return { ...input, when: input.when - 0.25 };
       case 9: return { ...input, position: 0 };
@@ -130,13 +132,14 @@ const Puzzles = (() => {
     Number.isFinite(v) && Math.abs(cents(v) - cents(goal)) <= cents(tolerance);
   // The end plate can still oscillate after the ball leaves. Test the
   // visible gap along the slope, not whether compression is exactly zero.
-  function separated(trial) {
-    const s = trial.poses.at(-1);
-    if (!s.springUsed) return false;
+  function springGap(trial, s) {
     const spring = trial.world.springs[0];
     const { along } = Mechanics.slope(trial.level, Physics.radius);
     const face = along(spring) - spring.length + s.compression[0];
-    return face - along(s) - Physics.radius > 1e-5;
+    return Math.max(0, face - along(s) - Physics.radius);
+  }
+  function separated(trial, s = trial.poses.at(-1)) {
+    return s.springUsed && springGap(trial, s) > 1e-5;
   }
   function evaluate(trial) {
     const s = trial.sim, q = trial.level;
@@ -175,7 +178,13 @@ const Puzzles = (() => {
     const route = q.no === 6 ? (peak < 3 ? 'low' : 'high') : 'win';
     return { pass, route, peak, value: v, released };
   }
-  return { controls, question, massWithClips, defaults, valid, prepare, contrast, separated, evaluate, same, speed };
+  function replay(n, input) {
+    const trial = prepare(n, input);
+    trial.start();
+    trial.seek(Infinity);
+    return trial;
+  }
+  return { controls, question, massWithClips, defaults, valid, prepare, replay, contrast, springGap, separated, evaluate, same, speed };
 })();
 
 // Records are local to the red-pencil exam. The unrestricted exam has its
@@ -205,7 +214,11 @@ const Notebook = (() => {
       if (!open(book, n)) continue;
       for (const r of routes(n)) {
         const a = raw?.answers?.[n]?.[r];
-        if (Puzzles.valid(n, a)) (book.answers[n] ??= {})[r] = plain(n, a);
+        if (!Puzzles.valid(n, a)) continue;
+        // Old saves contain only the dial positions. A valid choice is
+        // not necessarily a win, or even the claimed route on page 6.
+        const result = Puzzles.evaluate(Puzzles.replay(n, a));
+        if (result.pass && result.route === r) (book.answers[n] ??= {})[r] = plain(n, a);
       }
       const draft = raw?.drafts?.[n];
       if (Puzzles.valid(n, draft)) book.drafts[n] = plain(n, draft);

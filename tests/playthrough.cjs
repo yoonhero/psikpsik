@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const html = readFileSync(join(__dirname, '../dist/index.html'));
 const url = 'https://exam.invalid/';
 const answers = {
-  1: { surface: 0 }, 2: { when: 6 }, 3: { clip1: 1, clip4: 2 }, 4: { arm: 1 },
+  1: { surface: 0 }, 2: { ball: 1, when: 6 }, 3: { clip1: 1, clip4: 2 }, 4: { arm: 1 },
   5: { dir: 0 }, 6: { bounce: 1 }, 7: { offset: 0, when: 2 },
   8: { distance: 4, stiffness: 0 }, 9: { position: 6, strength: 5 }, 10: { extra: 3, when: 4 },
 };
@@ -42,10 +42,52 @@ async function play(browser, width, height) {
     assert.match(await text('#resultGrade'), pattern);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   };
+  const pngSize = async (id) => {
+    const [picture] = await Promise.all([page.waitForEvent('download'), click(id)]);
+    const stream = await picture.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const png = Buffer.concat(chunks);
+    assert.equal(png.readUInt32BE(16), 1080);
+    assert.equal(png.readUInt32BE(20), 1920);
+  };
+  const savedBook = () => page.evaluate(() => localStorage.getItem('paper-mechanics-notebook-v1'));
   const solve = async (n) => {
     await page.waitForSelector('#duel[data-page="' + n + '"][data-state="edit"]');
+    if (n === 4) {
+      await grade(/도전/);
+      await click('#duelNext');
+      assert.match(await text('.pivotTests button:nth-child(4)'), /2.00/);
+    }
+    if (n === 3) {
+      const box = await page.locator('#puzzlePaper').boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height;
+      const u = box.width * (phone ? 26 : 18) / 800;
+      if (phone) await page.touchscreen.tap(x - 4.41 * u, y - 1.3 * u);
+      else {
+        await page.mouse.move(x - 4.41 * u, y - 1.3 * u);
+        await page.mouse.down();
+        await page.mouse.move(x - box.width / 10, y - box.height * 0.4, { steps: 5 });
+        await page.mouse.up();
+      }
+      assert.equal(await text('[data-variable=clip1] [aria-pressed=true]'), 'A');
+    }
     await adjust(answers[n]);
+    if (n === 10) {
+      await page.getByText(/충돌 후 · B → 12.50/).waitFor();
+      await click('#cueSwitch');
+      assert.equal(await page.getAttribute('#cueSwitch', 'aria-pressed'), 'false');
+    }
     await grade(/정답/);
+    if (n === 10) {
+      const before = await savedBook();
+      await click('#moments button:first-child');
+      assert.match(await text('#howTo'), /12.50/);
+      await click('#moments button:last-child');
+      assert.match(await text('#howTo'), /5.00 m/);
+      await click('#duelFast');
+      assert.equal(before, await savedBook());
+    }
     await click('#duelNext');
   };
   await page.goto(url);
@@ -53,12 +95,27 @@ async function play(browser, width, height) {
   await grade(/도전/);
   await click('#duelNext');
   await solve(1);
+  await page.reload();
+  await click('#start');
+  await page.waitForSelector('#chapterBreak[open]');
   // Do not follow numerical order. Finish with three blanks.
   for (const n of [4, 3, 7, 5, 9, 10]) {
     await click('[data-pick="' + n + '"]');
     await solve(n);
   }
   assert.equal(await text('#endingScore'), '7 / 10');
+  const before = await savedBook();
+  await click('#showSheet');
+  await pngSize('#saveSheet');
+  assert.match(await page.getAttribute('#sheetImage', 'aria-label'), /남겨 둔 문제/);
+  await click('#sheetDialog form button');
+  await click('[data-review="3"]');
+  await click('#duelFast');
+  await click('#copyPuzzle');
+  await click('#menu');
+  await click('#returnToPuzzle');
+  await click('#duelNext');
+  assert.equal(before, await savedBook());
   await click('#postscript');
   await solve(2);
   await adjust(answers[6]);
@@ -74,13 +131,7 @@ async function play(browser, width, height) {
   assert.equal(await page.getAttribute('#moviePair', 'aria-pressed'), 'true');
   await click('#movieQuiz');
   assert.match(await text('#filmCode'), /P1-6-33/);
-  const [picture] = await Promise.all([page.waitForEvent('download'), click('#movieStill')]);
-  const stream = await picture.createReadStream();
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  const png = Buffer.concat(chunks);
-  assert.equal(png.readUInt32BE(16), 1080);
-  assert.equal(png.readUInt32BE(20), 1920);
+  await pngSize('#movieStill');
   await click('#studio form button');
   await click('#duelNext');
   await solve(8);
