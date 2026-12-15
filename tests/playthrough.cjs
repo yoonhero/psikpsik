@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
-const completeExam = require('./complete-exam.cjs');
+const { completeExam, devicesOnly } = require('./complete-exam.cjs');
+const { openPaths, allChoices } = require('./open-paths.cjs');
 
 const html = readFileSync(join(__dirname, '../dist/index.html'));
 const url = 'https://exam.invalid/';
@@ -351,8 +352,10 @@ async function playthrough({ page, width, phone, click, text }) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
   try {
-    for (const scenario of [completeExam, playthrough]) {
-      await play(browser, 390, 844, scenario);
+    const scenarios = process.argv.includes('--choices') ? [devicesOnly, allChoices] : [openPaths, completeExam, playthrough];
+    for (const scenario of scenarios) {
+      if (scenario === allChoices) await play(browser, 360, 760, scenario);
+      else await play(browser, 390, 844, scenario);
       await play(browser, 1280, 800, scenario);
     }
   } finally {

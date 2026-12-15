@@ -2,8 +2,18 @@
 // uses the player's tools rather than configuring a solver or a puzzle preset.
 const assert = require('node:assert/strict');
 
-module.exports = async function completeExam({ page, click, text, phone }) {
+async function examTools({ page, click, text, phone }) {
+  const touch = phone && await page.context().newCDPSession(page);
   const draw = async (x, y, dx, dy) => {
+    if (touch) {
+      const send = (type, i) => touch.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] :
+          [{ x: x + dx * i / 6, y: y + dy * i / 6, radiusX: 4, radiusY: 4, id: 1 }],
+      });
+      await send('touchStart', 0);
+      for (let i = 1; i <= 6; i++) await send('touchMove', i);
+      return send('touchEnd');
+    }
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + dx, y + dy, { steps: 9 });
@@ -51,6 +61,21 @@ module.exports = async function completeExam({ page, click, text, phone }) {
     await control.press('Tab');
     await click('#closeDetail');
   };
+  const strip = async (dx, dy, length, amount, floor = false) => {
+    await click(floor ? '[data-tool=pad]' : '[data-tool=rough]');
+    if (floor) await click('#toggle');
+    const { x, y, scale } = await marble();
+    await draw(x + dx * scale, y + dy * scale, length * scale, 0);
+    await power(amount);
+  };
+  const motor = async (radius, speed, torque) => {
+    await click('[data-tool=motor]');
+    const { x, y, scale } = await marble();
+    if (phone) await page.touchscreen.tap(x - radius * scale, y);
+    else await page.mouse.click(x - radius * scale, y);
+    await power(speed);
+    await detail('torque', torque);
+  };
   const reply = async (i) => {
     await click('#replies button:nth-child(' + i + ')');
     await page.waitForSelector('#say.answered');
@@ -73,6 +98,12 @@ module.exports = async function completeExam({ page, click, text, phone }) {
     await reply(i);
   };
 
+  return { question, push, strip, motor, write, place, detail, mark, speak, reply };
+}
+
+async function completeExam(ui) {
+  const { page, click, text, phone } = ui;
+  const { question, push, strip, motor, write, place, detail, mark, speak } = await examTools(ui);
   await click('#start');
   await speak(phone ? 2 : 1);
   await click('#next');
@@ -81,10 +112,7 @@ module.exports = async function completeExam({ page, click, text, phone }) {
   await push(3.75, 0);
   await mark('12.50 m');
   await question(6, 2);
-  await click('[data-tool=rough]');
-  const a = await marble();
-  await draw(a.x + 10 * a.scale, a.y + 5.43 * a.scale, 4 * a.scale, 0);
-  await power(.15);
+  await strip(10, 5.43, 4, .15);
   await mark('12.00 m');
   for (const vertical of [12.5, 2.5]) {
     await question(3, 2);
@@ -116,11 +144,7 @@ module.exports = async function completeExam({ page, click, text, phone }) {
   await push(0, -10);
   await mark('1.57 s', '공동 정답');
   await question(4, 3);
-  await click('[data-tool=motor]');
-  const b = await marble();
-  await page.mouse.click(b.x - 2 * b.scale, b.y);
-  await power(-180);
-  await detail('torque', 4);
+  await motor(2, -180, 4);
   await mark('2.00 rad/s');
   await question(1);
   await write('11.14');
@@ -159,4 +183,45 @@ module.exports = async function completeExam({ page, click, text, phone }) {
   await click('#clear');
   await mark('8.00 m', '모범생 승리');
   assert.equal(await text('#passCount b'), '10');
-};
+}
+
+// The same alternative answers as in open-exam.test.cjs, this time using
+// the printed controls and their displayed heights above the ground.
+async function devicesOnly(ui) {
+  const { page, click, text } = ui;
+  const { question, strip, motor, place, detail, mark, reply } = await examTools(ui);
+  const paths = [
+    [2, '6.00 m', () => strip(1, .43, 2, .7)],
+    [2, '2.00 m/s', () => strip(1, .43, 3, .45)],
+    [2, '1.50 m', () => place('magnets', 3, 6.68, 55)],
+    [3, '2.00 rad/s', () => motor(2, -180, 4)],
+    [1, '0.79 s', () => motor(2.5, 360, 31.3)],
+    [2, '12.00 m', () => strip(11, 5.43, 2, .5, true)],
+    [1, '1.80 s', async () => {
+      await place('fans', -7, 5.43, 20);
+      await detail('angle', 3);
+    }],
+    [2, '5.00 m/s', async () => {
+      await place('springs', 2.09, 3.88, 100);
+      await detail('angle', 150);
+      await detail('length', 1.97);
+    }],
+    [4, '10.00 m/s', () => place('magnets', 2, 2.93, 41)],
+    [2, '7.50 m', () => strip(4.5, .43, 1.5, 1.46)],
+  ];
+  await click('#start');
+  const lines = new Set();
+  for (const [i, [choice, measured, draw]] of paths.entries()) {
+    await question(i + 1, choice);
+    await draw();
+    assert.ok(!await page.isVisible('[data-tool=hand].kickSet'));
+    await mark(measured, '정답!', false);
+    lines.add(await text('#speech'));
+    await reply(2);
+    await click('#next');
+  }
+  assert.equal(lines.size, 10);
+  assert.equal(await text('#passCount b'), '10');
+}
+
+module.exports = { completeExam, devicesOnly };
