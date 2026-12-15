@@ -11,10 +11,13 @@ a:hover,summary:hover{color:#ae271f}
 h1{font-size:clamp(30px,6vw,63px);letter-spacing:-.06em;line-height:1.2;margin:34px 0 10px}
 h1 i{color:#ad2920;font-size:.45em;display:inline-block;transform:rotate(-6deg);margin-left:.5em;text-decoration:underline}
 .intro{max-width:800px;margin:16px 0 22px;font-size:17px}
-.tools a{display:inline-block;padding:10px 18px;border:1px solid;margin-right:8px;font-weight:600;text-decoration:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tools a{display:inline-block;padding:10px 18px;border:1px solid;font-weight:600;text-decoration:none}
 .tools a:first-child{background:#171510;color:white}
 .tools a:hover{color:#ad2920;background:white}
-main{display:grid;grid-template-columns:1fr 1fr;column-gap:34px;border-top:2px solid;margin-top:35px}
+main,.photos{display:grid;grid-template-columns:1fr 1fr;column-gap:34px;border-top:2px solid;margin-top:35px}
+.photos{margin-top:10px}
+h2.bonus{margin-top:35px;font-size:28px}
 article{display:grid;grid-template-columns:31% 1fr;padding:32px 0;gap:22px;border-bottom:1px solid #c3beb9;align-items:start}
 img{width:100%;height:auto;display:block;border:1px solid #aaa;box-shadow:3px 3px 0 #ddd}
 .no,footer,.conditions{color:#645d57;font-size:14px}
@@ -31,7 +34,7 @@ summary{cursor:pointer;font-size:15px}
 details b{color:#a92720}
 .follow{margin-top:13px;border-left:2px solid #a92720;padding-left:13px}
 body>footer{margin:25px 0}
-@media(max-width:960px){main{grid-template-columns:1fr}article{grid-template-columns:min(31%,185px) 1fr}}
+@media(max-width:960px){main,.photos{grid-template-columns:1fr}article{grid-template-columns:min(31%,185px) 1fr}}
 @media(max-width:480px){article{gap:14px;padding-block:23px}h2{font-size:19px}.tools a{font-size:14px;padding:9px 11px}nav{gap:5px 12px}header{font-size:13px}.videos span{font-size:15px}}
 `;
 
@@ -58,7 +61,18 @@ function episode(q, i) {
 </article>`;
 }
 
-function writeLibrary(dir, rows) {
+function photoCard(q) {
+  const prefix = 'photos/photo-' + q.id + '-';
+  return `<article>
+  <a href="${prefix}question.png"><img alt="${q.title}" loading="lazy" width="1080" height="1920" src="${prefix}question.png"></a>
+  <section><span class="no">사진부 ${q.id}</span><h2>${q.title}</h2><p>${q.goal}</p>
+    <nav><a href="${prefix}question.png">문제 PNG</a><a href="${prefix}answer.png">정답 PNG</a></nav>
+    <details><summary>정답과 해설</summary><p><b>${q.answer}</b>　${q.line}</p></details>
+  </section>
+</article>`;
+}
+
+function writeLibrary(dir, rows, photos = []) {
   const films = rows.some((q) => q.quiz);
   const intro = films ? '5지선다 영상에는 보기와 풀이가 차례로 나옵니다. 반전 비교에서는 조건을 달리한 두 실험을 이어서 봅니다.' :
     '문제와 정답을 따로 저장해 두었습니다. 먼저 문제 그림을 보고 답을 예상해 보세요.';
@@ -70,16 +84,19 @@ function writeLibrary(dir, rows) {
 <body><header><b>제 4 교시　과학탐구 영역 (물리학Ⅰ)</b><span>물리학 자료실</span></header>
 <h1>시험지를 망쳐라! <i>${rows.length}문항</i></h1>
 <p class="intro">${intro} 직접 풀기를 누르거나 게임 표지의 받은 문제에 코드를 넣어 보세요.</p>
-<div class="tools"><a href="game.html">게임 시작 →</a><a href="episodes.csv">문제 목록 CSV</a></div>
+<div class="tools"><a href="game.html">게임 시작 →</a><a href="episodes.csv">문제 목록 CSV</a>
+${photos.length ? '<a href="#club">사진부 3문항 ↓</a>' : ''}</div>
 <main>${rows.map(episode).join('\n')}</main>
+${photos.length ? '<h2 class="bonus" id="club">방과 후 사진부</h2><p>첫 결말 뒤에 열리는 세 문제입니다. 사진을 보고 순서, 시간, 운동량을 추리해 보세요.</p><div class="photos">' +
+    photos.map(photoCard).join('\n') + '</div>' : ''}
 <footer>${films ? 'MP4 · 무음 · H.264 · 30 fps　/　' : ''}PNG · 1080 × 1920<br>
 정답은 실험값을 소수 둘째 자리까지 반올림한 값입니다. 중력 가속도는 10 m/s²이며 자석은 실험실 모형을 사용합니다.</footer>
 </body></html>`;
   const fields = ['번호', '제목', '문제', '조건', '설정', '보기', '정답', '해설', '문제 코드', '비교 시간(초)', '문제 시간(초)',
-    '꼬리 문제 목표', '꼬리 문제 힌트', '풀이 예시', '바꾼 문제 코드'];
+    '꼬리 문제 목표', '꼬리 문제 힌트', '풀이 예시', '바꾼 문제 코드', '영상 첫 질문'];
   const values = rows.map((q, i) => [i + 1, q.title, q.ask, q.facts, q.setup, q.choices.join(' / '),
     q.answer, q.insight, q.code, q.compare ?? '', q.quiz ?? '',
-    q.follow?.target ?? '', q.follow?.clue ?? '', q.follow?.setup ?? '', q.follow?.code ?? '']);
+    q.follow?.target ?? '', q.follow?.clue ?? '', q.follow?.setup ?? '', q.follow?.code ?? '', q.hook]);
   const csv = [fields, ...values].map((row) =>
     row.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(',')).join('\r\n');
   writeFileSync(join(dir, 'episodes.csv'), '\ufeff' + csv + '\r\n');

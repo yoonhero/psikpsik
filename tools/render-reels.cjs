@@ -7,6 +7,7 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { once } = require('node:events');
 const { writeLibrary } = require('./reel-index.cjs');
+const { photoCards } = require('./photo-cards.cjs');
 
 const campaign = [
   'P2-1-02', 'P2-2-16', 'P2-3-102', 'P2-4-1', 'P2-5-0',
@@ -72,7 +73,7 @@ async function openFilm(code) {
   }
   Studio.open(record, input, other, false, version);
   await Studio.portrait().decode();
-  const { title, facts } = Margin.problems[n];
+  const { title, facts, hook } = Margin.problems[n];
   // A host can use the same bonus question a correct prediction unlocks.
   // Keep its solution in the closed section of the offline guide only.
   const alt = version === 2 && SecondTry.task(question, question.correct);
@@ -81,7 +82,7 @@ async function openFilm(code) {
     code: Prediction.encode(n, alt.input),
   };
   return {
-    ...question, title, facts, follow, subject: record.level.title,
+    ...question, title, facts, hook, follow, subject: record.level.title,
     answer: Prediction.numbers[question.correct] + ' ' + question.choices[question.correct] + ' ' + question.unit,
     comparison: !document.querySelector('#moviePair').hidden,
   };
@@ -126,26 +127,38 @@ async function main(args) {
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
   try {
-    const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1100, height: 840 } });
     const errors = [];
-    page.on('pageerror', (err) => errors.push(err));
-    const url = 'https://exam.invalid/';
-    await page.route('**/*', (route) => route.request().url() === url ?
-      route.fulfill({ contentType: 'text/html; charset=UTF-8', body: html }) : route.abort());
-    await page.goto(url);
-    const invalid = await page.evaluate(async (codes) => {
-      await Promise.all(Array.from(document.fonts, (f) => f.load()));
-      await document.fonts.ready;
-      return codes.filter((code) => !Prediction.decode(code));
-    }, codes);
+    async function game(width, height, deviceScaleFactor) {
+      const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width, height }, deviceScaleFactor });
+      page.on('pageerror', (err) => errors.push(err));
+      const url = 'https://exam.invalid/';
+      await page.route('**/*', (route) => route.request().url() === url ?
+        route.fulfill({ contentType: 'text/html; charset=UTF-8', body: html }) : route.abort());
+      await page.goto(url);
+      await page.evaluate(async () => {
+        await Promise.all(Array.from(document.fonts, (f) => f.load()));
+        await document.fonts.ready;
+      });
+      return page;
+    }
+    const page = await game(1100, 840, 1);
+    const invalid = await page.evaluate((codes) => codes.filter((code) => !Prediction.decode(code)), codes);
     if (invalid.length) throw new Error('잘못된 문제 코드 ' + invalid.join(', '));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(join(dir, 'game.html'), html);
+    let photos = [];
+    if (requests.includes('--campaign')) {
+      const desk = await game(540, 960, 2);
+      photos = await photoCards(desk, dir);
+      await desk.close();
+      if (errors.length) throw errors[0];
+      console.log('사진부', photos.length, '문항');
+    }
     const rows = [];
     for (const code of codes) {
       rows.push(await render(page, code, dir, stills));
       if (errors.length) throw errors[0];
-      writeLibrary(dir, rows);
+      writeLibrary(dir, rows, photos);
     }
     console.log(join(dir, 'index.html'));
   } finally {
