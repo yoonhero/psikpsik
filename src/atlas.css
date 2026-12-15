@@ -40,46 +40,66 @@
   transform: rotate(-6deg);
   vertical-align: -3px;
 }
-#mapHint {
-  font: 400 17px/1.5 var(--serif);
-  min-height: 1.5em;
-  text-align: center;
-  margin: 23px auto 29px;
-}
-#roads {
+#mapTalk {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: clamp(38px, 6vh, 73px);
-}
-#junctions {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: visible;
-}
-#junctions path {
-  stroke: #888;
-  fill: none;
-  stroke-width: 1.1;
-  stroke-dasharray: 4 4;
-}
-#junctions path.inked {
-  stroke: var(--red);
-  stroke-width: 1.4;
-  stroke-dasharray: none;
-}
-#basics,
-#extensions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  gap: 18px;
+  text-align: left;
+  white-space: normal;
   width: 100%;
-  place-items: center;
+  padding: 0 1.8%;
+  margin: 5px 0 clamp(13px, 3svh, 32px);
+  border-bottom: 1px solid;
 }
-#extensions {
-  width: 80%;
+.deskPortrait {
+  position: relative;
+  display: block;
+  flex: none;
+  width: clamp(75px, 10svh, 100px);
+  aspect-ratio: 1.05;
+  overflow: hidden;
+}
+.deskPortrait .actor {
+  inset: 4% auto auto -14%;
+  width: 128%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.deskWords {
+  display: grid;
+  gap: 3px;
+  padding: 9px 0;
+  font: 500 18px/1.45 var(--sans);
+}
+.deskWords b {
+  color: #555;
+  font: 400 23px/1.06 var(--pen);
+  transform: rotate(-2deg);
+  width: fit-content;
+}
+#deskAction {
+  margin-left: auto;
+  font: 400 25px var(--pen);
+  color: var(--red);
+  white-space: nowrap;
+  transform: rotate(-4deg);
+  border-bottom: 1.5px solid;
+}
+#deskAction::after { content: ' ↗'; font: 500 .75em var(--sans); }
+#mapTalk:hover #deskQuote { text-decoration: underline; text-underline-offset: 4px; }
+#mapHint {
+  font: 400 16px/1.5 var(--serif);
+  text-align: center;
+  margin-top: clamp(16px, 4svh, 40px);
+  min-height: 1.5em;
+  color: #444;
+}
+#roads {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: clamp(22px, 5svh, 58px);
+  place-items: center;
 }
 .questionNode {
   display: flex;
@@ -111,28 +131,6 @@
   stroke-linecap: round;
   overflow: visible;
   transition: transform 0.18s;
-}
-.questionNode .pinLock {
-  display: none;
-}
-.questionNode[aria-disabled='true'] {
-  cursor: help;
-  color: #656565;
-}
-.questionNode[aria-disabled='true'] .sketch {
-  opacity: 0.32;
-}
-.questionNode[aria-disabled='true'] .pinLock {
-  display: block;
-  width: 12px;
-  height: 15px;
-  position: absolute;
-  left: calc(50% + 44px);
-  top: 5%;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  fill: white;
-  stroke-linejoin: round;
 }
 .pencilMark {
   display: none;
@@ -181,14 +179,14 @@
   color: var(--red);
   background: white;
 }
-.questionNode[aria-disabled='false']:is(:hover, :focus-visible) {
+.questionNode:is(:hover, :focus-visible) {
   color: var(--red);
 }
 @media (hover: hover) {
-  .questionNode[aria-disabled='false']:hover .sketch {
+  .questionNode:hover .sketch {
     transform: translateY(-4px);
   }
-  .questionNode[aria-disabled='false']:hover .itemTitle:before {
+  .questionNode:hover .itemTitle:before {
     content: '';
     position: absolute;
     inset: auto -6% -2px -6%;
@@ -196,39 +194,6 @@
     border-radius: 50%;
     transform: rotate(-2deg);
   }
-}
-.finalRule {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 61%;
-  margin: clamp(18px, 3.5vh, 44px) auto 6px;
-  font: 500 14px/1.3 var(--sans);
-  color: #555;
-}
-.finalRule:before,
-.finalRule:after {
-  content: '';
-  height: 10px;
-  border-bottom: 1px solid #999;
-  flex: 1;
-  align-self: flex-start;
-}
-.finalRule:before {
-  border-left: 1px solid #999;
-}
-.finalRule:after {
-  border-right: 1px solid #999;
-}
-#finalQuestion {
-  display: flex;
-  justify-content: center;
-}
-#finalQuestion button {
-  width: 200px;
-}
-#finalQuestion .sketch {
-  height: clamp(48px, 8.5vh, 85px);
 }
 .mapFoot {
   display: flex;
@@ -281,167 +246,58 @@
   #gradeCount b {
     font-size: 27px;
   }
+  #mapTalk {
+    margin: 3px 0 10px;
+    gap: 8px;
+    padding: 0;
+  }
+  .deskPortrait { width: clamp(53px, 16vw, 72px); }
+  .deskWords { font-size: 14px; gap: 2px; min-height: 73px; align-content: center; }
+  .deskWords b { font-size: 19px; }
+  #deskAction { font-size: 18px; margin-right: 3px; }
   #mapHint {
-    font-size: 14px;
+    margin-top: 8px;
+    font-size: 13px;
     min-height: 2.8em;
     line-height: 1.4;
-    max-width: 27em;
-    margin: 14px auto 6px;
+    text-wrap: balance;
   }
   #roads {
-    flex-direction: row;
-    gap: 0;
-    justify-content: space-between;
-    max-width: 450px;
-    margin: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(65px, calc((100svh - 268px) / 5), 113px);
+    row-gap: 0;
   }
-  #basics,
-  #extensions {
-    grid-auto-flow: row;
-    grid-auto-rows: clamp(80px, 11.2svh, 115px);
-    width: 39%;
-  }
-  .questionNode {
-    font-size: clamp(13px, 3.6vw, 18px);
-    gap: 2px;
-  }
-  .questionNode .sketch {
-    height: clamp(44px, 6.8svh, 72px);
-  }
-  .questionNode[aria-disabled='true'] .pinLock {
-    width: 10px;
-    left: auto;
-    right: 5%;
-  }
-  .finalRule {
-    margin: 12px auto 8px;
-    width: 96%;
-    font-size: 12px;
-    gap: 8px;
-  }
-  #finalQuestion button {
-    width: auto;
-    flex-direction: row;
-    gap: 12px;
-  }
-  #finalQuestion .sketch {
-    width: 81px;
-    height: 46px;
-  }
-  #finalQuestion .pinLock {
-    right: -16px;
-    top: 30%;
-  }
-  .mapFoot {
-    margin-top: 12px;
-  }
+  .questionNode { font-size: clamp(14px, 3.7vw, 18px); gap: 2px; }
+  .questionNode .sketch { height: clamp(38px, calc(10svh - 19px), 70px); }
+  .mapFoot { margin-top: 8px; padding-block: 5px; }
   #workbench.compactDiagram:not(.focused) #plate {
     aspect-ratio: 1.42;
     max-height: 32svh;
   }
 }
 @media (max-height: 610px) and (orientation: landscape) {
-  #atlas {
-    padding: 13px 20px;
-  }
-  .mapHeading h2 {
-    font-size: 22px;
-  }
-  .mapHeading {
-    padding-bottom: 6px;
-  }
-  #mapHint {
-    margin: 8px auto;
-    font-size: 14px;
-  }
-  #roads {
-    gap: 24px;
-  }
-  .questionNode {
-    font-size: 13px;
-    gap: 1px;
-  }
-  .questionNode .sketch {
-    height: 42px;
-  }
-  .finalRule {
-    margin: 7px auto 1px;
-    width: 65%;
-    font-size: 12px;
-  }
-  #finalQuestion button {
-    flex-direction: row;
-    gap: 8px;
-  }
-  #finalQuestion .sketch {
-    height: 39px;
-    width: 72px;
-  }
-  #finalQuestion .pinLock {
-    left: auto;
-    right: 1px;
-    top: 30%;
-  }
-  .mapFoot {
-    margin-top: 8px;
-    font-size: 13px;
-    padding: 2px 0;
-  }
-}
-@media (min-height: 611px) and (max-height: 695px) and (orientation: landscape) {
-  #atlas {
-    padding-block: 8px;
-  }
-  #mapHint {
-    margin: 16px auto 20px;
-  }
-}
-@media (max-height: 389px) and (orientation: landscape) {
-  #atlas {
-    padding: 5px 12px;
-  }
-  #mapHint {
-    margin-block: 3px;
-    font-size: 13px;
-  }
-  .questionNode {
-    padding-block: 0;
-  }
-  #roads {
-    gap: 18px;
-  }
-  .finalRule {
-    margin-top: 2px;
-  }
-  .mapFoot {
-    margin-top: 4px;
-    padding: 0;
-  }
+  #atlas { padding: 7px 14px; }
+  .mapHeading h2 { font-size: 21px; }
+  .mapHeading { padding-bottom: 5px; }
+  #mapCover, #gradeCount, .mapFoot, .mapFoot .quiet { font-size: 13px; }
+  #mapTalk { gap: 10px; margin: 2px 0 8px; }
+  .deskPortrait { width: 54px; }
+  .deskWords { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+  .deskWords b, #deskAction { font-size: 18px; }
+  #mapHint { margin: 5px auto; font-size: 13px; }
+  #roads { row-gap: clamp(4px, 2svh, 20px); }
+  .questionNode { font-size: clamp(11px, 2.1vw, 15px); gap: 2px; padding: 2px 0; }
+  .questionNode .sketch { height: clamp(36px, 12svh, 56px); }
+  .mapFoot { margin-top: 4px; padding: 2px 0; }
 }
 @media (max-width: 650px) and (orientation: portrait) and (max-height: 710px) {
-  #atlas {
-    padding-block: 9px;
-  }
-  .mapHeading {
-    padding-bottom: 7px;
-  }
-  #mapHint {
-    margin: 8px auto 2px;
-  }
-  #basics,
-  #extensions {
-    grid-auto-rows: clamp(63px, calc((100svh - 234px) / 5), 83px);
-  }
-  .questionNode .sketch {
-    height: clamp(36px, 6.5svh, 50px);
-  }
-  .finalRule {
-    margin: 7px auto 5px;
-  }
-  .mapFoot {
-    margin-top: 5px;
-    padding: 4px 0;
-  }
+  #atlas { padding-block: 7px; }
+  .mapHeading { padding-bottom: 6px; }
+  #mapTalk { margin: 3px 0 5px; }
+  .deskWords { font-size: 13px; min-height: 62px; padding: 5px 0; }
+  .questionNode { font-size: 13px; padding-block: 2px; }
+  #mapHint { font-size: 12px; min-height: 2.8em; }
+  .mapFoot { margin-top: 3px; padding-block: 1px; }
 }
 @media (max-height: 650px) and (orientation: portrait) {
   #workbench.compactDiagram:not(.focused) #plate {
@@ -464,3 +320,27 @@
     font-size: 19px;
   }
 }
+#myPapers { color: var(--red); text-decoration: underline; text-underline-offset: 4px; }
+#past { width: min(476px, calc(100% - 26px)); }
+#past p { margin: 14px 0; color: #555; font: 500 15px/1.55 var(--sans); }
+#pastList button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 5px;
+  padding: 14px 0;
+  border-top: 1px solid;
+  white-space: normal;
+}
+#pastList button b { font: bold 18px var(--serif); }
+#pastList button span { grid-row: 2; font-size: 14px; color: #555; overflow-wrap: anywhere; }
+#pastList button::after { content: '↻'; grid-area: 1 / 2 / 3; color: var(--red); font-size: 23px; }
+#pastList button:hover b { color: var(--red); }
+@media (max-width: 370px) {
+  .mapFoot .quiet { padding-inline: 2px; }
+  .mapFoot:has(#myPapers:not([hidden])) { font-size: 12px; }
+}
+#lastBell { color: var(--red); font: inherit; padding: 6px 0 6px 6px; }
+#pastList button em { font: 400 21px/1.1 var(--pen); color: var(--red); margin-left: .55em; }

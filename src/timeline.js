@@ -253,6 +253,42 @@ class Experiment {
     this.cursor = 0;
     this.capture();
   }
+  // Store just the inputs for a completed paper, never its solver, undo
+  // history or per-tick poses (which can contain thousands of grains).
+  paper() {
+    return { design: this.design, log: this.log.slice(), kick: this.kick, nextId: this.nextId };
+  }
+  // A blank experiment is a real attempt. If the student only changes
+  // the answer, preserve when each device appeared, moved or vanished.
+  // Editing the starting drawing forks it. Undoing to the original
+  // drawing brings back its timed inputs as well.
+  answerDraft() {
+    const draft = new Experiment(this.level);
+    draft.previousPaper = this.paper();
+    draft.world = structuredClone(this.log[0]?.tick === 0 ? this.log[0].world : this.design);
+    draft.kick = this.kick;
+    draft.nextId = this.nextId;
+    return draft;
+  }
+  get retainedPaper() {
+    return !this.sim && !this.undo.length ? this.previousPaper : null;
+  }
+  static replay(level, paper) {
+    const trial = new Experiment(level);
+    trial.world = structuredClone(paper.design);
+    trial.nextId = paper.nextId;
+    trial.kick = paper.kick;
+    trial.log = paper.log.slice();
+    trial.start();
+    trial.applyEdit();
+    return trial;
+  }
+  matches(paper) {
+    // Recorded worlds and impulses are immutable. Revising even a single
+    // device replaces its log entry, while scrubbing changes none of them.
+    return this.kick === paper.kick && this.log.length === paper.log.length &&
+      this.log.every((entry, i) => entry === paper.log[i]);
+  }
   // A separately requested cartoon borrows the initial drawing and clock.
   // It never advances the physics solver or consumes a scheduled impulse.
   inkPreview() {
@@ -415,6 +451,9 @@ class Experiment {
     )
       this.path.push(this.coordinates(s));
     this.capture(contactIndex);
+    this.applyEdit();
+  }
+  applyEdit() {
     if (this.log[this.cursor]?.tick === this.tick) {
       const prev = this.world.springs,
         oldLines = this.world.lines;

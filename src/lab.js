@@ -165,7 +165,7 @@ const Lab = (() => {
       content += `<b>공 ${o.id}</b>` + field('bodyMass', '질량', o.m, 'kg', 0.1, 20, 0.01);
       if (!o.fixed)
         content +=
-          field('bodySpeed', '속력', o.v, 'm/s', 0, globe ? Orbit.maxSpeed : 250) +
+          field('bodySpeed', '속력', o.v, 'm/s', 0, globe ? Orbit.maxSpeed : Assembly.flatSpeedLimit) +
           field('bodyAngle', '방향', o.angle, '°', -360, 360);
       content +=
         makeIcon('controls', '위치와 세부 조건', 'partDetail') + makeIcon('copy', '공 복제', 'partCopy');
@@ -476,7 +476,7 @@ const Lab = (() => {
       if (!e.altKey && Math.abs(angle - Math.round(angle / 45) * 45) <= 3)
         angle = (Math.round(angle / 45) * 45) % 360;
       o.angle = angle;
-      const limit = Orbit.system(level, Physics.radius) ? Orbit.maxSpeed : 250;
+      const limit = Orbit.system(level, Physics.radius) ? Orbit.maxSpeed : Assembly.flatSpeedLimit;
       o.v = clamp(Math.round(speedFor(d * g.part.gain) * 10) / 10, 0, limit);
       caption = o.v + ' m/s · ' + o.angle + '°';
     } else if (action === 'axis') {
@@ -509,7 +509,7 @@ const Lab = (() => {
     const hidden = $('#modelField').hidden || model === 'flat';
     $('#orbitGuide').hidden = hidden;
     $('#gravityField').hidden = fields.g.disabled = !hidden;
-    fields.v.max = hidden ? 250 : Orbit.maxSpeed;
+    fields.v.max = hidden ? Assembly.flatSpeedLimit : Orbit.maxSpeed;
     const limit = hidden ? 1e6 : Orbit.maxCoordinate;
     fields.x.max = fields.y.max = limit;
     fields.x.min = fields.y.min = -limit;
@@ -700,7 +700,7 @@ const Lab = (() => {
     next.world = structuredClone(source.design ?? source.world);
     next.kick = structuredClone(source.kick);
     next.nextId = source.nextId;
-    Atlas.leave();
+    Workspace.leave();
     index = -1;
     level = l;
     mine = null;

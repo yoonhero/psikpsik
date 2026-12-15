@@ -26,10 +26,10 @@ const toolList = {
     defaults: { angle: 90, length: 2, k: 240 },
   },
   lines: {
-    name: '고무판',
+    name: '판·막대',
     art: 'pad',
-    tip: '두 지점을 이어 판 그리기',
-    help: '양 끝은 기울기, ◇는 굽힘을 바꿉니다.',
+    tip: '고정 고무판, 자유 막대 또는 회전 막대 그리기',
+    help: '두 점을 이어 그리세요. 고무판은 ◇로 휘고, 막대는 자유롭게 움직이거나 축에 고정할 수 있습니다.',
     field: 'e',
     label: '반발 계수',
     min: 0,
@@ -211,8 +211,7 @@ const Inspector = (() => {
       if (placed && typeof o.target === 'number') extra.push(['shaft', '막대 선택', 'edit']);
     }
     if (key === 'lines' && o?.kind === 'rod' && count === 1) {
-      if (!level.free) extra.push(['axle', o.pivot == null ? '가운데에 회전축' : '회전축 풀기', 'edit']);
-      else extra.push(['again', '같은 막대 그리기', 'plus']);
+      extra.push(['again', '같은 막대 그리기', 'plus']);
       extra.push(['flip', '좌우 반전', 'mirror']);
       return extra;
     }
@@ -238,15 +237,9 @@ const Inspector = (() => {
     for (const button of tray.children)
       button.setAttribute('aria-pressed', !!cfg && button.dataset.tool === cfg.art);
     $('#inspector').hidden = !key && !group && !stamping;
-    const board = tray.querySelector('[data-tool=pad]');
-    const name = level.free ? '판·막대' : toolList.lines.name;
-    if (board.querySelector('span').textContent !== name) {
-      board.querySelector('span').textContent = name;
-      board.title = level.free ? '고정 고무판, 자유 막대 또는 회전 막대 그리기' : toolList.lines.tip;
-    }
     if ($('#inspector').hidden) return;
     const mode = $('#lineMode');
-    mode.hidden = !level.free || key !== 'lines' || group || stamping;
+    mode.hidden = key !== 'lines' || group || stamping;
     $('#selectionName').hidden = !mode.hidden;
     if (!mode.hidden) {
       mode.value = Objects.lineMode(o);

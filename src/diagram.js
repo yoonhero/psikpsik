@@ -431,10 +431,27 @@ const Plate = (() => {
         1.9,
         'style="stroke:var(--red)"' + (mine % 1 ? ' transform="scale(1.45 1)"' : ''),
       );
+    // A handwritten answer can land between two printed tick labels.
+    const custom = mine !== null && !level.answers?.includes(mine);
+    const note = '<path d="M0 3 -5 14H5Z" fill="var(--red)"/>' +
+      '<text y="43" text-anchor="middle" style="font-size:22px;font-weight:bold;fill:var(--red);stroke:white;stroke-width:7;paint-order:stroke">' +
+      mine + '</text>';
     svg.querySelector('#aim').innerHTML =
       mine !== null && (level.kind === 'range' || level.kind === 'transfer')
-        ? move(X(mine), ground, mark)
+        ? move(X(mine), ground, custom ? note : mark)
         : '';
+    spaceAnswer();
+  }
+  // Leave a gap for the handwritten number on the ruler. Regenerate
+  // it too when a pan replaces the printed graduations.
+  function spaceAnswer() {
+    const label = svg.querySelector('#aim text');
+    const x = label && X(Number(label.textContent));
+    const room = label && 6 * label.textContent.length + 19;
+    for (const tick of svg.querySelectorAll('#terrain text.ticks')) {
+      const covered = label && Math.abs(+tick.getAttribute('x') - x) < room;
+      tick.style.visibility = covered ? 'hidden' : '';
+    }
   }
   function handle(x, y, role) {
     const z = clamp(1 / screenScale(), 0.58, 2.25);
@@ -1223,6 +1240,7 @@ const Plate = (() => {
     setup,
     viewport,
     target,
+    spaceAnswer,
     frame,
     pos,
     impulse,

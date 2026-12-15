@@ -288,12 +288,30 @@ const Workspace = (() => {
     close();
     Editor.command('clear');
   };
+  // A lab copy belongs to a particular puzzle or received question.
+  // Only a direct return should keep that page (and its URL) alive.
+  let onAbandon;
+  function returnLink(label, back, abandon) {
+    const button = $('#returnToPuzzle');
+    onAbandon = abandon;
+    button.hidden = false;
+    button.querySelector('span').textContent = label;
+    button.onclick = () => {
+      onAbandon = null;
+      leave();
+      back();
+    };
+  }
   function leave() {
+    if (phase !== 'workbench' && phase !== 'film') return;
     close();
-    if (!level.free) Atlas.leave();
+    if (!level.free) Atlas.keepDraft();
     cancelSeek();
     cancelAnimationFrame(frameId);
     $('#returnToPuzzle').hidden = true;
+    $('#returnToPuzzle').onclick = null;
+    onAbandon?.();
+    onAbandon = null;
   }
   $('#home').onclick = () => {
     leave();
@@ -347,10 +365,16 @@ const Workspace = (() => {
       return;
     }
     if (phase === 'cover' || phase === 'reaction') {
+      // Handle the key in a single scene. Back changes the phase to
+      // atlas, where another Escape would immediately leave the exam.
+      if (phase === 'reaction' && !mod && !e.altKey && !e.repeat) {
+        if (k === 'escape') return Desk.back();
+        if (k === '1' || k === '2') return Desk.reply(+k - 1);
+      }
       if ((k === ' ' || k === 'enter') && !e.target.closest('button') && !e.repeat) {
         e.preventDefault();
         if (phase === 'cover') $('#start').click();
-        else advance();
+        else Desk.advance();
       }
       return;
     }
@@ -455,6 +479,7 @@ const Workspace = (() => {
     reset,
     close,
     leave,
+    returnLink,
     history,
     fit,
     focus,

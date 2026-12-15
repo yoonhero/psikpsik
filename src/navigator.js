@@ -67,7 +67,6 @@ const PaperView = (() => {
     form.elements.y.value = round(allowBelow ? p.y + offset : Math.max(0, p.y + offset));
     form.elements.y.min = allowBelow ? -limit : 0;
     $('#coordName').textContent = level.plan || run.sim?.sky ? '세로' : '높이';
-    drop.querySelector('[value=rod]').hidden = !level.free;
     for (const opt of drop.options)
       if (['ball', 'pin', 'pulley'].includes(opt.value))
         opt.hidden = opt.disabled = !(level.free && !run.sim) || (opt.value === 'pulley' && level.plan);

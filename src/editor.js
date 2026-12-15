@@ -302,7 +302,7 @@ const Editor = (() => {
     changed();
   }
   function clear() {
-    if (!items().length) {
+    if (!items().length && !run.retainedPaper) {
       eraseKick();
       return;
     }
@@ -331,10 +331,9 @@ const Editor = (() => {
       case 'shaft':
         if (s && k === 'motors') select([o.target]);
         break;
-      case 'axle':
       case 'lineMode': {
         if (k !== 'lines' || !o) break;
-        const mode = cmd === 'axle' ? (o.pivot == null ? 'pivot' : 'free') : role;
+        const mode = role;
         if (mode === Objects.lineMode(o)) break;
         const next = Objects.withLineMode(s ? Physics.pose(o, run.sim) : o, mode);
         if (armed && next) {
@@ -942,7 +941,10 @@ const Editor = (() => {
       Plate.impulse(null);
       return;
     }
-    const j = clamp(4 * d - (g.grabOffset || 0), 0.1, 12);
+    // Keep the original drag scale. Bound the free mass's change in
+    // velocity by the same range as the planar launch control.
+    const mass = Assembly.node(Assembly.design(level), g.target)?.m ?? 1;
+    const j = clamp(4 * d - (g.grabOffset || 0), 0.1, mass * Assembly.flatSpeedLimit);
     let angle = Math.atan2(dy, dx);
     const snapAngle = (Math.round(angle / (Math.PI / 4)) * Math.PI) / 4;
     if (g.editing && !e.altKey && Math.abs(angle - snapAngle) < 0.04) angle = snapAngle;

@@ -112,7 +112,7 @@ function conversation({ actual: s, grade, world, level: q, mine, ideal }) {
       case 'pendulum':
         return same
           ? pair('normal', '너 식 한 줄이야?', 'annoyed', '나 뒷장까지 썼는데.')
-          : pair('normal', '놓을 때 여기였잖아.', 'normal', '줄 길이만큼 내려왔네.');
+          : pair('normal', '놓을 때 여기였잖아.', 'normal', '막대 길이만큼 내려왔네.');
       case 'transfer':
         return same
           ? pair('happy', '다 풀었다!', 'confused', '…뒷장 있어?')
@@ -133,8 +133,6 @@ function conversation({ actual: s, grade, world, level: q, mine, ideal }) {
   }
   if (s.springPeak > 0.01 && s.lineHits)
     return pair('confused', '쌤, 얘랑 저랑 문제가 달라요.', 'annoyed', '…둘 다 홀수형인데요?');
-  if (s.kickUsed && exact && wins)
-    return pair('shock', '방금 손으로 쳤지?', 'confused', '그걸 어떻게 딱 맞춰?');
   if (grade.winner === 'both') return pair('normal', '그거 다 하고도…', 'happy', '우리 같은 답이네.');
   if (grade.winner === 'tie')
     return same
@@ -157,7 +155,18 @@ function conversation({ actual: s, grade, world, level: q, mine, ideal }) {
     if (q.kind === 'time' && wins)
       return pair('normal', '같이 시작했잖아.', 'confused', '잠깐, 반대 손 좀 봐.');
     if (q.n === 2 && wins)
-      return pair('normal', '처음 튈 때부터 이상했어.', 'annoyed', '한 번만 건드린다며.');
+      return s.kickTime >= s.hits[0].t
+        ? pair('normal', '첫 번째는 나랑 같았는데.', 'shock', '튄 다음에 쳐도 돼?')
+        : pair('normal', '나 첫 번째까진 따라갔거든.', 'confused', '두 번째는 손가락이 모자라.');
+    if (q.kind === 'incline' && wins)
+      return pair('normal', '가만히 놓으라고 했는데.', 'annoyed', '손에 힘 꽉 줬잖아.');
+    if (q.kind === 'transfer' && wins)
+      return s.kickTarget === 'B'
+        ? pair('shock', '어? B한테 무슨 짓 했어?', 'confused', 'A만 보고 있었는데.')
+        : pair('normal', '네가 건드린 건 A잖아.', 'shock', '근데 내 B가 틀렸어.');
+    if (q.kind === 'torque' && wins)
+      return pair('normal', '문제에 힘이 하나였는데.', 'annoyed', '네 손은 몇 뉴턴인데?');
+    if (exact && wins) return pair('shock', '방금 손으로 쳤지?', 'confused', '그걸 어떻게 딱 맞춰?');
     return wins
       ? pair('shock', '어, 잠깐.', 'annoyed', '네 손 치워 봐.')
       : pair('normal', '방금 친 거 봤어.', 'smug', '안 쳤으면 맞혔겠다.');

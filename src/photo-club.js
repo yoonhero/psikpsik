@@ -168,7 +168,7 @@ const PhotoClub = (() => {
     $('#photoNote').textContent = success ? '정답!　' + caption() : caption();
     $('#resetPhotos').disabled = !picks.length;
     check.disabled = picks.length !== page.need;
-    check.textContent = success ? next() ? '다음 문제 →' : '공동 답안지 →' : page.action;
+    check.textContent = success ? next() ? '다음 문제 →' : finishLabel : page.action;
   }
   function pick(i) {
     if (success || !shots?.[i]) return;
@@ -256,8 +256,11 @@ const PhotoClub = (() => {
     if (/^[1-7]$/.test(e.key)) pick(Number(e.key) - 1);
     if (e.key === '?') $('#photoHint').click();
   });
-  function open(returnToEnding) {
-    back = returnToEnding;
+  let finishLabel;
+  function open(returnTo, label = '마지막 장') {
+    back = returnTo;
+    $('#photoBack span').textContent = label;
+    finishLabel = label === '마지막 장' ? '공동 답안지 →' : label + ' →';
     screen('photoDesk');
     load(next() ?? pages[0]);
   }

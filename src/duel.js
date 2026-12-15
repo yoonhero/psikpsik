@@ -25,8 +25,8 @@ const Duel = (() => {
     catch { return Notebook.read(); }
   }
   function updateCover() {
-    const label = showEnding() ? '성적표 보기' : Object.keys(book.drafts).length ? '이어하기' : '시험 시작';
-    $('#start').innerHTML = label + ' <span>→</span>';
+    const label = showEnding() ? '마지막 장' : Object.keys(book.drafts).length ? '이어서' : '시작';
+    $('#puzzleStart b').textContent = '조건 퍼즐 · ' + label;
     $('#openBook').textContent = count() ? '문항표 ' + count() + '/10' : '문항표';
   }
   function save() {
@@ -680,16 +680,13 @@ const Duel = (() => {
   $('#copyPuzzle').onclick = () => {
     cancel();
     Lab.copyExam(trial.level, trial);
-    $('#returnToPuzzle').hidden = false;
-    $('#returnToPuzzle span').textContent = n + '번 문제로 돌아가기';
-  };
-  $('#returnToPuzzle').onclick = () => {
-    Workspace.leave();
-    screen('duel');
-    icon($('#duelSound'), unmuted ? 'speaker' : 'mute', unmuted ? '소리 끄기' : '소리 켜기');
-    if (cueActive) previewKick(true);
-    else redraw();
-    $('.challenge h2').focus({ preventScroll: true });
+    Workspace.returnLink(n + '번 문제로 돌아가기', () => {
+      screen('duel');
+      icon($('#duelSound'), unmuted ? 'speaker' : 'mute', unmuted ? '소리 끄기' : '소리 켜기');
+      if (cueActive) previewKick(true);
+      else redraw();
+      $('.challenge h2').focus({ preventScroll: true });
+    });
   };
   $('#makeShort').onclick = () => {
     const other = n === 6 && outcome.pass && passed(6) ?
@@ -705,13 +702,33 @@ const Duel = (() => {
     ending();
     if (showSheet) $('#showSheet').click();
   });
-  $('#duelBook').onclick = $('#openBook').onclick = $('#endingBook').onclick = showBook;
+  const supplement = $('#supplement');
+  function extras() {
+    screen('cover');
+    $('#extraPhotos b').textContent = '방과 후 사진부　' + PhotoClub.count() + '/3';
+    supplement.showModal();
+  }
+  $('#openSupplement').onclick = extras;
+  $('#extraPhotos').onclick = () => {
+    supplement.close();
+    PhotoClub.open(extras, '별책 부록');
+  };
+  $('#extraAuthor').onclick = () => {
+    supplement.close();
+    Afterword.compose(extras, '별책 부록');
+  };
+  $('#duelBook').onclick = $('#endingBook').onclick = showBook;
+  $('#openBook').onclick = () => {
+    supplement.close();
+    showBook();
+  };
   $('#bookHome').onclick = $('#endingHome').onclick = () => screen('cover');
   $('#bookEnding').onclick = ending;
   $('#readCode').onclick = () => Afterword.read(showBook);
   $('#coverCode').onclick = () => Afterword.read();
   $('#bookClassic').onclick = () => Atlas.show();
-  $('#start').onclick = () => {
+  $('#puzzleStart').onclick = () => {
+    supplement.close();
     if (showEnding()) return ending();
     const chapter = Notebook.pending(book);
     if (!passed(book.last) || !chapter) return enter(recommended() ?? 1);

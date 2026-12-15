@@ -3,7 +3,7 @@
 const Panel = (() => {
   const say = $('#say'),
     accents = $('#accents'),
-    actor = $('.actor');
+    actor = $('#say .actor');
   const rnd = (i) => {
     const n = 2458 * Math.sin(i * 47.237 + 1.851);
     return n - Math.floor(n);
@@ -30,6 +30,7 @@ const Panel = (() => {
   }
   function cut(mood, beat) {
     say.dataset.pose = mood;
+    say.classList.toggle('answered', beat >= 2);
     say.dataset.cut = beat ? 'near' : 'wide';
     actor.dataset.mood = mood;
     let strokes = '';

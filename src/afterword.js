@@ -57,6 +57,9 @@ const Afterword = (() => {
     mode = next;
     const edit = next === 'edit', busy = next === 'computing' || next === 'playing';
     const won = !!turn && next === 'done' && turn.solved;
+    $('#trySetup').hidden = busy;
+    $('#tryOriginal').hidden = author || busy;
+    $('#tryOriginal').textContent = '본시험 ' + n + '번 ↗';
     $('#quizEdit').hidden = !edit && !turn;
     $('#quizInputs').hidden = won;
     $('#sourceLabel').hidden = !edit || !!turn;
@@ -259,7 +262,7 @@ const Afterword = (() => {
     }
     heading();
   }
-  const compose = (back) => enter(back, '마지막 장');
+  const compose = (back, label = '마지막 장') => enter(back, label);
   function read(back = home) {
     $('#codeError').textContent = '';
     $('#paperCode').value = '';
@@ -275,13 +278,16 @@ const Afterword = (() => {
       enter(back, '문항표', quiz);
     };
   }
-  function close(back) {
+  function release() {
     cancelAnimationFrame(job);
     trial = turn = null;
     if (!author && location.hash.startsWith('#11=')) {
       try { history.replaceState(history.state, '', location.href.split('#')[0]); }
       catch { /* Some local file viewers disallow changing the address. */ }
     }
+  }
+  function close(back) {
+    release();
     back();
   }
   select.onchange = () => configure(Number(select.value));
@@ -304,6 +310,15 @@ const Afterword = (() => {
   $('#copyCode').onclick = () => ProblemLink.copy(question.code, $('#manualCopy'), $('#quizMessage'));
   $('#backFromQuiz').onclick = () => close(leave);
   $('#afterHome').onclick = () => close(home);
+  $('#tryOriginal').onclick = () => close(() => Atlas.pick(n));
+  $('#trySetup').onclick = () => {
+    Lab.copyExam(trial.level, trial);
+    Workspace.returnLink(author ? '출제 화면으로' : '받은 문제로', () => {
+      screen('afterword');
+      draw();
+      heading();
+    }, release);
+  };
   document.addEventListener('keydown', (e) => {
     if (phase !== 'afterword' || $('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
     if (e.key === 'Escape') return turn ? restore() : close(leave);

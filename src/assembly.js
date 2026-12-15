@@ -198,6 +198,7 @@ const Assembly = (() => {
     return '';
   }
   return {
+    flatSpeedLimit: 250,
     ball,
     paper,
     terrestrial,

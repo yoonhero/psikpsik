@@ -1,8 +1,9 @@
 const Atlas = (() => {
-  const sheet = $('#atlas'),
-    roads = $('#roads');
+  const roads = $('#roads');
   const key = 'paper-mechanics-results';
   const drafts = new Map();
+  const papers = new Map();
+  const reviewing = new WeakMap();
   const scores = {};
   try {
     Object.assign(scores, JSON.parse(localStorage.getItem(key)));
@@ -105,66 +106,24 @@ const Atlas = (() => {
     button.className = 'questionNode';
     button.dataset.question = no;
     button.innerHTML = `<svg class="sketch" viewBox="0 0 160 94" aria-hidden="true">${sketches[i]}</svg>
-       <span class="itemTitle"><b>${no}.${grade}</b> ${title}</span>
-       <svg class="pinLock" aria-hidden="true" viewBox="0 0 16 20"><path d="M4 9V5a4 4 0 0 1 8 0v4M2 9h12v9H2Z"/></svg>`;
+       <span class="itemTitle"><b>${no}.${grade}</b> ${title}</span>`;
     button.onclick = () => pick(no);
     button.onmouseenter = button.onfocus = () => explain(no);
     button.onmouseleave = button.onblur = () => explain();
-    $(no < 6 ? '#basics' : no < 10 ? '#extensions' : '#finalQuestion').append(button);
+    roads.append(button);
     return button;
   });
   function explain(n) {
-    if (n && !Routes.open(scores, n)) {
-      if (n === 10)
-        hint.textContent =
-          '응용 문제를 ' + (2 - Routes.completed(scores)) + '개 더 통과하면 종합 문제가 열립니다.';
-      else hint.textContent = Routes.links(n).join('번, ') + '번 중 하나를 통과하면 ' + n + '번이 열립니다.';
-    } else if (n && drafts.has(n)) {
-      hint.textContent = n + '번을 풀던 곳에서 이어갑니다.';
-    } else if (Routes.passed(scores, 10)) {
-      const rest = list.filter((q) => !Routes.passed(scores, q.no)).length;
-      hint.textContent = rest
-        ? '종합 문제 통과. 남은 문제는 ' + rest + '개입니다.'
-        : '전 문항 통과. 정석이가 다시 채점해 달랍니다.';
-    } else {
-      hint.textContent = '정답을 맞히거나 정석이를 이기면 선으로 이어진 문제가 열립니다.';
-    }
+    if (n && drafts.has(n)) hint.textContent = n + '번을 풀던 곳에서 이어갑니다.';
+    else if (n) hint.textContent = n + '번　' + (list[n - 1].measure || (n === 6 ? '두 번째 착지점' :
+      n === 7 ? '첫 착지까지 걸린 시간' : '첫 착지점'));
+    else hint.textContent = '정석이는 지문대로 풀어요. 내 답이 실측값에 더 가까우면 이겨요.';
   }
-  function connect() {
-    if (sheet.hidden) return;
-    const vertical =
-      getComputedStyle(roads).display === 'flex' && getComputedStyle(roads).flexDirection === 'row';
-    const box = roads.getBoundingClientRect(),
-      rects = buttons.map((b) => b.getBoundingClientRect());
-    const links = [];
-    for (let n = 6; n <= 9; n++)
-      for (const prev of Routes.links(n)) {
-        const a = rects[prev - 1],
-          b = rects[n - 1];
-        let x, y, u, v;
-        if (vertical) {
-          x = a.right - box.left + 1;
-          y = a.top - box.top + a.height * 0.47;
-          u = b.left - box.left - 1;
-          v = b.top - box.top + b.height * 0.47;
-        } else {
-          x = a.left - box.left + a.width / 2;
-          y = a.bottom - box.top + 4;
-          u = b.left - box.left + b.width / 2;
-          v = b.top - box.top - 2;
-        }
-        const active = Routes.passed(scores, prev);
-        links.push(`<path class="${active ? 'inked' : ''}" d="M${x} ${y}L${u} ${v}"/>`);
-      }
-    $('#junctions').innerHTML = links.join('');
-  }
-  new ResizeObserver(connect).observe(roads);
-  function leave() {
-    if ((phase !== 'workbench' && phase !== 'film') || level.free) return;
-    cancelSeek();
-    cancelAnimationFrame(frameId);
+  function keepDraft() {
+    if (review(run)) return;
     if (
       run.sim ||
+      run.retainedPaper ||
       mine !== null ||
       run.kick ||
       run.undo.length ||
@@ -173,65 +132,85 @@ const Atlas = (() => {
     )
       drafts.set(level.no, { run, answer: mine });
     else drafts.delete(level.no);
-    Workspace.close();
   }
   function show() {
-    leave();
+    Workspace.leave();
     screen('atlas');
-    const passed = list.filter((q) => Routes.passed(scores, q.no)).length;
-    $('#gradeCount').innerHTML = `<b>${passed}</b> / 10 통과`;
-    const count = Routes.completed(scores);
-    $('#finalGate').textContent =
-      count < 2 ? '6~9번 중 두 문제를 통과하면 열립니다　' + count + ' / 2' : '종합 문제';
+    const passed = Routes.completed(scores);
+    $('#passCount').innerHTML = `<b>${passed}</b> / 10`;
+    Desk.refresh(passed);
+    $('#myPapers').hidden = !papers.size;
     buttons.forEach((btn, i) => {
       const { no, title } = list[i];
-      const open = Routes.open(scores, no),
-        record = scores[no];
+      const record = scores[no];
       btn.dataset.record = record || '';
-      btn.setAttribute('aria-disabled', !open);
-      btn.setAttribute(
-        'aria-label',
-        no +
-          '번 ' +
-          title +
-          (!open
-            ? ' 잠김'
-            : record === 'me'
-              ? ' 내 승리'
-              : record === 'both'
-                ? ' 공동 정답'
-                : drafts.has(no)
-                  ? ' 이어 풀기'
-                  : ''),
-      );
+      const result = record === 'me' ? ' 내 승리' : record === 'both' ? ' 공동 정답' : '';
+      btn.setAttribute('aria-label', no + '번 ' + title + result + (drafts.has(no) ? ' 이어 풀기' : ''));
       btn.classList.toggle('resume', drafts.has(no));
       btn.classList.toggle('recent', no === last && Routes.passed(scores, no));
     });
     explain();
-    connect();
     last = 0;
   }
   function pick(n) {
-    if (!Routes.open(scores, n)) {
-      explain(n);
-      return;
-    }
+    if (!Routes.open(scores, n)) return;
     const i = questions.indexOf(list[n - 1]);
     const draft = drafts.get(n);
     drafts.delete(n);
     tone(520, 0.08);
     openQuestion(i, draft);
   }
-  function mark(no, grade) {
+  function review(trial) {
+    const old = reviewing.get(trial);
+    if (old && trial.matches(old.paper)) return old.scene;
+  }
+  function mark(trial, scene) {
+    const { level: question, sim } = trial;
+    const { no } = question;
+    const { grade } = scene;
+    const measurement = sim.stopped ? stopText[sim.stopped] : decimal(sim.value) + ' ' + question.unit;
+    const latest = { paper: trial.paper(), question, scene, measurement };
+    const prior = papers.get(no)?.[0];
+    papers.delete(no);
+    papers.set(no, prior ? [latest, prior] : [latest]);
+    if (grade.winner === 'practice') return;
     last = no;
-    drafts.delete(no);
     Routes.record(scores, no, grade.winner);
     try {
       localStorage.setItem(key, JSON.stringify(scores));
     } catch {}
   }
+  $('#myPapers').onclick = () => {
+    const dialog = $('#past');
+    $('#pastList').replaceChildren(...Array.from(papers.values()).reverse().flat().map((entry) => {
+      const { paper, question, scene, measurement } = entry;
+      const button = document.createElement('button');
+      const title = document.createElement('b'), numbers = document.createElement('span');
+      title.textContent = question.no + '. ' + question.title;
+      const method = document.createElement('em');
+      method.textContent = scene.description;
+      title.append(method);
+      const guess = scene.record.mine;
+      numbers.textContent = (guess === null ? '연습' : '내 답 ' + guess + ' ' + question.unit) + '　실측 ' + measurement;
+      button.append(title, numbers);
+      button.onclick = () => {
+        dialog.close();
+        const trial = Experiment.replay(question, paper);
+        reviewing.set(trial, entry);
+        openQuestion(questions.indexOf(question), { run: trial, answer: guess });
+        resume();
+      };
+      return button;
+    }));
+    dialog.showModal();
+  };
+  $('#mapTalk').onclick = () => Desk.chat(Routes.completed(scores));
   $('#mapCover').onclick = () => screen('cover');
   $('#mapLab').onclick = () => Lab.open();
   $('#toMap').onclick = $('#qn').onclick = show;
-  return { show, mark, pick, leave };
+  return {
+    show, mark, review, pick, keepDraft,
+    previous: (n) => papers.get(n)?.[0].scene.record,
+    completed: () => Routes.completed(scores),
+  };
 })();

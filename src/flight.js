@@ -238,6 +238,7 @@ const Flight = (() => {
           }
         }
         terrain.innerHTML = art;
+        if (!level.free) Plate.spaceAnswer();
       }
       const yTop = (ground - t.top) / scale,
         yBase = (ground - t.bottom) / scale;

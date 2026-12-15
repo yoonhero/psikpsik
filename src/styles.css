@@ -163,6 +163,7 @@ h1 span {
   margin-top: 22px;
   word-break: keep-all;
 }
+.rules > span { white-space: nowrap; }
 .rules b {
   white-space: nowrap;
   font-weight: 700;
@@ -406,4 +407,38 @@ h1 span {
   .rules b {
     display: inline-block;
   }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #cover { padding: 9px 18px; }
+  #cover .coverInner {
+    display: grid;
+    width: min(100%, 920px);
+    grid-template-columns: 56fr 44fr;
+    grid-template-rows: auto 1fr 1fr auto;
+    column-gap: 2.5%;
+    padding: 0;
+  }
+  #cover header, #cover .coverFoot { grid-column: 1 / -1; }
+  #cover header { padding-bottom: 9px; font-size: clamp(12px, 3.4svh, 17px); }
+  #cover h1 { font-size: clamp(24px, 6.5svh, 34px); }
+  #cover .period { font-size: 14px; bottom: 9px; padding: 2px 8px; }
+  #cover .pageNo { font-size: 31px; }
+  #cover .coverArt {
+    grid-row: 2 / 4;
+    align-self: center;
+    margin: 7px auto;
+    max-width: 137svh;
+  }
+  #cover .coverArt h2 { left: 4%; font-size: min(3.9vw, 10svh, 45px); }
+  #cover .rules {
+    font-size: clamp(14px, 3.6svh, 20px);
+    margin: 0;
+    align-self: end;
+    text-wrap: balance;
+  }
+  #cover .coverActions { margin: 13px 0 0; gap: 8px; align-self: start; }
+  #cover .coverActions button { padding: 12px clamp(10px, 2.5vw, 25px); font-size: 15px; }
+  #cover #start span { margin-left: 6px; }
+  #cover .coverFoot { padding: 5px 0; }
+  #cover .coverFoot button { font-size: 13px; }
 }

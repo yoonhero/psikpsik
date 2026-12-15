@@ -185,22 +185,17 @@ function problemText(q) {
   );
 }
 
-// The paths on the exam sheet are the unlock rules. Either end of a fork
-// is enough, so the player can always walk away from a difficult problem.
+// Circles record what happened on the paper. They never restrict what
+// the student may try next, including the last problem on a fresh sheet.
 const Routes = {
   passed(scores, n) {
     return scores[n] === 'both' || scores[n] === 'me';
   },
-  links(n) {
-    return n > 5 && n < 10 ? [n - 5, n - 4] : [];
-  },
   completed(scores) {
-    return [6, 7, 8, 9].filter((i) => this.passed(scores, i)).length;
+    return questions.filter(({ no }) => this.passed(scores, no)).length;
   },
-  open(scores, n) {
-    if (n <= 5) return true;
-    if (n === 10) return this.completed(scores) >= 2;
-    return this.links(n).some((i) => this.passed(scores, i));
+  open(_scores, n) {
+    return questions.some(({ no }) => n === no);
   },
   record(scores, n, winner) {
     if (scores[n] === 'me' || (this.passed(scores, n) && winner !== 'me')) return;

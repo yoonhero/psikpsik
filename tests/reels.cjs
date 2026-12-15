@@ -58,6 +58,21 @@ async function check(dir) {
       await row.locator('nav a:last-child').click();
       const options = page.locator('#quizAnswers button');
       await options.first().waitFor();
+      const source = page.url();
+      await page.locator('#trySetup').click();
+      await page.locator('#workbench.lab').waitFor();
+      const identical = await page.evaluate(() => {
+        const { n, input } = Prediction.decode(location.hash.slice(4));
+        const original = Puzzles.prepare(n, input);
+        return level.source === n && JSON.stringify(level) === JSON.stringify(Assembly.fromQuestion(original.level)) &&
+          JSON.stringify(run.world) === JSON.stringify(original.world) &&
+          JSON.stringify(run.kick) === JSON.stringify(original.kick);
+      });
+      assert.ok(identical, 'copied setup for ' + source);
+      await page.locator('#menu').click();
+      await page.locator('#returnToPuzzle').click();
+      assert.equal(page.url(), source);
+      assert.equal(await page.locator('#quizAnswers button[aria-pressed=true]').count(), 0);
       const labels = await options.allTextContents();
       assert.equal(labels.length, 5);
       const choice = labels.findIndex((label) => answer.startsWith(label + ' '));

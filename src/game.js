@@ -1,4 +1,4 @@
-let index, level, mine, phase, run, lines, beat, typing;
+let index, level, mine, phase, run;
 let frameId,
   previous,
   carry,
@@ -47,6 +47,7 @@ function pencil() {
 }
 function screen(name) {
   phase = name;
+  $('#notice').hidden = true;
   document.body.dataset.scene = name;
   for (const panel of document.querySelectorAll('.scene')) panel.hidden = panel.id !== name;
   if (name === 'cover') {
@@ -98,10 +99,37 @@ function edit(experiment, reset = true) {
 }
 function selection() {
   [...$('#choices').children].forEach((b, j) => b.setAttribute('aria-pressed', mine === level.answers[j]));
-  $('#submit').disabled = mine === null;
-  $('#submit').textContent = mine === null ? '답안 제출' : level.answers.indexOf(mine) + 1 + '번 제출';
+  const number = level.answers.indexOf(mine) + 1;
+  const custom = mine !== null && !number;
+  $('#handwrite').textContent = custom ? unit(mine) : '직접 쓰기';
+  $('#handwrite').setAttribute('aria-label', custom ? '내 답 ' + unit(mine) + ' 고치기' : '답 직접 쓰기');
+  $('#handwrite').classList.toggle('written', custom);
+  $('#submit').textContent = mine === null ? '먼저 실험' : custom ? '내 답 제출' : number + '번 제출';
   Plate.target(mine);
 }
+$('#handwrite').onclick = () => {
+  const field = $('#myNumber');
+  field.value = mine ?? '';
+  $('#myUnit').textContent = level.unit;
+  $('#eraseAnswer').hidden = mine === null;
+  $('#writePrompt').textContent = level.no + '번　' + (level.measure || level.ask);
+  $('#writeAnswer').showModal();
+  field.select();
+};
+$('#eraseAnswer').onclick = () => {
+  mine = null;
+  $('#writeAnswer').close();
+  selection();
+};
+$('#writeForm').onsubmit = (e) => {
+  e.preventDefault();
+  const v = $('#myNumber').valueAsNumber;
+  if (!Number.isFinite(v) || v < 0) return;
+  mine = Math.round(v * 100 + 1e-8) / 100;
+  $('#writeAnswer').close();
+  selection();
+  pencil();
+};
 function pick(j) {
   if (phase !== 'workbench' || level.free) return;
   mine = mine === level.answers[j] ? null : level.answers[j];
@@ -109,7 +137,11 @@ function pick(j) {
   pencil();
 }
 function submit() {
-  if (phase !== 'workbench' || (!level.free && mine === null) || Editor.dragging) return;
+  if (phase !== 'workbench' || Editor.dragging) return;
+  if (run.retainedPaper) {
+    run = Experiment.replay(level, run.retainedPaper);
+    return film();
+  }
   if (!Physics.clearance(level, run.world.lines, run.world.springs)) {
     Editor.notice('출발할 때 막대가 다른 물체와 겹칩니다.', true);
     return;
@@ -122,7 +154,6 @@ function film(play = true) {
   cancelSeek();
   screen('workbench');
   phase = 'film';
-  $('#notice').hidden = true;
   Workspace.close();
   Editor.clearSelection();
   $('#answerLine').hidden = true;
@@ -131,7 +162,7 @@ function film(play = true) {
   $('#liveHead').hidden = false;
   $('#labLine').hidden = true;
   $('#labParams').hidden = true;
-  $('#answer span').textContent = level.free ? '배치로' : '내 답 ' + unit(mine);
+  $('#answer span').textContent = level.free ? '배치로' : mine === null ? '답 고르기' : '내 답 ' + unit(mine);
   $('#answer').title = $('#answer').ariaLabel = level.free ? '배치 수정' : '배치와 답 수정';
   $('#skip').hidden = false;
   if (level.free) Lab.readout();
@@ -148,13 +179,16 @@ function revise(world, keep = false) {
   const cam = Plate.camera,
     pinned = level.free && cam.locked && !run.sim?.sky;
   const position = pinned ? { x: cam.x, y: cam.y, zoom: cam.zoom } : null;
-  const next = new Experiment(level);
-  next.nextId = run.nextId;
+  const timed = !level.free && !keep && run.sim.done && run.log.length;
+  const next = timed ? run.answerDraft() : new Experiment(level);
   const count = world.lines.length + world.springs.length;
-  Object.assign(next.world, structuredClone(world));
-  next.kick = run.kick;
-  for (const k of ['lines', 'springs']) next.world[k] = next.world[k].filter((o) => !next.blocked(k, o));
-  Motors.prune(Assembly.design(level), next.world);
+  if (!timed) {
+    next.nextId = run.nextId;
+    Object.assign(next.world, structuredClone(world));
+    next.kick = run.kick;
+    for (const k of ['lines', 'springs']) next.world[k] = next.world[k].filter((o) => !next.blocked(k, o));
+    Motors.prune(Assembly.design(level), next.world);
+  }
   const points = (s) => run.coordinates(s);
   const path = run.trace;
   Workspace.history(path.length ? [points(run.poses[0]), ...path, points(run.ball)] : null);
@@ -165,7 +199,8 @@ function revise(world, keep = false) {
     cam.paint();
     Editor.refresh();
   }
-  if (count !== next.world.lines.length + next.world.springs.length)
+  if (timed) Editor.notice('답만 바꾸면 실험 도중에 한 조작도 그대로 재생돼요.');
+  else if (count !== next.world.lines.length + next.world.springs.length)
     Editor.notice('출발점에서 공과 겹치는 장치를 뺐습니다.', true);
 }
 function prepareEdit() {
@@ -502,120 +537,13 @@ $('#skip').onclick = () => {
     return;
   }
   if (run.sim.done) {
-    reveal();
+    Desk.reveal();
     return;
   }
   seek(Infinity);
 };
-function reveal() {
-  cancelAnimationFrame(frameId);
-  const actual = run.sim,
-    ideal = Physics.ideal(level),
-    grade = Physics.grade(actual.value, mine, ideal);
-  lines = conversation({ actual, ideal, grade, level, mine, world: run.world });
-  const result = actual.stopped
-    ? '측정 실패'
-    : grade.winner === 'both'
-      ? '공동 정답'
-      : grade.winner === 'tie'
-        ? '무승부'
-        : grade.winner === 'npc'
-          ? '모범생 승리'
-          : grade.error === 0
-            ? '정답!'
-            : '내 승리';
-  $('#verdict').textContent = result;
-  $('#comparison').innerHTML =
-    '<span>내 답 <b>' +
-    unit(mine) +
-    '</b></span><span>실측 <b>' +
-    (actual.stopped ? stopText[actual.stopped] : unit(decimal(actual.value))) +
-    '</b></span><span>한정석 <b>' +
-    unit(ideal) +
-    '</b></span>';
-  Atlas.mark(level.no, grade);
-  $('#next').textContent = '문항 선택 →';
-  $('#endline').hidden = $('.nextActions').hidden = true;
-  $('#advance').hidden = false;
-  screen('reaction');
-  $('#say').classList.remove('done');
-  beat = 0;
-  $('#verdict').dataset.win = String(grade.winner === 'me' || grade.winner === 'both');
-  speak();
-}
-function speak() {
-  const [mood, line] = lines[beat];
-  Panel.cut(mood, beat);
-  $('.actor').setAttribute(
-    'aria-label',
-    {
-      normal: '말을 거는',
-      smug: '안경을 올리며 웃는',
-      happy: '활짝 웃는',
-      shock: '깜짝 놀란',
-      annoyed: '이마를 짚은',
-      confused: '고개를 갸웃하는',
-    }[mood] + ' 한정석',
-  );
-  const out = $('#speech');
-  $('#say').setAttribute('aria-label', '한정석. ' + line + (beat < lines.length - 1 ? ' 대화 계속' : ''));
-  const shown = document.createTextNode('');
-  const rest = document.createElement('span');
-  rest.style.visibility = 'hidden';
-  rest.setAttribute('aria-hidden', 'true');
-  out.replaceChildren(shown, rest);
-  let i = 0;
-  function draw() {
-    shown.data = line.slice(0, ++i);
-    rest.textContent = line.slice(i);
-    if (i < line.length) {
-      typing = setTimeout(draw, /[.?!…]/.test(line[i - 1]) ? 110 : 44);
-    } else completeLine();
-  }
-  if (reduced()) completeLine();
-  else typing = setTimeout(draw, beat ? 105 : 160);
-}
-function completeLine() {
-  clearTimeout(typing);
-  typing = null;
-  $('#speech').textContent = lines[beat][1];
-  if (beat === lines.length - 1) {
-    $('#endline').hidden = $('.nextActions').hidden = false;
-    $('#advance').hidden = true;
-    $('#say').classList.add('done');
-    const won = $('#verdict').dataset.win === 'true';
-    tone(won ? 523 : 330, 0.14);
-    tone(won ? 784 : 247, 0.19, 0.11);
-  } else $('#say').classList.remove('done');
-}
-function advance() {
-  if (typing) {
-    completeLine();
-    return;
-  }
-  if (beat < lines.length - 1) {
-    tone(630, 0.05);
-    beat++;
-    speak();
-  }
-}
-$('#reaction').onclick = (e) => {
-  if (!e.target.closest('.nextActions')) advance();
-};
-$('#next').onclick = () => {
-  tone(660);
-  Atlas.show();
-};
-$('#retry').onclick = () => {
-  tone(400);
-  revise(run.world);
-};
-$('#replay').onclick = () => {
-  run.seek(0);
-  film();
-};
 $('#submit').onclick = submit;
-$('#classic').onclick = () => {
+$('#start').onclick = () => {
   tone(530, 0.12);
   Atlas.show();
 };

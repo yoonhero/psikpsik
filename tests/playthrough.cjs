@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
+const completeExam = require('./complete-exam.cjs');
 
 const html = readFileSync(join(__dirname, '../dist/index.html'));
 const url = 'https://exam.invalid/';
@@ -13,7 +14,7 @@ const answers = {
   8: { distance: 4, stiffness: 0 }, 9: { position: 6, strength: 5 }, 10: { extra: 3, when: 4 },
 };
 
-async function play(browser, width, height) {
+async function play(browser, width, height, scenario) {
   const phone = width < 680;
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce',
@@ -32,6 +33,15 @@ async function play(browser, width, height) {
   });
   const text = (id) => page.locator(id).innerText();
   const click = (id) => phone ? page.locator(id).tap() : page.locator(id).click();
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
+  await scenario({ page, width, phone, click, text });
+  await page.close();
+  assert.deepEqual(errors, []);
+  console.log('PASS', scenario.name, width, height);
+}
+
+async function playthrough({ page, width, phone, click, text }) {
   const adjust = async (settings) => {
     for (const [key, index] of Object.entries(settings)) {
       const dial = '[data-variable="' + key + '"]';
@@ -96,15 +106,103 @@ async function play(browser, width, height) {
     }
     await click('#duelNext');
   };
-  await page.goto(url);
+  // Opening the newest question and speaking to the classmate must
+  // require neither a tutorial, a notebook score, nor a previous exam.
   await click('#start');
+  assert.equal(await page.locator('.questionNode:enabled').count(), 10);
+  await click('#mapTalk');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getAttribute('body', 'data-scene'), 'atlas');
+  await click('#mapTalk');
+  await click('#say');
+  await page.keyboard.press('2');
+  assert.match(await text('#speech'), /나 불러/);
+  await click('#next');
+  await page.keyboard.press('0');
+  assert.equal(await text('#qn'), '10.');
+  const reveal = async () => {
+    if (await page.isVisible('#submit')) await click('#submit');
+    if (!await page.isVisible('#skip.solid')) await click('#skip');
+    await click('#skip.solid');
+    await click('#skipLines');
+  };
+  await reveal();
+  assert.equal(await text('#verdict'), '연습');
+  await click('#atMoment');
+  assert.ok(Number(await page.inputValue('#seek')) > 0);
+  await click('#answer');
+  await click('#handwrite');
+  await page.fill('#myNumber', '7.755');
+  await click('#writeForm button');
+  assert.equal(await text('#handwrite'), '7.76 m');
+  await click('#handwrite');
+  await click('#eraseAnswer');
+  await click('#qn');
+  assert.match(await text('#gradeCount'), /^0/);
+  await click('[data-question="3"]');
+  await click('#choices button:nth-child(2)');
+  const kick = async (jy) => {
+    const box = await page.locator('#marble circle:first-child').boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - jy * box.width / (.86 * 4), { steps: 6 });
+    await page.mouse.up();
+    await page.waitForSelector('[data-tool="hand"].kickSet');
+  };
+  await kick(12.5);
+  await reveal();
+  assert.equal(await text('#verdict'), '정답!');
+  assert.match(await text('#comparison'), /1.50 m/);
+  await click('#retry');
+  await click('[data-tool=hand]');
+  await kick(2.5);
+  await reveal();
+  assert.match(await text('#speech'), /답은 안 바꿔/);
+  await click('#replies button:first-child');
+  await click('#saveCut');
+  await page.waitForSelector('#cutPhoto');
+  assert.match(await page.getAttribute('#cutPhoto', 'alt'), /반대쪽/);
+  await pngSize('#cutDownload');
+  await click('#cutPreview form button');
+  await click('#next');
+  assert.match(await text('#gradeCount'), /^1 /);
+  await click('#myPapers');
+  await click('#pastList button:first-child');
+  await reveal();
+  assert.match(await text('#speech'), /답은 안 바꿔/);
+  await click('#next');
+  await click('[data-question="1"]');
+  await click('[data-tool=pad]');
+  await page.selectOption('#lineMode', 'pivot');
+  assert.equal(await page.inputValue('#lineMode'), 'pivot');
+  await click('#qn');
+  await page.reload();
+  await click('#start');
+  assert.match(await text('#gradeCount'), /^1 /);
+  assert.ok(!await page.isVisible('#myPapers'));
+  await click('#mapCover');
+  await click('#openSupplement');
+  await click('#extraPhotos');
+  assert.match(await text('#photoBack'), /별책 부록/);
+  await click('#photoBack');
+  await click('#extraAuthor');
+  await page.waitForSelector('#setQuestion');
+  await click('#trySetup');
+  await click('#menu');
+  assert.equal(await text('#returnToPuzzle'), '출제 화면으로');
+  await click('#returnToPuzzle');
+  assert.equal(await page.getAttribute('body', 'data-scene'), 'afterword');
+  await click('#backFromQuiz');
+  await click('#puzzleStart');
   assert.match(await text('#answerStrip .filled'), /2/);
   await grade(/도전/);
   assert.match(await text('#answerStrip .actual'), /8 m/);
   await click('#duelNext');
   await solve(1);
   await page.reload();
-  await click('#start');
+  await click('#openSupplement');
+  await click('#puzzleStart');
   await page.waitForSelector('#chapterBreak[open]');
   // Do not follow numerical order. Finish with three blanks.
   for (const n of [4, 3, 7, 5, 9, 10]) {
@@ -129,7 +227,8 @@ async function play(browser, width, height) {
   await adjust(answers[6]);
   await grade(/낮은 길/);
   await page.reload();
-  await click('#start');
+  await click('#openSupplement');
+  await click('#puzzleStart');
   assert.match(await text('#duelSaved'), /낮은 길/);
   await adjust({ bounce: 3, grip: 3 });
   await grade(/정답/);
@@ -183,7 +282,16 @@ async function play(browser, width, height) {
   await page.goto(copied);
   await page.waitForSelector('#quizAnswers button');
   assert.equal(await page.isVisible('#changeSetup'), false);
+  assert.ok(await page.isVisible('#tryOriginal'));
   await click('#quizAnswers button:last-child');
+  await click('#trySetup');
+  await page.waitForSelector('#workbench.lab');
+  await click('#menu');
+  await click('#clear');
+  await click('#menu');
+  await click('#returnToPuzzle');
+  assert.equal(page.url(), copied);
+  assert.equal(await page.getAttribute('#quizAnswers button:last-child', 'aria-pressed'), 'true');
   await click('#checkQuiz');
   await click('#checkQuiz');
   assert.match(await text('#turnQuiz'), /내가 찍은 18.00 m/);
@@ -214,9 +322,13 @@ async function play(browser, width, height) {
   assert.match(await text('#quizGrade'), /정답.*12.00 m/);
   assert.ok(!await page.isVisible('#turnQuiz'));
   assert.equal(await savedBook(), completed);
-  await click('#afterHome');
+  await click('#tryOriginal');
+  assert.equal(await text('#qn'), '6.');
+  await click('#qn');
+  await click('#mapCover');
   assert.equal(page.url(), url);
-  await click('#start');
+  await click('#openSupplement');
+  await click('#puzzleStart');
   assert.equal(await text('#endingScore'), '10 / 10');
   assert.match(await text('#openPhotoDesk'), /3\/3/);
   await click('#endingBook');
@@ -224,20 +336,25 @@ async function play(browser, width, height) {
   await click('#copyPuzzle');
   await page.waitForSelector('#workbench.lab');
   await click('#menu');
+  await click('#returnToPuzzle');
+  assert.equal(await page.getAttribute('body', 'data-scene'), 'duel');
+  await click('#copyPuzzle');
+  await click('#menu');
   await click('#home');
-  await click('#classic');
+  await click('#start');
   await click('.questionNode[data-question="1"]');
   await page.waitForSelector('#choices button');
-  await page.close();
-  assert.deepEqual(errors, []);
-  console.log('PASS', width, height);
+  await click('#menu');
+  assert.ok(!await page.isVisible('#returnToPuzzle'));
 }
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
   try {
-    await play(browser, 390, 844);
-    await play(browser, 1280, 800);
+    for (const scenario of [completeExam, playthrough]) {
+      await play(browser, 390, 844, scenario);
+      await play(browser, 1280, 800, scenario);
+    }
   } finally {
     await browser.close();
   }

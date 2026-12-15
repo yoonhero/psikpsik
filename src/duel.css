@@ -445,19 +445,12 @@
   #closingMarks button { font-size: 18px; min-height: 32px; width: 29px; }
 }
 @media (max-width: 570px) {
-  .coverActions { gap: 8px; }
-  #start { padding-inline: 13px; }
-  #practice, #openBook { padding: 11px 10px; font-size: 15px; }
-  #start span { margin-left: 4px; }
   .coverFoot button { font-size: 13px; padding: 5px 2px; }
 }
 @media (max-width: 374px) {
   #duelProgress { gap: 2px; margin-left: 0; }
   #duelProgress span { width: 12px; font-size: 11px; }
   #duelProgress .passed::before { inset: -1px -1.5px; }
-  #start { font-size: 15px; padding-inline: 9px; }
-  #start span { display: none; }
-  #practice, #openBook { font-size: 14px; padding-inline: 7px; }
   .duelActions button { font-size: 13px; }
   #duelNext { font-size: 15px; padding-inline: 10px; }
   .duelActions { gap: 8px; }
@@ -638,6 +631,7 @@
 #originalQuiz { margin-right: auto; }
 #afterword #originalQuiz:not([hidden]) ~ #copyCode { color: var(--red); font-weight: 800; }
 #afterword .duelFoot { flex-wrap: wrap; row-gap: 2px; }
+#trySetup { color: var(--red); margin-right: auto; }
 #quizMessage, #codeError { color: #615d57; font: 500 15px/1.55 var(--sans); }
 #manualCopy { width: 100%; }
 #paperCode { min-width: 0; flex: 1; }
@@ -883,9 +877,6 @@
   #answerStrip small { font-size: 13px; }
   #duel[data-page='10'] #answerStrip { gap: 1.8em; }
   #duel[data-page='10'] #answerStrip span { gap: .55em; }
-}
-@media (max-width: 410px) {
-  #classic span { display: none; }
 }
 @media (max-width: 359px) {
   #answerStrip { font-size: 13px; }
