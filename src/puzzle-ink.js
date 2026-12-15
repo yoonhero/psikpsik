@@ -18,7 +18,12 @@ const PuzzleInk = (() => {
     const rad = Physics.radius;
     let [xmin, xmax, ymin, ymax] = bounds[n];
     if (n === 4 && model.interactive && !now) [xmin, xmax, ymin, ymax] = [0.85, 7.15, 1.1, 5.15];
-    if (n === 10) {
+    if (n === 10 && quiz) {
+      // Identical axes on every prediction card, including before play.
+      // Do not give away the landing distance through the framing.
+      xmin = -12;
+      xmax = 19;
+    } else if (n === 10) {
       for (const record of [trial, compare]) {
         const last = record?.poses.at(-1);
         if (last) xmin = Math.min(xmin, last.x - 1.3);
@@ -297,10 +302,13 @@ const PuzzleInk = (() => {
 
     if (q.h) {
       const top = Y(q.h - rad);
-      const left = Math.min(-8, xmin + 0.3);
+      // The table is the same eight metre fixture even when the camera
+      // zooms out to follow a ball rebounding off its left end.
+      const left = -8;
       rail(X(left), top, X(0), top);
       line(X(0), top, X(0), floor);
       rail(X(0), floor, X(xmax), floor);
+      if (xmin < left - 1) rail(X(xmin), floor, X(left), floor);
       line(X(left), top, X(left), floor, ink, pen);
       line(X(left), floor, X(0), floor, ink, 1.1, [4, 5]);
       const k = X(-7.1);
@@ -400,8 +408,8 @@ const PuzzleInk = (() => {
       c.restore();
       if (sheet && now?.done) {
         arrow(X(4.7), Y(3.55), X(3.3), Y(4.35), red, 3);
-      } else if (model.interactive && now?.done) snapshot();
-      else if (!quiz && (!model.interactive || !now)) {
+      } else if (now?.done) snapshot();
+      else if (!quiz && !now) {
         arrow(X(4.7), Y(3.55), X(3.3), Y(4.35), red, 3);
         label(X(4.5), Y(4.8), '5 m/s', red);
       }

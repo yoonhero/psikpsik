@@ -1,3 +1,24 @@
+// A film and its playable question share only the versioned settings.
+// Retain the short code when the document is opened from a local file.
+const ProblemLink = (() => {
+  const web = ['http:', 'https:'].includes(location.protocol);
+  const name = web ? '문제 링크' : '문제 코드';
+  async function copy(code, field, status) {
+    const text = web ? location.origin + location.pathname + '#11=' + code : code;
+    field.hidden = true;
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = name + '를 복사했습니다. 문제 코드 ' + code;
+    } catch {
+      field.hidden = false;
+      field.value = text;
+      field.select();
+      status.textContent = '선택된 ' + name + '를 복사하세요.';
+    }
+  }
+  return { label: name + ' 복사', copy };
+})();
+
 // The two desk mates have handed in the paper. A separate prediction
 // problem can be played from its code, without opening the saved exam.
 const Afterword = (() => {
@@ -5,7 +26,6 @@ const Afterword = (() => {
   const select = $('#sourceQuestion'), answers = $('#quizAnswers');
   const home = () => screen('cover');
   let n, input, trial, question, chosen, author, leave, job, mode;
-  const web = ['http:', 'https:'].includes(location.protocol);
   for (const page of Notebook.pages) {
     const option = document.createElement('option');
     option.value = page;
@@ -106,8 +126,8 @@ const Afterword = (() => {
         answers.append(b);
       }
       $('#quizGrade').textContent = '결과를 예상해 보세요.';
-      $('#quizExplain').textContent = '보기 하나를 고른 뒤 실험하세요. 측정값은 소수 둘째 자리까지 표시합니다.';
-      $('#copyCode').textContent = web ? '문제 링크 복사' : '문제 코드 복사';
+      $('#quizExplain').textContent = '실험값에 가장 가까운 보기를 고르세요. 측정값은 소수 둘째 자리까지 표시합니다.';
+      $('#copyCode').textContent = ProblemLink.label;
       stage('ready');
       draw();
       heading();
@@ -164,7 +184,7 @@ const Afterword = (() => {
     heading();
   }
   const compose = (back) => enter(back, '마지막 장');
-  function read(back) {
+  function read(back = home) {
     $('#codeError').textContent = '';
     $('#paperCode').value = '';
     $('#enterCode').showModal();
@@ -182,6 +202,10 @@ const Afterword = (() => {
   function close(back) {
     cancelAnimationFrame(job);
     trial = null;
+    if (!author && location.hash.startsWith('#11=')) {
+      try { history.replaceState(history.state, '', location.href.split('#')[0]); }
+      catch { /* Some local file viewers disallow changing the address. */ }
+    }
     back();
   }
   select.onchange = () => configure(Number(select.value));
@@ -189,20 +213,7 @@ const Afterword = (() => {
   $('#checkQuiz').onclick = experiment;
   $('#changeSetup').onclick = () => configure(n, input);
   $('#afterVideo').onclick = () => Studio.open(trial, input, null, true);
-  $('#copyCode').onclick = async () => {
-    const label = web ? '문제 링크' : '문제 코드';
-    const text = web ? location.origin + location.pathname + '#11=' + question.code : question.code;
-    try {
-      await navigator.clipboard.writeText(text);
-      $('#quizMessage').textContent = label + '를 복사했습니다. 문제 코드 ' + question.code;
-    } catch {
-      const field = $('#manualCopy');
-      field.hidden = false;
-      field.value = text;
-      field.select();
-      $('#quizMessage').textContent = '선택된 ' + label + '를 복사하세요.';
-    }
-  };
+  $('#copyCode').onclick = () => ProblemLink.copy(question.code, $('#manualCopy'), $('#quizMessage'));
   $('#backFromQuiz').onclick = () => close(leave);
   $('#afterHome').onclick = () => close(home);
   document.addEventListener('keydown', (e) => {

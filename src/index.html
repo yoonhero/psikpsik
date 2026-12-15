@@ -26,7 +26,8 @@
       <div class="coverActions"><button id="start" class="solid">시험 시작 <span>→</span></button><button id="openBook">문항표</button><button id="practice">자유 실험</button></div>
       <div class="coverFoot">
         <button class="quiet" id="instructions">응시 요령</button>
-        <button id="classic" class="quiet">원본 10문항 자유 풀이</button>
+        <button id="coverCode" class="quiet">받은 문제</button>
+        <button id="classic" class="quiet">원본 <span>10문항 </span>자유 풀이</button>
         <button class="quiet" id="audio">소리 켜짐</button>
       </div>
     </div>
@@ -224,6 +225,7 @@
           <h2 tabindex="-1"><span id="duelNo"></span> <span id="duelTitle"></span></h2>
           <p id="duelGoal"></p>
           <p id="duelFacts"></p>
+          <div id="answerStrip" hidden></div>
         </div>
         <div class="marginComic">
           <span class="faceCut"><i class="actor" aria-hidden="true" data-mood="normal"></i></span>
@@ -412,7 +414,10 @@
         <button id="movieStill">현재 장면 PNG</button>
         <button class="solid" id="movieRecord">영상 저장</button>
       </div>
-      <p id="filmCode" hidden></p>
+      <div id="filmShare" hidden>
+        <p id="filmCode"></p><button id="copyFilm"></button>
+      </div>
+      <input id="filmCopy" aria-label="복사할 문제 주소 또는 코드" readonly hidden>
       <p id="movieStatus" role="status"></p>
     </div>
   </div>

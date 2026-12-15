@@ -6,6 +6,18 @@ const p = (x, y = 0, vx = 0, vy = 0) => ({ x, y, vx, vy });
 const field = (world, body) => Physics.fieldAt(world, body);
 const staticPlane = (v = 0, m = 1) =>
   A.paper({ h: 0, g: 0, plan: true, flat: true, balls: [A.ball('A', 0, 0, m, v)] });
+test('quiz work has the gradient of the simulated field for both signs and through the core', () => {
+  for (const force of [-40, 40]) {
+    const m = { x: 0.4, y: 2.1, force };
+    const world = { magnets: [m] }, h = 1e-5;
+    for (const z of [p(0.4, 2.1), p(-1, 2.2), p(0.41, 2.11), p(1.8, 5)]) {
+      const f = field(world, z);
+      near(Magnet.work(m, p(z.x - h, z.y), p(z.x + h, z.y)) / (2 * h), f.fx);
+      near(Magnet.work(m, p(z.x, z.y - h), p(z.x, z.y + h)) / (2 * h), f.fy);
+      near(Magnet.work(m, m, z) + Magnet.work(m, z, m), 0);
+    }
+  }
+});
 test('one metre calibration, continuity across old boundaries and a finite magnetic core', () => {
   const w = { magnets: [{ x: 0, y: 0, force: 38 }] };
   const fx = (x) => field(w, p(x)).fx;

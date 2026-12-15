@@ -28,7 +28,8 @@ const Prediction = (() => {
     const fmt = Margin.fmt;
     switch (n) {
       case 1: return (a.surface ? '지면' : '수평면') + '에 사포 ' + a.length + ' m를 붙였다.';
-      case 2: return fmt(a.when) + '초에 ' + (a.ball ? 'B' : 'A') + '에 오른쪽으로 2 N·s의 충격을 준다.';
+      case 2: return fmt(a.when) + '초에 ' + (a.ball ? 'B' : 'A') + '에 오른쪽으로 2 N·s의 충격을 준다.' +
+        (a.when === 1 ? ' 충격 직후 충돌한다.' : '');
       case 3: return 'A는 ' + Puzzles.massWithClips(a, 1) + ' kg, B는 ' +
         Puzzles.massWithClips(a, 2) + ' kg. 두 추를 동시에 놓는다.';
       case 4: return 'B에서 축까지 ' + a.arm + ' m · A에 막대와 수직으로 6 N을 계속 가한다.';
@@ -36,9 +37,15 @@ const Prediction = (() => {
       case 6: return '첫 착지점의 반발 계수 ' + fmt(a.bounce) + ' · 마찰 계수 ' + fmt(a.grip);
       case 7: return '사포 시작점 ' + a.offset + ' m · ' + fmt(a.when) + '초에 오른쪽으로 8 N·s';
       case 8: return '빗면을 ' + a.distance + ' m 내려오면 ' + a.stiffness + ' N/m의 용수철에 닿는다.';
-      case 9: return (a.position ? 'Q에서 왼쪽으로 ' + a.position + ' m' : 'Q의 바로 아래') +
-        '에 자석 · 1 m에서 당기는 힘 ' + a.strength + ' N';
-      case 10: return fmt(a.when) + '초에 B에 왼쪽으로 7.5 N·s의 충격을 준다.';
+      case 9: {
+        const { level: q, world } = Puzzles.prepare(n, a);
+        const bottom = { x: q.pivot.x, y: q.pivot.y - (q.pivot.x - q.spawn.x) };
+        const work = Magnet.work(world.magnets[0], q.spawn, bottom);
+        return (a.position ? 'Q 왼쪽 ' + a.position + ' m' : 'Q 바로 아래') +
+          '에 자석 (1 m에서 ' + a.strength + ' N) · Q까지 자석이 한 일은 약 ' + fmt(work) + ' J';
+      }
+      case 10: return 'A는 ' + (Puzzles.question(n).m + a.extra) + ' kg. ' +
+        fmt(a.when) + '초에 B에 왼쪽으로 7.5 N·s의 충격을 준다.';
     }
   }
   function read(n, s) {
@@ -67,7 +74,7 @@ const Prediction = (() => {
       case 7: return '수평면에서 ' + f(s.t - 1) + '초, 떨어지는 데 1초야.';
       case 8: return !s.springUsed ? '아직 용수철에 닿기 전이야.' :
         Puzzles.separated(trial) ? '이미 용수철을 떠났어. 올라가며 느려지고 있어.' : '이때는 아직 용수철이 눌려 있어.';
-      case 9: return a.position ? '자석에서 멀어지면 자석이 뒤쪽으로 당겨.' : 'Q에 가까워질수록 자석도 공을 당겨 줘.';
+      case 9: return '중력이 한 일은 32 J야. 자석이 한 일을 더하면 Q에서의 운동 에너지야.';
       case 10: return s.kickTime <= s.pairTime ? '충돌 전에 B를 밀어서 A와 더 세게 부딪쳤어.' :
         'B를 왼쪽으로 튕겨서 가로 속도가 7.5 m/s 줄었어.';
     }

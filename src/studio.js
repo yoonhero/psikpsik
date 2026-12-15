@@ -5,6 +5,18 @@ const Studio = (() => {
   const c = canvas.getContext('2d', { alpha: false });
   const red = '#b42b20', ink = '#161513', grey = '#696560';
   const image = new Image();
+  const teasers = {
+    1: '사포는 언제부터 공을 늦출 수 있을까?',
+    2: '충돌이 먼저일까, 튕기는 게 먼저일까?',
+    3: '부호 조심! A가 위로 갈지 아래로 갈지부터 보자.',
+    4: '축을 옮기면 두 공이 그리는 원도 바뀌어.',
+    5: '꼭대기에서 공은 어느 쪽으로 달리고 있을까?',
+    6: '얼마나 높이 튈까? 가로 속력도 변할까?',
+    7: '수평면에 머무는 시간부터 생각해 봐.',
+    8: '셔터가 닫힐 때까지 용수철이 다시 펴질까?',
+    9: '중력과 자석이 공에 해 준 일을 더해 봐.',
+    10: 'B가 수평면을 떠날 때 얼마나 빠를까?',
+  };
   const status = (line) => { $('#movieStatus').textContent = line; };
   let scene, raf, clock, at, recording, format;
   const sans = 'ExamSans, sans-serif', serif = 'ExamSerif, ExamSans, serif', pen = 'Writing, cursive';
@@ -72,7 +84,7 @@ const Studio = (() => {
     const peakIndex = record.level.no === 9 ? record.poses.findIndex((p) => Puzzles.speed(p) === result.peak) : null;
     return { frame, record, result, settings, peakIndex, length: Math.max(3, Math.min(6, record.sim.t * 1.55)) };
   }
-  function render(seconds) {
+  function render(seconds, still = false) {
     const { n, main, question, quiz, intro, first, cut, duration } = scene;
     at = Math.max(0, Math.min(seconds, duration));
     slider.value = at;
@@ -89,7 +101,12 @@ const Studio = (() => {
     frame.sim = prompt ? null : frame.poses[frame.tick];
     c.fillStyle = 'white';
     c.fillRect(0, 0, 1080, 1920);
-    text('제 4 교시', 183, 132, 34, serif);
+    // Keep the question code, rightmost choice and explanation clear of
+    // common caption and playback controls in a portrait video.
+    c.save();
+    c.translate(9, 75);
+    c.scale(0.93, 0.93);
+    text(quiz ? question.code : '제 4 교시', 183, 132, 34, quiz ? sans : serif);
     text('물리학 Ⅰ', 530, 128, 55, serif);
     text(String(scene.number).padStart(2, '0'), 925, 125, 56, serif);
     c.fillRect(65, 185, 938, 5);
@@ -108,7 +125,8 @@ const Studio = (() => {
     c.fillRect(69, 1122, 910, 2);
     c.fillStyle = red;
     c.fillRect(69, 1120, 910 * (prompt ? -local / (second ? 1.8 : intro) : progress), 5);
-    const clock = prompt ? (second ? '조건을 바꾸면?' : '결과를 예상해 보세요') :
+    const clock = prompt ? (second ? '조건을 바꾸면?' :
+      (quiz ? '가장 가까운 보기를 고르세요' : '결과를 예상해 보세요') + (still ? '' : '　' + Math.ceil(-local) + '초')) :
       end ? '실험 결과' : (first ? (early ? '첫 번째 실험   ' : '두 번째 실험   ') : '') + Margin.fmt(frame.sim.t) + ' s';
     text(clock, 524, 1171, 34, sans, grey, 500);
     if (quiz) {
@@ -126,7 +144,7 @@ const Studio = (() => {
       paragraph(page.goal, 524, 1267, 900, 42, 2, 600);
     }
     if (!end) {
-      friend(prompt ? 1 : 0, quiz ? '어느 번호에 동그라미 칠 거야?' : second ? secondTake[n] : page.opening);
+      friend(prompt ? 1 : 0, quiz ? teasers[n] : second ? secondTake[n] : page.opening);
     } else if (quiz) {
       friend(4, '정답은 ' + (question.correct + 1) + '번! ' + question.insight);
     } else if (early && n === 6) {
@@ -140,7 +158,8 @@ const Studio = (() => {
     text('시험지를 망쳐라!', 0, 0, 75, pen, red, 400);
     c.fillRect(-193, 46, 385, 4);
     c.restore();
-    if (quiz) text('문제 코드   ' + question.code, 524, 1790, 36, sans, grey, 500);
+    if (quiz) text('받은 문제에서 풀기   ' + question.code, 524, 1790, 36, sans, grey, 500);
+    c.restore();
   }
 
   function preview() {
@@ -159,15 +178,17 @@ const Studio = (() => {
     const quiz = mode === 'quiz';
     scene.quiz = quiz;
     scene.first = mode === 'pair' && scene.other;
-    scene.intro = quiz ? 5.5 : 3.5;
+    scene.intro = quiz ? 5 : 3;
     scene.cut = scene.first ? scene.first.length + 4 : 0;
     scene.duration = scene.intro + scene.main.length + scene.cut + 3.5;
     slider.max = scene.duration;
     $('#movieQuiz').setAttribute('aria-pressed', String(quiz));
     $('#movieStyle').setAttribute('aria-pressed', String(mode === 'single'));
     $('#moviePair').setAttribute('aria-pressed', String(mode === 'pair'));
-    $('#filmCode').hidden = !quiz;
+    $('#filmShare').hidden = !quiz;
+    $('#filmCopy').hidden = true;
     $('#filmCode').textContent = '문제 코드  ' + scene.question.code;
+    $('#copyFilm').textContent = ProblemLink.label;
     $('#videoSpec').textContent = '1080 × 1920 · 무음 · ' + scene.duration.toFixed(1) + '초';
     status(format ? '저장할 때는 이 창을 열어 두세요.' : '이 브라우저에서는 PNG 저장만 지원합니다.');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) render(0);
@@ -256,10 +277,15 @@ const Studio = (() => {
     enable();
     style(quiz ? 'quiz' : scene.other ? 'pair' : 'single');
   }
-  slider.oninput = () => { cancelAnimationFrame(raf); render(+slider.value); };
+  function seek(seconds, still = false) {
+    cancelAnimationFrame(raf);
+    render(seconds, still);
+  }
+  slider.oninput = () => seek(+slider.value);
   $('#moviePair').onclick = () => style('pair');
   $('#movieStyle').onclick = () => style('single');
   $('#movieQuiz').onclick = () => style('quiz');
+  $('#copyFilm').onclick = () => ProblemLink.copy(scene.question.code, $('#filmCopy'), $('#movieStatus'));
   $('#movieRestart').onclick = preview;
   $('#movieRecord').onclick = record;
   $('#movieStill').onclick = () => {
@@ -271,12 +297,18 @@ const Studio = (() => {
     });
   };
   image.onload = () => { if (dialog.open) render(at); };
-  dialog.onclose = () => { stop(); scene = null; };
+  // A close event is queued. Opening the next film in the same frame
+  // must not discard the new scene when that old event is delivered.
+  dialog.onclose = () => {
+    if (dialog.open) return;
+    stop();
+    scene = null;
+  };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && recording) {
       stop();
       status('다른 창으로 이동해 녹화를 취소했습니다.');
     }
   });
-  return { open, saveFile, portrait };
+  return { open, saveFile, portrait, seek };
 })();

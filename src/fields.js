@@ -188,7 +188,16 @@ const Magnet = (() => {
   const factor = (d2) => ((1 + core2) / (d2 + core2)) ** 2.5;
   // |F| <= tail(magnet) / d⁴ outside the finite core.
   const tail = (magnet) => Math.abs(magnet.force) * (1 + core2) ** 2.5;
+  // Integrate the same softened force between two positions. This gives
+  // the work for a quiz without reading the simulated final velocity.
+  function work(magnet, from, to) {
+    const potential = (p) => {
+      const d2 = (p.x - magnet.x) ** 2 + (p.y - magnet.y) ** 2;
+      return -magnet.force * (1 + core2) ** 2.5 / (3 * (d2 + core2) ** 1.5);
+    };
+    return potential(from) - potential(to);
+  }
   const grip = (force) => 0.7 + Math.abs(force) / 38;
   const strength = (distance, sign) => Math.sign(sign) * clamp(Math.round((distance - 0.7) * 38), 1, 90);
-  return { factor, grip, strength, core2, tail };
+  return { factor, grip, strength, core2, tail, work };
 })();

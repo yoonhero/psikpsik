@@ -787,3 +787,69 @@
   #showSheet { padding: 12px; font-size: 14px; }
   #sheetDialog > div { font-size: 13px; }
 }
+
+/* The first and the last questions bookend the paper with the actual
+   answers that have already been shaded in. */
+#answerStrip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  margin-top: 13px;
+  font: 700 17px/1.5 var(--serif);
+  max-width: 550px;
+}
+#answerStrip small { font: 500 14px var(--sans); color: #595651; }
+#answerStrip span {
+  position: relative;
+  display: inline-flex;
+  gap: .35em;
+  align-items: center;
+  white-space: nowrap;
+}
+#answerStrip i {
+  display: grid;
+  width: 1.18em;
+  height: 1.18em;
+  place-content: center;
+  border: 1px solid;
+  border-radius: 50%;
+  font: 400 .92em/1 var(--serif);
+}
+#answerStrip i.filled {
+  color: white;
+  background: repeating-linear-gradient(-40deg, #181715 0 3px, #444 3px 4px);
+  border-color: var(--ink);
+}
+#duel[data-page='10'] #answerStrip { justify-content: start; gap: 2.5em; }
+#duel[data-page='10'] #answerStrip span { gap: .8em; }
+#duel[data-state=result] #answerStrip .actual::after {
+  content: '';
+  position: absolute;
+  inset: -3px -6px;
+  border: 2px solid var(--red);
+  border-radius: 50% 46% 49% 48%;
+  transform: rotate(-8deg);
+  animation: markIn .26s ease-out;
+}
+#cover .coverFoot { grid-template-columns: auto auto auto auto; justify-content: space-between; }
+#cover .coverFoot span { font-size: inherit; }
+#filmShare { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 5px; }
+#filmShare #filmCode { font: 500 14px var(--sans); margin: 0; }
+#copyFilm { font-size: 14px; color: var(--red); min-height: 37px; text-decoration: underline; text-underline-offset: 3px; }
+#filmCopy { width: 100%; padding: 5px; font: 500 16px var(--sans); }
+@media (max-width: 680px) {
+  #answerStrip { font-size: 15px; margin-top: 10px; }
+  #answerStrip small { font-size: 13px; }
+  #duel[data-page='10'] #answerStrip { gap: 1.8em; }
+  #duel[data-page='10'] #answerStrip span { gap: .55em; }
+}
+@media (max-width: 410px) {
+  #classic span { display: none; }
+}
+@media (max-width: 359px) {
+  #answerStrip { font-size: 13px; }
+  #answerStrip small { font-size: 12px; }
+  #cover .coverFoot button, #filmShare #filmCode, #copyFilm { font-size: 12px; }
+  #filmShare { gap: 5px; }
+}

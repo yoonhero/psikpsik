@@ -220,6 +220,13 @@ test('every allowed setting finishes, exports a unique, answerable question, and
         assert.equal(Puzzles.evaluate(other).pass, false, 'the foil should be a miss on ' + n);
       }
       const quiz = Prediction.create(r, a);
+      if (n === 9) {
+        const work = Number(quiz.setup.match(/약 ([\d.]+) J/)[1]);
+        const speed = Math.sqrt(2 * (32 + work));
+        near(speed, r.sim.value, 0.008);
+        const differences = quiz.choices.map((v) => Math.abs(Number(v) - speed));
+        assert.equal(differences.indexOf(Math.min(...differences)), quiz.correct);
+      }
       if (n === 8) assert.equal(quiz.insight.includes('떠났어'), result.released);
       assert.doesNotMatch(quiz.insight + quiz.setup, /NaN|undefined|—/);
       assert.deepEqual(Prediction.decode(quiz.code), { n, input: a });

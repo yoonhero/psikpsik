@@ -20,6 +20,10 @@ async function play(browser, width, height) {
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    // Exercise the copy fallback without using the real clipboard.
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+  });
   page.setDefaultTimeout(10000);
   await page.route('**/*', (route) => {
     if (route.request().url() === url) return route.fulfill({ contentType: 'text/html; charset=UTF-8', body: html });
@@ -79,6 +83,8 @@ async function play(browser, width, height) {
       assert.equal(await page.getAttribute('#cueSwitch', 'aria-pressed'), 'false');
     }
     await grade(/정답/);
+    if (n === 1 || n === 10)
+      assert.equal(await page.locator('#answerStrip .actual').count(), n === 1 ? 1 : 2);
     if (n === 10) {
       const before = await savedBook();
       await click('#moments button:first-child');
@@ -92,7 +98,9 @@ async function play(browser, width, height) {
   };
   await page.goto(url);
   await click('#start');
+  assert.match(await text('#answerStrip .filled'), /2/);
   await grade(/도전/);
+  assert.match(await text('#answerStrip .actual'), /8 m/);
   await click('#duelNext');
   await solve(1);
   await page.reload();
@@ -131,6 +139,9 @@ async function play(browser, width, height) {
   assert.equal(await page.getAttribute('#moviePair', 'aria-pressed'), 'true');
   await click('#movieQuiz');
   assert.match(await text('#filmCode'), /P1-6-33/);
+  await click('#copyFilm');
+  const copied = await page.inputValue('#filmCopy');
+  assert.equal(copied, url + '#11=P1-6-33');
   await pngSize('#movieStill');
   await click('#studio form button');
   await click('#duelNext');
@@ -160,10 +171,20 @@ async function play(browser, width, height) {
   await click('#checkQuiz');
   assert.match(await text('#quizGrade'), /정답.*12.00 m/);
   await click('#afterHome');
-  await page.goto(url + '#11=P1-6-33');
+  await click('#coverCode');
+  await page.fill('#paperCode', 'P1-1-99');
+  await click('#readQuestion button');
+  assert.match(await text('#codeError'), /확인/);
+  await page.fill('#paperCode', copied);
+  await click('#readQuestion button');
+  await page.waitForSelector('#quizAnswers button');
+  await click('#afterHome');
+  assert.equal(await savedBook(), completed);
+  await page.goto(copied);
   await page.waitForSelector('#quizAnswers button');
   assert.equal(await page.isVisible('#changeSetup'), false);
   await click('#afterHome');
+  assert.equal(page.url(), url);
   await click('#start');
   assert.equal(await text('#endingScore'), '10 / 10');
   assert.match(await text('#openPhotoDesk'), /3\/3/);

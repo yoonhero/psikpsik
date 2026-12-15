@@ -161,6 +161,24 @@ const Duel = (() => {
     $face.dataset.mood = mood;
     $('#banter').textContent = text;
   }
+  // On the first sheet one answer is already in pencil. By the last
+  // sheet there are two of them, graded independently at first contact.
+  function writtenAnswers(showResult) {
+    const strip = $('#answerStrip');
+    strip.hidden = n !== 1 && n !== 10;
+    if (strip.hidden) return;
+    const actual = (ok) => showResult && ok ? ' class="actual"' : '';
+    if (n === 1) {
+      const answers = Puzzles.question(n).answers;
+      strip.innerHTML = '<small>내 답</small>' + answers.map((m, i) =>
+        '<span' + actual(showResult && Puzzles.same(trial.sim.hits[0]?.x, m)) + '><i' +
+        (m === 6 ? ' class="filled" aria-label="칠한 답 2번"' : '') + '>' + (i + 1) + '</i>' + m + ' m</span>').join('');
+    } else {
+      strip.innerHTML = ['A', 'B'].map((id, i) =>
+        '<span' + actual(showResult && Puzzles.same(trial.sim.landings?.[id]?.x, 5)) +
+        '><small>' + (i ? '정석이의 답' : '내 답') + '</small> ' + id + '　5 m</span>').join('');
+    }
+  }
   function enter(page, fromEnding = false) {
     if (!Notebook.open(book, page)) return;
     cancel();
@@ -340,6 +358,7 @@ const Duel = (() => {
   function stage(name) {
     state = name;
     $('#duel').dataset.state = name;
+    if (name === 'loading' || name === 'result' || name === 'edit') writtenAnswers(name === 'result');
     $('#adjustments').hidden = name !== 'edit';
     $('#duelResult').hidden = name !== 'result';
     $('#duelTransport').hidden = name === 'edit' || name === 'result';
@@ -577,6 +596,7 @@ const Duel = (() => {
         note = '내 최고 기록 ' + Margin.fmt(bestSpin) + ' rad/s';
       } else note = Margin.observation(n, s, outcome);
     } else if (partial) note = outcome.first ? '첫 궤적을 남겼어요. 다른 길도 찾아보세요.' : '이 길은 이미 찾았어요. 다른 높이에 도전하세요.';
+    else if (n === 10) note = Margin.fmt(Math.abs(s.landings.A.t - s.landings.B.t)) + '초 차이로 같은 곳에 착지했어요.';
     else if (review) note = '공동 답안지에 남긴 풀이입니다.';
     else if (endingNow) note = count() === 10 ? '열 문제를 모두 풀었습니다.' : '마지막 종이 울렸습니다.';
     else if (outcome.unlock) note = count() + '문제 해결 · 다음 장이 열렸어요.';
@@ -689,6 +709,7 @@ const Duel = (() => {
   $('#bookHome').onclick = $('#endingHome').onclick = () => screen('cover');
   $('#bookEnding').onclick = ending;
   $('#readCode').onclick = () => Afterword.read(showBook);
+  $('#coverCode').onclick = () => Afterword.read();
   $('#bookClassic').onclick = () => Atlas.show();
   $('#start').onclick = () => {
     if (showEnding()) return ending();
