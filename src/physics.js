@@ -1156,7 +1156,7 @@ const Physics = (() => {
       s.flowDistance = distance;
     }
 
-    function step(kick) {
+    function step(kick, nextEditTick) {
       if (s.done) return;
       s.impacts.length = 0;
       sync('lines', segment);
@@ -1290,8 +1290,18 @@ const Physics = (() => {
           readRotors();
           return;
         }
-        idle = s.onTable && Math.abs(s.vx) < 0.0001 ? idle + stepSize : 0;
-        if (!free && !set.b && idle >= 0.7) return stop('table');
+        // Rest on the table is only terminal if nothing is on its way
+        // to disturb it. A scheduled input acts at the start of its tick.
+        if (!free && !set.b && s.onTable && Math.abs(s.vx) < 0.0001 && speed < 0.0001 && !sand.moving) {
+          idle += stepSize;
+          if (idle >= 0.7) {
+            if (!(kick?.tick > tick || nextEditTick > tick)) return stop('table');
+            s.waitingSince ??= tick;
+          }
+        } else if (idle) {
+          idle = 0;
+          delete s.waitingSince;
+        }
       }
       if (sand.count) sand.snapshot();
       readRotors();

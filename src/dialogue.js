@@ -36,11 +36,17 @@ function conversation({ actual: s, grade, world, level: q, mine, ideal }) {
   if (s.motorUsed && (s.hingeUsed || q.pivot)) {
     if (q.kind === 'torque' && s.angularSpeed < -0.01)
       return pair('confused', '힘은 이쪽인데…', 'shock', '모터 거꾸로 달았어?');
+    if (q.kind === 'orbit') {
+      if (s.turn < 0) return pair('shock', '잠깐, 그쪽으로 돌아?', 'happy', '건너편에서 만나긴 하네.');
+      if (s.t < ideal - .005) return pair('shock', '벌써 Q야?', 'confused', '모터 보다가 시계 놓쳤어.');
+      if (s.t > ideal + .005) return pair('normal', '나 시계 다시 봤어.', 'confused', '모터 달고 더 늦게 와?');
+      return pair('normal', '내 시계랑 맞춰 봐.', 'happy', '모터까지 달고 나랑 똑같네.');
+    }
     if (q.pivot && s.value < 0.01)
       return pair('normal', '진짜 안 움직이네.', 'confused', '모터가 버티고 있는 거야?');
     return wins
       ? pair('confused', '여기 동그라미 안에 M…', 'annoyed', '나 질량인 줄 알았잖아.')
-      : pair('normal', '힘껏 돌린 거 맞아?', 'smug', '저쪽에 추도 달려 있잖아.');
+      : pair('normal', '힘껏 돌린 거 맞아?', 'smug', '나도 샤프로 한번 돌려 볼까?');
   }
   if (s.rodHit) return pair('confused', '공은 안 닿았는데?', 'shock', '아, 막대 끝!');
   if (q.kind === 'collision') {
@@ -60,17 +66,27 @@ function conversation({ actual: s, grade, world, level: q, mine, ideal }) {
         wins ? 'annoyed' : 'smug',
         wins ? '그럼 정지해 있다고 왜 써 놔.' : '그래도 내 쪽이네?',
       );
+    if (s.roughUsed) {
+      const meeting = (q.second.x - q.spawn.x - 2 * Physics.radius) / q.v;
+      return s.pairTime > meeting + .005
+        ? pair('confused', '왜 이렇게 늦게 부딪혔지?', 'shock', '아, 바닥에 사포 붙였어?')
+        : pair('normal', '나 방금 두 소리 들었어.', 'confused', '쿵 말고, 종이 긁는 소리.');
+    }
   }
   if (q.kind === 'pulley' && s.y > q.spawn.y + 0.01)
     return pair('shock', '어? 무거운 추가 올라가.', 'confused', '나 그림 거꾸로 봤나?');
+  if (q.kind === 'pulley' && s.magnetUsed)
+    return pair('normal', '줄만 따라가고 있었는데.', 'shock', '저기 자석은 왜 있어?');
   if (q.kind === 'torque' && s.angularSpeed < -0.01)
     return pair('shock', '반대로 도는데?', 'normal', '아, 각속도의 크기.');
   if (q.kind === 'orbit' && s.turn < 0)
     return pair('confused', '그쪽으로도 가 보게?', 'happy', '그러네. Q는 한 군데네.');
   if (s.kickUsed && q.pivot && noChange)
-    return pair('normal', '딱 축 쪽으로 쳤네.', 'smug', '그러면 안 빨라지지.');
+    return pair('normal', '방금 손 나왔잖아.', 'confused', '근데 답은 왜 그대로지?');
   if (s.firstFloorGrip && q.n === 1 && noChange)
     return pair('normal', '바닥에다 사포 붙였어?', 'smug', '닿는 데까지만 재는데?');
+  if (s.padUsed && q.n === 1 && noChange)
+    return pair('confused', '여기 고무 깔아 놨어?', 'happy', '나도 한 번 튄 다음이 궁금해.');
   if (s.roughUsed && noChange)
     return pair('confused', '사포 붙인 데가 어디야?', 'smug', '아, 벌써 지나갔어?');
   if (s.sandUsed) {
@@ -179,6 +195,8 @@ function conversation({ actual: s, grade, world, level: q, mine, ideal }) {
     return world.magnets.length > 1
       ? pair('confused', '쟤 어디로 가는 거야?', 'annoyed', '하나씩만 해 봐.')
       : pair('normal', '잠깐만.', 'confused', '이거 쇠공이었어?');
+  if (s.springUsed && q.kind === 'incline' && s.vx < 0)
+    return pair('shock', '잠깐, 지금 올라가잖아.', 'normal', '…아. 방향은 안 물어봤지.');
   if (s.springUsed)
     return s.springPeak < 0.01
       ? pair('normal', '용수철 옆에 맞았어.', 'confused', '이걸 노린 거야?')
@@ -196,9 +214,13 @@ function conversation({ actual: s, grade, world, level: q, mine, ideal }) {
     return wins
       ? pair('normal', '쌤, 창문 닫아도 돼요?', 'confused', '…네가 틀었어?')
       : pair('normal', '너 그거 틀 때 좀 쫄았어.', 'happy', '안 바꾸길 잘했다.');
+  if (s.roughUsed && q.kind === 'transfer')
+    return pair('confused', 'B만 따라가느라 놓쳤어.', 'normal', '사포는 언제 붙였어?');
+  if (s.roughUsed && q.kind !== 'range' && q.kind !== 'time')
+    return pair('normal', '잠깐, 거기 다시 봐.', 'confused', '지문에 마찰은 무시한다며?');
   if (s.roughUsed)
     return wins
-      ? pair('confused', '내 건 벌써 내려갔는데.', 'annoyed', '아, 저게 사포였어?')
+      ? pair('confused', '여기만 색이 다르네.', 'annoyed', '아, 저게 사포였어?')
       : pair('smug', '붙인 데 잘 봐.', 'happy', '생각보다 금방 지나가지?');
   if (s.padUsed) return pair('confused', '왜 저만큼밖에 안 올라가지?', 'normal', '바닥을 바꿨구나.');
   return wins

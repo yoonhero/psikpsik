@@ -884,10 +884,15 @@ const Plate = (() => {
         ? `<g data-vector pointer-events="all"><title>끌어서 방향과 세기 조절</title>${handle(endX, endY, 'kick')}</g>`
         : '') +
       `<g transform="translate(${tx} ${ty}) scale(${z})">` +
+      (placed && !adjusting
+        ? '<g data-kick-value pointer-events="all"><title>충격량 고치기</title>' +
+          '<rect x="-41" y="-18" width="82" height="36" fill="transparent"/>' +
+          '<path d="M-36 ' + (delayed ? 21 : 10) + 'H36" stroke="var(--red)" stroke-dasharray="3 3"/>'
+        : '') +
       label(0, delayed ? -3 : 6, (adjusting ? degree(jx, jy) + '° · ' : '') + reading, 'ticks red halo') +
       (delayed ? label(0, 17, Flight.clock(run.kickSeconds), 'ticks red halo') : '') +
       (placed && !adjusting
-        ? move(
+        ? '</g>' + move(
             56,
             0,
             `<g data-kick pointer-events="all"><title>튕기기 삭제</title><circle r="14" fill="white"/><path d="M-5 -5 5 5M5 -5 -5 5" stroke="var(--red)" stroke-width="2.1"/></g>`,

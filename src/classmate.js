@@ -31,6 +31,10 @@ const Classmate = (() => {
       ['그냥 밑줄인데?', 'confused', '밑줄에 맞고 튀는 공은 처음 봐.'],
       ['다음 판은 네가 그려.', 'happy', '자 좀 줘. 나 손 떨려.'],
     ],
+    pad: [
+      ['소리 좀 줄이려고.', 'confused', '옆에서 네가 더 신났던데?'],
+      ['한 겹 더 깔까?', 'happy', '그럼 나도 지우개 떨어뜨려 볼래.'],
+    ],
     kick: [
       ['내 손 봤어?', 'smug', '응. 공보다 먼저 봤지.'],
       ['너도 한번 쳐 볼래?', 'happy', '그럼 네가 하나 둘 셋 해 줘.'],
@@ -43,6 +47,10 @@ const Classmate = (() => {
       ['장식이야.', 'smug', '점수는 몰라도 미술은 만점.'],
       ['살짝 옮겨 볼까?', 'happy', '응. 내가 여기 표시해 둘게.'],
     ],
+    late: [
+      ['나 아직 준비 중인데.', 'happy', '그럼 내가 하나, 둘, 셋 해 줄게.'],
+      ['손 내민 거 봤어?', 'confused', '…나랑 하이파이브하자는 줄.'],
+    ],
     stalled: [
       ['끝날 때까지 기다릴래.', 'annoyed', '나 급식 먹고 와도 돼?'],
       ['같이 데리러 갈까?', 'happy', '응. 자는 네가 챙겨.'],
@@ -51,13 +59,9 @@ const Classmate = (() => {
       ['교실 밖도 시험 범위야?', 'confused', '복도까진 배운 것 같은데.'],
       ['창문 좀 열어 줘.', 'shock', '왜, 돌아와?'],
     ],
-    blank: [
-      ['일단 구경부터.', 'happy', '나도 답 가려 놓고 볼래.'],
-      ['찍어 줄래?', 'smug', '둘 다 틀리면 네가 찍은 거다?'],
-    ],
-    write: [
-      ['보기에 없으면 써야지.', 'confused', '답안지에 칸도 그릴 거야?'],
-      ['이 숫자, 마음에 들어.', 'happy', '나도 좋아하는 숫자 있는데.'],
+    vanished: [
+      ['네가 본 건 비밀이야.', 'happy', '그럼 우리 둘만 아는 거네.'],
+      ['지우는 것도 봤어?', 'smug', '응. 지우개 내 거잖아.'],
     ],
     same: [
       ['베낀 거 아냐.', 'smug', '난 아직 내 답 안 가렸는데?'],
@@ -166,13 +170,103 @@ const Classmate = (() => {
     ],
   };
 
+  // A quiet first look and an answer in the margin are both ordinary
+  // ways to play. Let each picture suggest its own small exchange.
+  // [first look, handwritten guess, two replies that fit either scene]
+  const margins = {
+    1: [
+      ['너 손가락 거기 왜 놨어?', '…떨어질 데 짚고 있었어?'],
+      ['자로 재면 여기거든.', '너는 눈금도 그려 넣었어?'],
+      ['손 좀 빌려줘.', 'confused', '어디까지 짚으려고?'],
+      ['넌 어디 짚었어?', 'happy', '네 손가락 밑에.'],
+    ],
+    2: [
+      ['나 B 보고 있을게.', '…너도 B만 봤어?'],
+      ['B 옆에 쓴 숫자 말이야.', '그거 몇 번에 있어?'],
+      ['A는 누가 봐?', 'annoyed', '…다시 돌려 줘.'],
+      ['우리 둘 다 B네.', 'happy', '그럼 다음엔 같이 A 보자.'],
+    ],
+    3: [
+      ['둘이 반대로 가잖아.', '눈이 두 개라도 이건 좀…'],
+      ['높이를 거기다 썼어?', '숫자도 실에 매달렸잖아.'],
+      ['한쪽은 내가 볼게.', 'happy', '그럼 난 네가 놓는 순간부터.'],
+      ['눈 하나씩 나눠 쓸까?', 'confused', '넌 감으면 안 돼.'],
+    ],
+    4: [
+      ['잠깐, 연필 좀 줘.', '똑같이 돌려 보게.'],
+      ['네가 쓴 각속도 있잖아.', '나 그 숫자는 못 봤는데.'],
+      ['돌려서 맞혀 봐.', 'smug', '내 연필은 양쪽 무게가 달라.'],
+      ['손가락 위에 놓아 봐.', 'happy', '가만있어. 균형 잡았어.'],
+    ],
+    5: [
+      ['반대편에 도착하면…', '아, 내가 눌렀어야 했어?'],
+      ['내 시계로는 안 나오는데.', '너 혹시 초침도 그렸어?'],
+      ['반 바퀴 더 갈까?', 'smug', '그건 출발점이잖아.'],
+      ['이번엔 네가 재 줘.', 'happy', '응. 출발할 때 나 봐.'],
+    ],
+    6: [
+      ['톡. 톡.', '…나 소리 냈어?'],
+      ['두 번째 점 옆에 쓴 거.', '너만 보기가 여섯 개야?'],
+      ['한 번 더 해 봐.', 'confused', '공 말고 나?'],
+      ['박자 딱 맞네.', 'happy', '두 번째는 너도 해.'],
+    ],
+    7: [
+      ['지금부터 재면 돼?', '너랑 눈 마주쳐서 놓쳤어.'],
+      ['네가 적은 시간만큼', '내가 눈 감았다 떠 볼게.'],
+      ['하나, 둘…', 'shock', '잠깐! 아직 준비 안 됐어.'],
+      ['내가 신호 줄게.', 'happy', '그럼 이번엔 너만 보고 있을게.'],
+    ],
+    8: [
+      ['내가 자로 받쳐 줄까?', '공이 자꾸 미끄러지잖아.'],
+      ['빗면에 비스듬히 적었네.', '고개 돌려도 보기에 없어.'],
+      ['자도 기울여 봐.', 'confused', '나 지금 책상까지 기울어 보여.'],
+      ['이쪽에서 봐.', 'happy', '의자 조금만 당겨도 돼?'],
+    ],
+    9: [
+      ['여기서 제일 빠르지?', '…또 눈 깜빡였어.'],
+      ['Q 밑에 네가 쓴 거.', '잠깐 멈춰야 읽겠는데?'],
+      ['안경 닦아 줄까?', 'annoyed', '안경 탓이 아니거든.'],
+      ['내가 멈춰 줄게.', 'happy', '네가 보고 싶은 데서 멈춰.'],
+    ],
+    10: [
+      ['A가 B를 보내고 나면…', 'A는 어떻게 돼?'],
+      ['보기에 없는 거리잖아.', 'B한테는 얘기해 뒀어?'],
+      ['A한테 물어봐.', 'confused', '둘이 말도 해?'],
+      ['우리 둘이 해 볼까?', 'shock', '여기서? 책상 끝인데?'],
+    ],
+  };
+
+  const apparatusReplies = {
+    rough: {
+      2: [
+        ['B한텐 비밀이야.', 'smug', 'A가 벌써 다 얘기했을걸.'],
+        ['내가 너무 세게 문질렀나?', 'happy', '시험지 뒷장에 자국 났어.'],
+      ],
+      10: [
+        ['아까 네가 눈 깜빡일 때.', 'annoyed', '…다음엔 안 감아.'],
+        ['이번엔 A도 같이 볼래?', 'happy', '그럼 책상도 좀 붙이자.'],
+      ],
+    },
+    magnet: {
+      3: [
+        ['안경도 매달아 볼까?', 'shock', '그럼 난 뭘로 봐!'],
+        ['줄도 같이 잡아 줘.', 'happy', '나 힘 빼고 있을게.'],
+      ],
+    },
+    motor: {
+      5: [
+        ['네 시계 좀 볼까?', 'smug', '손목 잡고 있어. 또 돌릴 거지?'],
+        ['반대로 돌려 볼래?', 'happy', '이번엔 내가 출발 신호 줄게.'],
+      ],
+    },
+  };
   const warmup = {
-    blank: ['아직 안 찍었잖아.', '아. 그냥 보고 싶었어?'],
     rough: ['쓱 소리 들었어?', '사포 붙인 데서 났지?'],
     fan: ['잠깐, 머리 좀 잡고.', '선풍기 이쪽으로 돌릴 거야?'],
     magnet: ['공이 저기서 휘었어.', '어디 자석 숨겼지?'],
     motor: ['이거 연습이지?', '그럼 나도 모터 좀 돌려 보자.'],
     board: ['야, 나 방금 봤어.', '여기 네가 그은 데 맞았지?'],
+    pad: ['여기에 고무를 깔았네.', '나도 한 번 떨어뜨려 봐도 돼?'],
     spring: ['한 번만 더 해 봐.', '이번엔 용수철만 볼래.'],
     sand: ['네 책상 위에 뭐야?', '모래알 좀 털고 해.'],
     kick: ['답은 비워 뒀네.', '손은 벌써 바쁜데?'],
@@ -288,8 +382,9 @@ const Classmate = (() => {
     if (s.windUsed) return 'fan';
     if (s.magnetUsed) return 'magnet';
     if (s.firstFloorGrip || s.roughUsed) return 'rough';
-    if (s.padUsed) return 'board';
-    if (kick || w.fans.length || w.magnets.length || w.springs.length || w.sand.length || w.lines.length)
+    if (s.padUsed) return 'pad';
+    if (kick) return 'late';
+    if (w.fans.length || w.magnets.length || w.springs.length || w.sand.length || w.lines.length)
       return 'miss';
     if (mine === null) return 'blank';
     if (!q.answers.includes(mine)) return 'write';
@@ -328,13 +423,14 @@ const Classmate = (() => {
   }
 
   function describe(r, kind) {
+    if (kind === 'late') return '측정 뒤 튕기기';
     if (r.level.kind === 'pulley' && r.sim.value > .01) return r.sim.y > r.level.spawn.y ? 'A 상승' : 'A 하강';
     if (r.level.kind === 'incline' && r.sim.vx < 0) return '오르막';
     if (r.level.kind === 'orbit' && r.sim.turn < 0) return '시계 방향';
-    if (kind === 'kick') return r.kick.target + ' 튕기기';
+    if (kind === 'kick') return r.kick.target + ' 튕기기 · ' + r.sim.kickTime.toFixed(2) + '초';
     return {
       fan: '선풍기', rough: '사포', magnet: '자석', sand: '모래', motor: '모터', spring: '용수철',
-      board: '판·막대', stalled: '측정 실패', far: '장거리', miss: '빗나감', write: '직접 쓴 답',
+      board: '판·막대', pad: '지면 고무', stalled: '측정 실패', far: '장거리', miss: '빗나감', write: '직접 쓴 답',
     }[kind] || '';
   }
 
@@ -353,10 +449,27 @@ const Classmate = (() => {
     const another = wonAgain && method !== prior.method &&
       typeof prior.method === 'string' && !!prior.method && !!method;
     const precise = wonAgain && !another && prior.exact === false && grade.error === 0;
-    const custom = !practice && !level.answers.includes(mine);
+    const kickTime = actual.kickUsed ? Math.round(actual.kickTime * 100) / 100 : undefined;
+    const retimed = wonAgain && !another && grade.error === 0 && prior.exact &&
+      kickTime != null && prior.kickTime != null && kickTime !== prior.kickTime;
+    const vanished = kind === 'fan' && !world.fans.some((fan) => fan.power);
     let lines = conversation({ actual, grade, world, level, mine, ideal });
     let response = kind;
-    if (practice && warmup[kind]) {
+    if (kind === 'blank' || kind === 'write') {
+      const [first, second] = margins[level.no][practice ? 0 : 1];
+      lines = [['normal', first], [practice ? 'happy' : 'confused', second]];
+    } else if (kind === 'late') {
+      lines = [['confused', '이제 치려고?'], ['happy', '나 벌써 다 쟀는데.']];
+    } else if (retimed) {
+      response = 'again';
+      lines = [
+        ['confused', kickTime > prior.kickTime ? '이번엔 더 늦게 쳤지?' : '이번엔 더 일찍 쳤지?'],
+        ['shock', '그런데 답은 또 똑같아?'],
+      ];
+    } else if (vanished && !another && !precise && !comeback) {
+      response = 'vanished';
+      lines = [['confused', '어? 선풍기 어디 갔어?'], ['shock', '아까 바람 분 거 나만 봤어?']];
+    } else if (practice && warmup[kind]) {
       const [first, second] = warmup[kind];
       lines = [['normal', first], ['happy', second]];
     } else if (another) {
@@ -377,15 +490,11 @@ const Classmate = (() => {
     } else if (comeback) {
       response = 'retry';
       lines = [['normal', '너 아까 그 답 안 지웠지?'], ['shock', '…지울 건 내 답이었네.']];
-    } else if (custom && !actual.stopped) {
-      response = 'write';
-      lines = grade.error === 0
-        ? [['confused', '잠깐, 몇 번이라고?'], ['shock', '네가 쓴 숫자랑 딱 맞잖아!']]
-        : [['normal', '너 몇 번 골랐어?'], ['confused', '…보기가 하나 늘었는데?']];
     }
-    const record = { no: level.no, kind, method, response, mine, exact: grade.error === 0, winner: grade.winner };
-    const specific = { kick: kickReplies, same: jointReplies, precise: preciseReplies }[response];
-    const options = specific?.[level.no] ?? replies[response];
+    const record = { no: level.no, kind, method, response, mine, kickTime, exact: grade.error === 0, winner: grade.winner };
+    const specific = { kick: kickReplies, same: jointReplies, precise: preciseReplies }[response] ?? apparatusReplies[response];
+    const options = response === 'blank' || response === 'write' ? margins[level.no].slice(2) :
+      specific?.[level.no] ?? replies[response];
     return { lines, options, record, grade, ideal, description: describe(r, kind), moment: moment(r, kind) };
   }
 
@@ -438,6 +547,13 @@ const Classmate = (() => {
         ['왜, 정들었어?', 'annoyed', '기다린 시간이 얼만데.'],
       ],
     };
+    if (last.reply === 1 && last.response === 'rough' && last.no === 10) return {
+      lines: [['normal', '책상 더 붙일까?'], ['confused', '아까 A도 같이 보자며.']],
+      options: [
+        ['지금도 같이 보이는데?', 'normal', '…나한텐 글씨가 좀 작아.'],
+        ['아예 한 장으로 볼까?', 'happy', '그럼 내가 반 접어 줄게.'],
+      ],
+    };
     if (last.reply === 1 && last.response === 'rough') return {
       lines: [['normal', '너 아까 붙인 사포 있잖아.'], ['confused', '내 소매에 붙었나 봐.']],
       options: [
@@ -445,14 +561,21 @@ const Classmate = (() => {
         ['또 한 장 줄까?', 'annoyed', '반대쪽도 짧아지라고?'],
       ],
     };
-    if (last.reply === 1 && last.response === 'magnet') return {
+    if (last.reply === 1 && last.response === 'magnet' && last.no !== 3) return {
       lines: [['normal', '아까 그 자석 말이야.'], ['smug', '이번엔 네 쪽으로 붙어.']],
       options: [
         ['책상까지 붙겠어.', 'happy', '그럼 교과서 한 권만 펴도 돼.'],
         ['돌려줄게.', 'normal', '다음에 빌려 줘. 또 써야지.'],
       ],
     };
-    if (last.kind === 'blank') return {
+    if (last.response === 'vanished' && last.reply === 0) return {
+      lines: [['normal', '창문 좀 열어도 돼?'], ['smug', '바람이 왜 불었냐고 물어보면…']],
+      options: [
+        ['창문 때문이라고?', 'happy', '응. 비밀 지키는 거 잘하지?'],
+        ['그냥 덥다고 해.', 'confused', '어? 나 진짜 더운데.'],
+      ],
+    };
+    if (last.kind === 'blank' && last.reply == null) return {
       lines: [['normal', '네 답은 아직 비어 있네.'], ['happy', '내가 보고 있을까?']],
       options: [
         ['손으로 가릴 거야.', 'smug', '그럼 난 그림만 볼래.'],

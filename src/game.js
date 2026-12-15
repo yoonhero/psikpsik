@@ -163,7 +163,8 @@ function film(play = true) {
   $('#labLine').hidden = true;
   $('#labParams').hidden = true;
   $('#answer span').textContent = level.free ? '배치로' : mine === null ? '답 고르기' : '내 답 ' + unit(mine);
-  $('#answer').title = $('#answer').ariaLabel = level.free ? '배치 수정' : '배치와 답 수정';
+  $('#answer').title = $('#answer').ariaLabel = level.free ? '배치 수정' :
+    mine === null ? '답 고르기' : '내 답 ' + unit(mine) + ' 고치기';
   $('#skip').hidden = false;
   if (level.free) Lab.readout();
   Plate.setup(level, run.world, 'film');
@@ -174,12 +175,12 @@ function film(play = true) {
   if (play) resume();
   else pauseAtCurrent(true);
 }
-function revise(world, keep = false) {
+function revise(world, { keep = false, fromHere = false } = {}) {
   if (run.inkSource) return edit(run.inkSource, false);
   const cam = Plate.camera,
     pinned = level.free && cam.locked && !run.sim?.sky;
   const position = pinned ? { x: cam.x, y: cam.y, zoom: cam.zoom } : null;
-  const timed = !level.free && !keep && run.sim.done && run.log.length;
+  const timed = !level.free && !keep && !fromHere && run.log.length;
   const next = timed ? run.answerDraft() : new Experiment(level);
   const count = world.lines.length + world.springs.length;
   if (!timed) {
@@ -204,9 +205,13 @@ function revise(world, keep = false) {
     Editor.notice('출발점에서 공과 겹치는 장치를 뺐습니다.', true);
 }
 function prepareEdit() {
-  if (phase === 'film' && run.sim.done) revise(run.world, true);
+  if (phase === 'film' && run.sim.done) revise(run.world, { keep: true });
 }
 $('#answer').onclick = () => revise(run.world);
+$('#startHere').onclick = () => {
+  Workspace.close();
+  revise(run.world, { fromHere: true });
+};
 const textValue = (el, s) => {
   if (el.textContent !== s) el.textContent = s;
 };
@@ -392,6 +397,7 @@ function updateTransport() {
 function drawFrame(track = false) {
   Sky.show(run.sim, track);
   updateTransport();
+  if (!level.free && run.sim.done) Desk.record();
 }
 function resume() {
   cancelSeek();

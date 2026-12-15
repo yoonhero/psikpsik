@@ -276,7 +276,8 @@ const Inspector = (() => {
         : null;
     let caption = '',
       title = '';
-    if (key === 'sand' && o) {
+    if (key === 'kick') caption = '수치 입력';
+    else if (key === 'sand' && o) {
       caption = o.fixed ? '고정 풀기' : '고정하기';
       title = o.fixed ? '움직이는 모래로 바꾸기' : '고정 저항층으로 바꾸기';
     } else if (other) caption = other.name + (other.id ? ' 선택' : ' 추가');

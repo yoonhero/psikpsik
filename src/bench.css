@@ -1120,7 +1120,7 @@ dialog form[method='dialog'] {
   #inspector:has(#remove[hidden]) #toggle:not([hidden]) {
     font-size: 12px;
   }
-  #inspector:has(#remove[hidden]):has(#toggle:not([hidden])) #hint {
+  #bench:not(:has(#diagram[data-mode='kick'])) #inspector:has(#remove[hidden]):has(#toggle:not([hidden])) #hint {
     display: none;
   }
   #inspector:has(#strength[hidden]) #hint {
@@ -1830,7 +1830,8 @@ dialog form[method='dialog'] {
   cursor: grab;
 }
 
-#diagram [data-kick] {
+#diagram [data-kick],
+#diagram [data-kick-value] {
   cursor: pointer;
 }
 #tray button.kickSet {
@@ -1954,9 +1955,57 @@ dialog form[method='dialog'] {
 }
 #handwrite.written, #handwrite:hover { color: var(--red); }
 #handwrite.written { font: 700 18px var(--serif); }
-#answer, #answer span { min-width: 0; }
+#answer, #answer span { min-width: 0; max-width: 100%; }
 #answer span { overflow: hidden; text-overflow: ellipsis; }
-#writeAnswer, #supplement { width: min(440px, calc(100% - 32px)); }
+#writeAnswer, #supplement, #kickEntry { width: min(440px, calc(100% - 32px)); }
+#kickForm { font: 500 16px/1.4 var(--sans); }
+#kickForm .kickRow {
+  display: grid;
+  grid-template-columns: 2em 5.2em 1fr 2em;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px dashed #aaa;
+}
+#kickForm .kickRow:first-child {
+  grid-template-columns: 2em 4em 1fr minmax(62px, 26%) 2em;
+  border-block: 1px solid;
+}
+#kickForm label[for=kickWhen] { justify-self: end; }
+#kickForm .kickRow button, #kickBall {
+  min-height: 40px;
+  background: white;
+  border: 1px solid;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+}
+#kickForm .kickRow button:hover { color: var(--red); }
+#kickForm input {
+  min-width: 0;
+  width: 100%;
+  font: 700 19px var(--serif);
+  color: var(--red);
+  border: none;
+  padding: 6px 1px;
+  text-align: right;
+  appearance: textfield;
+}
+#kickForm input:read-only { color: var(--ink); }
+#kickForm input::-webkit-inner-spin-button { appearance: none; }
+#kickHint { font: 500 14px/1.5 var(--sans); margin-block: 14px; color: #555; }
+#kickHint.warn { color: var(--red); }
+#kickForm .solid { width: 100%; }
+@media (max-width: 370px), (max-height: 490px) {
+  #kickForm { font-size: 14px; }
+  #kickForm .kickRow { gap: 6px; padding-block: 6px; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  #kickEntry { width: min(94vw, 650px); padding-block: 14px; }
+  #kickForm { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  #kickForm .kickRow:first-child { grid-column: 1 / -1; }
+  #kickForm .solid { align-self: center; font-size: 16px; padding-block: 10px; }
+}
 #writeAnswer p { padding-top: 13px; font-size: 15px; }
 #writeAnswer p:last-child { color: #555; font: 500 14px/1.5 var(--sans); }
 #writeForm, #writeForm label {

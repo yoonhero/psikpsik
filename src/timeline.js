@@ -150,18 +150,24 @@ class Experiment {
   // A single impulse belongs to the run, independent of the apparatus log.
   // Removing it invalidates motion from that point, keeping later device edits.
   addKick(jx, jy, target = this.points()[0]?.id) {
-    if (this.kick || (!jx && !jy) || !this.at(target)) return false;
-    this.remember(this.snapshot());
-    this.kick = { tick: this.tick, jx, jy, target };
-    if (this.sim?.sky) this.kick.time = this.sim.t;
-    if (this.sim) this.trim();
-    return true;
+    return !this.kick && this.setKick(jx, jy, target, this.tick);
   }
   aimKick(jx, jy) {
     const k = this.editableKick;
-    if (!k || (!jx && !jy) || (jx === k.jx && jy === k.jy)) return false;
+    return !!k && this.setKick(jx, jy, k.target, k.tick);
+  }
+  // A vector, its recipient and its time form one undoable input. During
+  // playback the timing diamond owns retiming and the playhead owns edits.
+  setKick(jx, jy, target, tick) {
+    if (!Number.isFinite(jx) || !Number.isFinite(jy) || (!jx && !jy) || !this.at(target)) return false;
+    if (!Number.isSafeInteger(tick) || tick < 0 || (this.sim && tick !== this.tick)) return false;
+    const k = this.kick;
+    if (k && (!this.editableKick || (jx === k.jx && jy === k.jy && tick === k.tick && target === k.target)))
+      return false;
     this.remember(this.snapshot());
-    this.kick = { ...k, jx, jy };
+    this.kick = { tick, jx, jy, target };
+    if (this.sim?.sky) this.kick.time = this.sim.t;
+    else if (k?.tick === tick && k.time != null) this.kick.time = k.time;
     if (this.sim) this.trim();
     return true;
   }
@@ -173,7 +179,9 @@ class Experiment {
       this.seek(kick.tick);
       this.trim();
     }
-    this.kick = null;
+    // seek(tick) stops immediately before that impulse. Keep its future
+    // time visible to the solver while the ball waits on a rough table.
+    this.kick = { ...kick, tick };
     const ready = this.seek(tick, until);
     if (this.sim.done) this.seek(this.end - 1);
     this.kick = { ...kick, tick: this.tick };
@@ -196,6 +204,8 @@ class Experiment {
     const backTo = this.tick;
     if (this.sim) {
       this.seek(Math.min(this.kick.tick, this.tick));
+      // Removing a delayed impulse can restore an earlier stop on the table.
+      if (this.sim.waitingSince != null) this.seek(this.sim.waitingSince);
       this.trim();
       this.pending = this.inputs = this.solver = null;
     }
@@ -216,7 +226,12 @@ class Experiment {
   }
   remember(before) {
     this.undo.push(before);
-    if (this.undo.length > 60) this.undo.shift();
+    if (this.undo.length > 60) {
+      this.undo.shift();
+      // The oldest remaining drawing is no longer the initial one.
+      // Undoing to it must not silently restore a different experiment.
+      this.previousPaper = null;
+    }
     this.redo.length = 0;
   }
   restore(back) {
@@ -262,11 +277,15 @@ class Experiment {
   // the answer, preserve when each device appeared, moved or vanished.
   // Editing the starting drawing forks it. Undoing to the original
   // drawing brings back its timed inputs as well.
-  answerDraft() {
-    const draft = new Experiment(this.level);
-    draft.previousPaper = this.paper();
-    draft.world = structuredClone(this.log[0]?.tick === 0 ? this.log[0].world : this.design);
-    draft.kick = this.kick;
+  answerDraft(destination = this.level) {
+    const draft = new Experiment(destination);
+    // Also accept a not-yet-played copy or a drawing already returned
+    // for an answer. A laboratory copy owns its editable starting world.
+    const paper = this.retainedPaper ?? (this.sim && this.log.length ? this.paper() : null);
+    draft.previousPaper = paper;
+    const first = paper?.log[0];
+    draft.world = structuredClone(first?.tick === 0 ? first.world : this.design ?? this.world);
+    draft.kick = structuredClone(this.kick);
     draft.nextId = this.nextId;
     return draft;
   }
@@ -394,7 +413,7 @@ class Experiment {
     while (job.tick < this.end) {
       if (job.tick % 8 === 0 && performance.now() >= until) return false;
       if (this.log[job.cursor]?.tick === job.tick) Object.assign(job.world, this.log[job.cursor++].world);
-      job.solver.step(this.kick);
+      job.solver.step(this.kick, this.log[job.cursor]?.tick);
       job.tick++;
     }
     this.solver = job.solver;
@@ -436,7 +455,7 @@ class Experiment {
       return;
     }
     if (this.kick?.tick === this.tick && this.tick % 8) this.path.push(this.coordinates(s));
-    s.step(this.kick);
+    s.step(this.kick, this.log[this.cursor]?.tick);
     let contactIndex;
     if (s.impacts.length) {
       if (!this.impacts.length || this.tick - this.impacts.at(-1) > 10) this.impacts.push(this.tick + 1);

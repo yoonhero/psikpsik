@@ -88,6 +88,7 @@
           <button id="menu" data-icon="more" aria-label="메뉴" title="메뉴" aria-expanded="false"></button>
           <div id="menuPanel" class="paperMenu" hidden>
             <button id="intoLab"><i data-icon="copy"></i>자유 실험으로</button>
+            <button id="startHere" hidden><i data-icon="replay"></i>지금 배치로 다시 시작</button>
             <button id="returnToPuzzle" hidden><i data-icon="back"></i><span>내 문제로</span></button>
             <button id="toMap"><i data-icon="map"></i>문항 선택</button>
             <button id="showShelf"><i data-icon="folder"></i>보관함</button>
@@ -459,8 +460,35 @@
 <dialog id="past" class="exerciseDialog" aria-labelledby="pastTitle">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2 id="pastTitle">지난 풀이</h2>
-  <p>이 탭에서 정석이에게 보여 준 최근 풀이를 문항마다 두 개씩 남겨요. 보다가 멈춰서 바꿔도 돼요.</p>
+  <p>이 탭에서 끝까지 재생한 최근 풀이를 문항마다 두 개씩 남겨요. 보다가 멈춰서 바꿔도 돼요.</p>
   <div id="pastList"></div>
+</dialog>
+<dialog id="kickEntry" class="exerciseDialog" aria-labelledby="kickTitle">
+  <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
+  <h2 id="kickTitle">튕기기</h2>
+  <form id="kickForm">
+    <div class="kickRow">
+      <label for="kickBall">공</label>
+      <select id="kickBall" aria-label="튕길 공"></select>
+      <label for="kickWhen">시각</label>
+      <input id="kickWhen" type="number" inputmode="decimal" step="any" min="0" required>
+      <span>초</span>
+    </div>
+    <div class="kickRow">
+      <label for="kickX">가로</label>
+      <button id="kickDirX" type="button"></button>
+      <input id="kickX" type="number" step="0.01" min="0" inputmode="decimal" required autofocus>
+      <span>N·s</span>
+    </div>
+    <div class="kickRow">
+      <label for="kickY">세로</label>
+      <button id="kickDirY" type="button"></button>
+      <input id="kickY" type="number" step="0.01" min="0" inputmode="decimal" required>
+      <span>N·s</span>
+    </div>
+    <p id="kickHint" role="status"></p>
+    <button class="solid" type="submit">적용</button>
+  </form>
 </dialog>
 <dialog id="writeAnswer" class="exerciseDialog" aria-labelledby="writeTitle">
   <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
@@ -503,7 +531,7 @@
     <p>고무판의 빨간 끝점을 한 번 누르면 거기서부터 이어 그립니다. 끝점을 다시 누르면 멈춥니다. <b>모터</b>는 막대 위에 놓거나 회전축에서 바깥쪽으로 끌어 만듭니다. 모터를 끄면 막대가 관성으로 돕니다.</p>
     <p>시간 막대의 검은 점은 충돌, 빨간 선은 장치를 바꾼 순간입니다. 시간을 옮겨 그림을 고치면 거기서부터 다시 계산합니다.</p>
     <p>튕기기는 한 판에 하나입니다. 화살표 끝의 동그라미로 방향과 세기를 바꿉니다. 시간 막대의 빨간 마름모를 누르면 그 순간으로 돌아가고, 좌우로 끌면 튕기는 시점이 바뀝니다. 배치로 돌아가면 예약한 튕기기는 점선으로 보입니다. <b>튕기기 삭제</b>나 화살표 옆 ×로 지웁니다.</p>
-    <p>공이 여러 개면 원하는 공에서 드래그를 시작하세요. 자유 실험에서는 먼저 <b>튕기기</b>를 고르세요. 빈 곳에서 시작하면 관찰 중인 공에 힘을 줍니다.</p>
+    <p>공이 여러 개면 원하는 공에서 드래그를 시작하세요. 자유 실험에서는 먼저 <b>튕기기</b>를 고르세요. 빈 곳에서 시작하면 관찰 중인 공에 힘을 줍니다. <b>튕기기 → 수치 입력</b>이나 빨간 충격량을 눌러 가로와 세로 성분을 조정할 수도 있습니다. 본시험에서 출발 전에는 튕길 시각도 쓸 수 있어요.</p>
     <details><summary>단축키와 세밀한 조작</summary>
       <p>1~5 답 선택　·　Space 재생과 정지　·　, . 한 프레임씩 이동</p>
       <p>G 모눈　·　F 크게 보기　·　0 전체 보기　·　방향키로 미세 이동</p>

@@ -197,3 +197,72 @@ test('a scheduled kick keeps its time and recipient when re-aimed from the drawi
   r.seek(Infinity);
   assert.equal(r.ball.value, 5);
 });
+
+test('one entry edits recipient, impulse and time together and never silently moves a live kick', () => {
+  const { questions } = require('./test-env.cjs');
+  const r = new Experiment(questions.find((q) => q.no === 2));
+  assert.ok(!r.setKick(2, 0, 'B', -30));
+  assert.ok(!r.setKick(2, 0, 'C', 100));
+  assert.ok(!r.setKick(0, 0, 'A', 0));
+  assert.ok(!r.setKick(Infinity, NaN, 'B', 1));
+  assert.ok(r.setKick(-1, 0, 'A', 0));
+  assert.ok(r.setKick(2, 0, 'B', 576));
+  assert.ok(!r.setKick(2, 0, 'B', 576));
+  assert.equal(r.undo.length, 2);
+  r.restore(true);
+  assert.deepEqual(r.kick, { tick: 0, target: 'A', jx: -1, jy: 0 });
+  r.restore(false);
+  r.start();
+  r.seek(576);
+  assert.ok(!r.setKick(-2, 0, 'A', 575));
+  r.seek(Infinity);
+  assert.equal(r.sim.value, 5);
+  assert.equal(r.sim.kickTime, 1.2);
+});
+
+test('the table waits for a scheduled restart, including a retimed impulse and its removal', () => {
+  const r = new Experiment(q);
+  for (let i = 0; i < 60; i++) r.world.paint[i] = { id: 1, strength: 1 };
+  r.setKick(10, 0, 'A', 400);
+  r.start();
+  r.seek(Infinity);
+  const before = r.snapshot();
+  assert.ok(r.previewKick(768));
+  assert.equal(r.sim.t, 1.6);
+  assert.equal(r.sim.kickUsed, false);
+  r.commitKick(before);
+  r.seek(Infinity);
+  // 8 m/s to rest after 3.2 m. The renewed motion has 2.8 m of
+  // friction left and then flies for 1 second.
+  const result = r.sim;
+  assert.ok(Math.abs(result.value - Math.sqrt(100 - 2 * 10 * 2.8)) < .005);
+  assert.equal(result.kickTime, 1.6);
+  r.seek(r.removeKick());
+  assert.equal(r.sim.stopped, 'table');
+  assert.equal(r.tick, 720);
+  r.restore(true);
+  assert.deepEqual(r.sim, result);
+  const repeat = Experiment.replay(q, r.paper());
+  repeat.seek(Infinity);
+  assert.deepEqual(repeat.sim, result);
+});
+
+test('recorded fan activation can also restart a stationary ball when its kick is erased', () => {
+  const r = new Experiment(q);
+  for (let i = 0; i < 60; i++) r.world.paint[i] = { id: 1, strength: 1 };
+  r.setKick(10, 0, 'A', 800);
+  r.start();
+  r.seek(768);
+  r.world.fans.push({ id: 2, x: -3.3, y: 5, angle: 0, power: 24, width: 1.4 });
+  r.change('fans');
+  r.seek(r.removeKick());
+  r.seek(Infinity);
+  assert.equal(r.sim.stopped, false);
+  assert.equal(r.sim.windUsed, true);
+  assert.equal(r.sim.kickUsed, false);
+  const repeat = Experiment.replay(q, r.paper());
+  repeat.seek(767);
+  assert.equal(repeat.sim.windUsed, false);
+  repeat.seek(Infinity);
+  assert.deepEqual(repeat.sim, r.sim);
+});

@@ -276,9 +276,11 @@ const Granular = (() => {
         item.read();
       }
     }
+    let moving = false;
     function subdivisions(dt) {
       let peak = 0;
       for (const p of grains) peak = Math.max(peak, p.vx ** 2 + p.vy ** 2);
+      moving = peak > 0.0001;
       const travel = dt * Math.sqrt(peak);
       for (const p of points) {
         const v2 = p.vx ** 2 + p.vy ** 2;
@@ -292,6 +294,7 @@ const Granular = (() => {
     }
     return {
       sync, advance, snapshot, subdivisions,
+      get moving() { return !!grains.length && moving; },
       get fixed() { return fixed; },
       get count() { return grains.length; },
     };

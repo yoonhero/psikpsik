@@ -234,6 +234,7 @@ const Workspace = (() => {
   menu.onclick = () => {
     const open = panel.hidden;
     close();
+    $('#startHere').hidden = level.free || !run.sim || !run.log.length;
     panel.hidden = !open;
     menu.setAttribute('aria-expanded', open);
   };

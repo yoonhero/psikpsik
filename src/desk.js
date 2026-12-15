@@ -34,9 +34,9 @@ const Desk = (() => {
     begin(Classmate.chat(last, passed, keepsake, firstReply, afterBell));
   }
   $('#lastBell').onclick = () => begin(Classmate.chat(last, questions.length, keepsake, firstReply));
-  function reveal() {
-    cancelSeek();
-    cancelAnimationFrame(frameId);
+  // The last frame earns the mark. Showing the comic is optional and
+  // replaying a paper must never push another attempt into the history.
+  function record() {
     const actual = run.sim;
     let result = shown.get(actual) ?? Atlas.review(run);
     if (!result) {
@@ -45,6 +45,13 @@ const Desk = (() => {
       remember(result.record);
       Atlas.mark(run, result);
     }
+    return result;
+  }
+  function reveal() {
+    cancelSeek();
+    cancelAnimationFrame(frameId);
+    const actual = run.sim;
+    const result = record();
     const { ideal, grade } = result;
     const verdict = actual.stopped ? '측정 실패' :
       grade.winner === 'practice' ? '연습' :
@@ -211,5 +218,5 @@ const Desk = (() => {
     film(false);
     Editor.notice(scene.moment.label + ' · 여기서 그림을 바꿔도 돼요.');
   };
-  return { refresh, chat, reveal, advance, reply, back };
+  return { refresh, chat, record, reveal, advance, reply, back };
 })();

@@ -696,18 +696,20 @@ const Lab = (() => {
   }
   function copyExam(original = level, source = run) {
     const l = A.fromQuestion(original),
-      next = new Experiment(l);
-    next.world = structuredClone(source.design ?? source.world);
-    next.kick = structuredClone(source.kick);
-    next.nextId = source.nextId;
+      next = source.answerDraft(l);
     Workspace.leave();
     index = -1;
     level = l;
     mine = null;
     edit(next);
+    if (next.retainedPaper) Editor.notice('재생하면 도중에 바꾼 장치도 그대로 움직여요.');
   }
   $('#labImport').onclick = templates;
-  $('#intoLab').onclick = () => copyExam();
+  $('#intoLab').onclick = () => {
+    const no = level.no, draft = { run, answer: mine };
+    copyExam();
+    Workspace.returnLink(no + '번으로 돌아가기', () => Atlas.pick(no, draft));
+  };
   $('#plainLab').onclick = () => {
     $('#patterns').close();
     loadPaper(A.terrestrial({ h: 0, balls: [], observe: null }));

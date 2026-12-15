@@ -3,6 +3,7 @@ const Atlas = (() => {
   const key = 'paper-mechanics-results';
   const drafts = new Map();
   const papers = new Map();
+  const lastMarked = new Map();
   const reviewing = new WeakMap();
   const scores = {};
   try {
@@ -120,7 +121,7 @@ const Atlas = (() => {
     else hint.textContent = '정석이는 지문대로 풀어요. 내 답이 실측값에 더 가까우면 이겨요.';
   }
   function keepDraft() {
-    if (review(run)) return;
+    if (run.sim?.done || review(run)) return;
     if (
       run.sim ||
       run.retainedPaper ||
@@ -152,11 +153,12 @@ const Atlas = (() => {
     explain();
     last = 0;
   }
-  function pick(n) {
+  function pick(n, draft = drafts.get(n)) {
     if (!Routes.open(scores, n)) return;
     const i = questions.indexOf(list[n - 1]);
-    const draft = drafts.get(n);
-    drafts.delete(n);
+    // A direct trip back from the lab can reopen a past paper while
+    // another drawing of the same question is still on the desk.
+    if (drafts.get(n)?.run === draft?.run) drafts.delete(n);
     tone(520, 0.08);
     openQuestion(i, draft);
   }
@@ -174,6 +176,7 @@ const Atlas = (() => {
     papers.delete(no);
     papers.set(no, prior ? [latest, prior] : [latest]);
     if (grade.winner === 'practice') return;
+    lastMarked.set(no, scene.record);
     last = no;
     Routes.record(scores, no, grade.winner);
     try {
@@ -210,7 +213,9 @@ const Atlas = (() => {
   $('#toMap').onclick = $('#qn').onclick = show;
   return {
     show, mark, review, pick, keepDraft,
-    previous: (n) => papers.get(n)?.[0].scene.record,
+    // Rehearsing in between two answers shouldn't make him forget the
+    // first answer. Only this small record survives paper-list eviction.
+    previous: (n) => lastMarked.get(n),
     completed: () => Routes.completed(scores),
   };
 })();

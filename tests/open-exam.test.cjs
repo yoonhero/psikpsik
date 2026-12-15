@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { questions, Experiment, Classmate, Physics, Motors, edit } = require('./test-env.cjs');
+const { questions, Experiment, Classmate, Physics, Motors, Assembly, edit } = require('./test-env.cjs');
 
 const start = (no) => new Experiment(questions.find((q) => q.no === no));
 function watch(r, mine, last) {
@@ -121,6 +121,54 @@ test('no device list or prescribed route is consulted when marking open play', (
     assert.equal(scene.record.exact, answer === value);
     assert.ok(scene.moment, tool);
   }
+});
+
+test('every diagram has an exact alternative printed answer without a hand impulse', () => {
+  const lines = new Set(), replies = new Set();
+  const trials = [
+    [6, 'rough', { paint: strip(1, 3, .7) }],
+    [2, 'rough', { groundGrip: strip(.5, 3.5, .45) }],
+    [1.5, 'magnet', { magnets: [{ id: 1, x: 3, y: 6.25, force: 55 }] }],
+    [2, 'motor', { motors: [Motors.drive(1, 'j1', -180, 4)] }],
+    [.79, 'motor', { motors: [Motors.drive(1, 'j1', 360, 31.3)] }],
+    [12, 'pad', { pads: strip(5, 7, .5) }],
+    [1.8, 'fan', { fans: [{ ...fan, angle: 3, power: 20 }] }],
+    [5, 'spring', { springs: [{ id: 1, x: 2.09, y: 3.45, angle: 150, length: 1.97, k: 100 }] }],
+    [10, 'magnet', { magnets: [{ id: 1, x: 2, y: 2.5, force: 41 }] }],
+    [7.5, 'rough', { paint: strip(4.5, 6, 1.46) }],
+  ];
+  assert.equal(trials.length, questions.length);
+  for (const [i, [answer, tool, layout]] of trials.entries()) {
+    const r = start(i + 1);
+    Object.assign(r.world, layout);
+    const scene = watch(r, answer);
+    assert.ok(r.level.answers.includes(answer));
+    assert.equal(r.sim.kickUsed, false);
+    assert.equal(scene.record.kind, tool);
+    assert.equal(scene.grade.winner, 'me');
+    assert.equal(scene.grade.error, 0);
+    if (r.level.kind === 'incline') {
+      assert.ok(r.sim.vx < 0);
+      assert.match(scene.lines[0][1], /올라가/);
+    }
+    lines.add(scene.lines[1][1]);
+    replies.add(scene.options[0][0]);
+  }
+  assert.equal(lines.size, questions.length);
+  assert.equal(replies.size, questions.length);
+});
+
+test('an impulse scheduled after landing is not reported as a touch', () => {
+  const r = start(1);
+  r.setKick(-2, 0, 'A', 864); // 1.8 s
+  const tooLate = watch(r, 6);
+  assert.equal(r.sim.kickUsed, false);
+  assert.equal(tooLate.grade.winner, 'npc');
+  assert.equal(tooLate.record.kind, 'late');
+  assert.equal(tooLate.record.kickTime, undefined);
+  assert.match(tooLate.moment.label, /착지/);
+  assert.match(tooLate.lines[1][1], /벌써/);
+  assert.equal(watch(r, null).grade.winner, 'practice');
 });
 
 test('hitting a chosen number after a near win changes the conversation, without adding a condition', () => {
@@ -263,4 +311,83 @@ test('chat follows the last diagram even when the player always chooses the same
     });
     assert.equal(new Set(conversations).size, questions.length);
   }
+});
+
+test('first looks and answers in the margin follow all ten different diagrams', () => {
+  const lines = new Set(), responses = new Set();
+  for (const q of questions) {
+    const trial = start(q.no);
+    const blank = watch(trial, null), note = watch(trial, 3.37);
+    assert.equal(blank.record.response, 'blank');
+    assert.equal(note.record.response, 'write');
+    for (const scene of [blank, note]) lines.add(scene.lines[1][1]);
+    responses.add(blank.options[1][2]);
+  }
+  assert.equal(lines.size, 20);
+  assert.equal(responses.size, 10);
+});
+
+test('a handwritten number keeps the physical story including an erased fan', () => {
+  const r = start(1);
+  r.world.fans = [fan];
+  r.start();
+  r.seek(240);
+  edit(r, w => w.fans = []);
+  r.seek(288);
+  const draft = r.answerDraft();
+  const graded = Experiment.replay(r.level, draft.retainedPaper);
+  const scene = watch(graded, 11.11);
+  assert.equal(scene.grade.error, 0);
+  assert.equal(scene.record.response, 'vanished');
+  assert.match(scene.lines[0][1], /선풍기/);
+  assert.match(Classmate.chat({ ...scene.record, reply: 0 }, 1).lines[1][1], /바람/);
+
+  for (const source of [r, draft]) {
+    const lab = source.answerDraft(Assembly.fromQuestion(r.level));
+    assert.ok(lab.level.free);
+    assert.equal(lab.world.fans.length, 1);
+    const replay = Experiment.replay(lab.level, lab.retainedPaper);
+    replay.seek(239);
+    assert.equal(replay.world.fans.length, 1);
+    replay.seek(240);
+    assert.equal(replay.world.fans.length, 0);
+    replay.seek(860);
+    assert.ok(Math.abs(replay.sim.hits[0].x - graded.sim.value) < .005);
+    edit(lab, w => w.fans[0].power = 10);
+    assert.equal(lab.retainedPaper, null);
+    assert.equal(draft.world.fans[0].power, 24);
+    assert.equal(r.design.fans[0].power, 24);
+    lab.restore(true);
+    assert.equal(lab.retainedPaper.log[0].tick, 240);
+  }
+  assert.equal(r.tick, 288);
+});
+
+test('editing beyond the undo limit cannot reconnect an unrelated recording', () => {
+  const r = start(1);
+  r.world.fans = [fan];
+  r.start();
+  r.seek(240);
+  edit(r, w => w.fans = []);
+  const draft = r.answerDraft();
+  for (let i = 0; i < 64; i++) edit(draft, w => w.fans[0].angle++);
+  while (draft.undo.length) draft.restore(true);
+  assert.equal(draft.world.fans[0].angle, 4);
+  assert.equal(draft.retainedPaper, null);
+});
+
+test('a different release time can earn the exact same answer and a new exchange', () => {
+  const a = start(1), b = start(1);
+  a.addKick(-2, 0);
+  b.setKick(-2, 0, 'A', 240);
+  const first = watch(a, 6);
+  const second = watch(b, 6, first.record);
+  assert.equal(second.grade.error, 0);
+  assert.notEqual(a.sim.t, b.sim.t);
+  assert.equal(second.record.response, 'again');
+  assert.match(second.lines[0][1], /늦게/);
+  assert.match(second.description, /0.50초/);
+  assert.match(watch(a, 6, second.record).lines[0][1], /일찍/);
+  assert.notEqual(watch(b, 6, second.record).record.response, 'again');
+  assert.notEqual(watch(b, 7, first.record).record.response, 'again');
 });

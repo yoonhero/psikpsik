@@ -405,6 +405,10 @@ const Editor = (() => {
         } else if (group.length && group.every((e) => keys.includes(e.key))) move(group, 0, 0, true);
         break;
       case 'toggle':
+        if (k === 'kick') {
+          KickEntry.open();
+          break;
+        }
         if (s && (k === 'groundGrip' || k === 'pads')) {
           const layer = Objects.otherCoating(k, o, run.world);
           if (layer.id) {
@@ -957,6 +961,8 @@ const Editor = (() => {
     if (g.editing) {
       if (!run.aimKick(jx, jy)) return;
     } else {
+      // A tap or a cancelled gesture must leave the measured frame alone.
+      if (run.sim?.done) seek(run.tick - 1);
       prepareEdit();
       clearSelection();
       run.addKick(jx, jy, g.target);
@@ -1015,6 +1021,10 @@ const Editor = (() => {
     if (e.button > 2 || gesture) return;
     Plate.camera.cancelMove();
     e.preventDefault();
+    if (!armed && e.button === 0 && e.target.closest('[data-kick-value]')) {
+      KickEntry.open();
+      return;
+    }
     if (
       e.target.closest('[data-kick]') ||
       (e.target.closest('[data-vector]') && (e.button === 2 || armed === 'erase'))
@@ -1088,7 +1098,6 @@ const Editor = (() => {
         hand.animate([{ background: '#f4d5d1' }, { background: 'transparent' }], { duration: 420 });
         return;
       }
-      if (run.sim?.done) seek(run.tick - 1);
       gestureStart(e, 'kick', { origin: Plate.pos(e), target: touched || (level.free ? Lab.watched : 'A') });
       return;
     }
@@ -1227,6 +1236,7 @@ const Editor = (() => {
     }
     if (g.type === 'kick') {
       if (g.moved) kick(g, e, commit);
+      else if (commit && (armed === 'kick' || g.editing)) KickEntry.open(g.target);
     } else if (g.type === 'pan') {
       const a = Plate.camera.point(g.startX, g.startY),
         b = Plate.camera.point(e.clientX, e.clientY);
@@ -1390,6 +1400,15 @@ const Editor = (() => {
     return true;
   }
   const tray = $('#tray');
+  // These surfaces handle gestures entirely through pointer events. Claim
+  // the touch at the start: after a fast drag touchend may no longer be
+  // cancelable, and the browser may swallow the next tap as a fling stop.
+  // This also avoids a synthetic click on a newly revealed inspector.
+  for (const surface of [tray, svg]) {
+    surface.addEventListener('touchstart', (e) => {
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+  }
   function toolName(e) {
     const key = Object.keys(toolList).find(
       (k) => toolList[k].art === e.target.closest('button')?.dataset.tool,
