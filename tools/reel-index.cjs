@@ -29,6 +29,7 @@ nav{display:flex;flex-wrap:wrap;gap:10px 14px;font-size:14px}
 details{margin-top:14px}
 summary{cursor:pointer;font-size:15px}
 details b{color:#a92720}
+.follow{margin-top:13px;border-left:2px solid #a92720;padding-left:13px}
 body>footer{margin:25px 0}
 @media(max-width:960px){main{grid-template-columns:1fr}article{grid-template-columns:min(31%,185px) 1fr}}
 @media(max-width:480px){article{gap:14px;padding-block:23px}h2{font-size:19px}.tools a{font-size:14px;padding:9px 11px}nav{gap:5px 12px}header{font-size:13px}.videos span{font-size:15px}}
@@ -38,6 +39,10 @@ function episode(q, i) {
   const path = 'media/' + q.id + '/' + q.id + '-';
   const clip = (mode, title) => q[mode] ?
     `<a href="${path + mode}.mp4"><span>▶　${title}</span>${q[mode]}초</a>` : '';
+  const turn = q.follow;
+  const follow = turn ? `<div class="follow"><b>꼬리 문제</b>　${turn.target}도 가능할까?
+    <p>${turn.clue}</p><p class="conditions">풀이 예시　${turn.setup}</p>
+    <a href="game.html#11=${turn.code}">바꾼 문제 열기 · ${turn.code}</a></div>` : '';
   return `<article>
   <a href="${path}question.png"><img alt="${q.title} 문제 그림" loading="lazy" width="1080" height="1920" src="${path}question.png"></a>
   <section>
@@ -48,14 +53,14 @@ function episode(q, i) {
     <nav><a href="${path}question.png">문제 PNG</a><a href="${path}answer.png">정답 PNG</a>
     <a href="game.html#11=${q.code}">직접 풀기 ↗</a></nav>
     <details><summary>정답과 해설</summary><p><b>${q.answer}</b>　${q.insight}</p>
-    <p class="conditions">${q.facts}</p></details>
+    <p class="conditions">${q.facts}</p>${follow}</details>
   </section>
 </article>`;
 }
 
 function writeLibrary(dir, rows) {
   const films = rows.some((q) => q.quiz);
-  const intro = films ? '5지선다 영상에는 보기와 풀이가 차례로 나옵니다. 반전 비교에서는 한 가지 조건이 달라지면 어떤 일이 생기는지 두 실험을 이어서 봅니다.' :
+  const intro = films ? '5지선다 영상에는 보기와 풀이가 차례로 나옵니다. 반전 비교에서는 조건을 달리한 두 실험을 이어서 봅니다.' :
     '문제와 정답을 따로 저장해 두었습니다. 먼저 문제 그림을 보고 답을 예상해 보세요.';
   const html = `<!doctype html>
 <html lang="ko"><head>
@@ -70,9 +75,11 @@ function writeLibrary(dir, rows) {
 <footer>${films ? 'MP4 · 무음 · H.264 · 30 fps　/　' : ''}PNG · 1080 × 1920<br>
 정답은 실험값을 소수 둘째 자리까지 반올림한 값입니다. 중력 가속도는 10 m/s²이며 자석은 실험실 모형을 사용합니다.</footer>
 </body></html>`;
-  const fields = ['번호', '제목', '문제', '조건', '설정', '보기', '정답', '해설', '문제 코드', '비교 시간(초)', '문제 시간(초)'];
+  const fields = ['번호', '제목', '문제', '조건', '설정', '보기', '정답', '해설', '문제 코드', '비교 시간(초)', '문제 시간(초)',
+    '꼬리 문제 목표', '꼬리 문제 힌트', '풀이 예시', '바꾼 문제 코드'];
   const values = rows.map((q, i) => [i + 1, q.title, q.ask, q.facts, q.setup, q.choices.join(' / '),
-    q.answer, q.insight, q.code, q.compare ?? '', q.quiz ?? '']);
+    q.answer, q.insight, q.code, q.compare ?? '', q.quiz ?? '',
+    q.follow?.target ?? '', q.follow?.clue ?? '', q.follow?.setup ?? '', q.follow?.code ?? '']);
   const csv = [fields, ...values].map((row) =>
     row.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(',')).join('\r\n');
   writeFileSync(join(dir, 'episodes.csv'), '\ufeff' + csv + '\r\n');

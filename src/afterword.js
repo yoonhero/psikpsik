@@ -25,7 +25,7 @@ const Afterword = (() => {
   const canvas = $('#quizPaper'), ctx = canvas.getContext('2d');
   const select = $('#sourceQuestion'), answers = $('#quizAnswers');
   const home = () => screen('cover');
-  let n, input, trial, question, chosen, author, leave, job, mode;
+  let n, input, trial, question, chosen, author, leave, job, mode, version, turn;
   for (const page of Notebook.pages) {
     const option = document.createElement('option');
     option.value = page;
@@ -45,8 +45,10 @@ const Afterword = (() => {
     ctx.clearRect(0, 0, w, h);
     // The completed run exists before a number is picked. Restrict the
     // drawing to the initial conditions until the student commits to one.
-    const view = mode === 'ready' ? Object.assign(Object.create(trial), { sim: null, tick: 0 }) : trial;
-    PuzzleInk.draw(ctx, w, h, { trial: view, input, compact: box.width < 580, quiz: true });
+    const preview = mode === 'ready' || mode === 'computing';
+    const view = preview ? Object.assign(Object.create(trial), { sim: null, tick: 0 }) : trial;
+    const compare = turn && mode === 'done' && [1, 5, 6, 9, 10].includes(n) ? turn.trial : null;
+    PuzzleInk.draw(ctx, w, h, { trial: view, input, compact: box.width < 580, quiz: true, compare });
   }
   new ResizeObserver(draw).observe(canvas);
   document.fonts.ready.then(draw);
@@ -54,25 +56,46 @@ const Afterword = (() => {
   function stage(next) {
     mode = next;
     const edit = next === 'edit', busy = next === 'computing' || next === 'playing';
-    $('#quizEdit').hidden = !edit;
-    $('#sourceLabel').hidden = !edit;
-    $('#predict').hidden = edit || next === 'computing';
-    $('#changeSetup').hidden = edit || !author || busy;
-    $('#copyCode').hidden = $('#afterVideo').hidden = edit || busy;
+    const won = !!turn && next === 'done' && turn.solved;
+    $('#quizEdit').hidden = !edit && !turn;
+    $('#quizInputs').hidden = won;
+    $('#sourceLabel').hidden = !edit || !!turn;
+    $('#predict').hidden = !!turn || edit || next === 'computing';
+    $('#changeSetup').hidden = !!turn || edit || !author || busy;
+    $('#copyCode').hidden = $('#afterVideo').hidden = turn ? !won : edit || busy;
+    $('#copyCode').textContent = (won ? '바꾼 ' : '') + ProblemLink.label;
+    $('#turnQuiz').hidden = !!turn || version === 1 || next !== 'done';
+    $('#correction').hidden = $('#originalQuiz').hidden = !turn;
+    $('#correction').dataset.won = String(won);
+    $('#turnHint').hidden = won || busy;
+    $('#setQuestion').textContent = !turn ? '문제 만들기 →' : won ? '다시 보기' :
+      next === 'playing' ? '결과 보기' : '실험하기';
+    $('#setQuestion').disabled = next === 'computing';
+    for (const field of $('#quizInputs').children) field.querySelector('select').disabled = busy;
     $('#quizTime').textContent = '';
-    $('#quizMessage').textContent = edit ? '조건을 바꾸면 실험 결과에 맞춰 보기 다섯 개가 생깁니다.' :
+    $('#quizMessage').textContent = turn ? '' : edit ? '조건을 바꾸면 실험 결과에 맞춰 보기 다섯 개가 생깁니다.' :
       next === 'computing' ? '실험으로 보기를 검산하고 있어요…' : '';
     $('#manualCopy').hidden = true;
     $('#checkQuiz').disabled = next === 'ready' || next === 'computing';
+    $('#checkQuiz').classList.toggle('solid', next !== 'done' || version === 1);
+    $('#setQuestion').classList.toggle('solid', !won);
     $('#checkQuiz').textContent = next === 'playing' ? '결과 보기' : next === 'done' ? '다시 보기' : '실험하기';
   }
-  function setup() {
-    trial = Puzzles.prepare(n, input);
+  function describe() {
     $('#quizAsk').textContent = Prediction.questions[n];
     $('#quizSetup').textContent = Prediction.setup(n, input);
     $('#quizPhysics').textContent = Margin.problems[n].facts;
     canvas.ariaLabel = $('#quizAsk').textContent + ' ' + $('#quizSetup').textContent;
     draw();
+  }
+  function setup() {
+    trial = Puzzles.prepare(n, input);
+    describe();
+    if (turn) {
+      $('#turnTarget').textContent = '꼬리 문제　목표 ' + turn.target;
+      $('#turnStatus').textContent = '원래 결과는 ' + turn.original + '입니다. 조건을 바꿔 목표에 맞춰 보세요.';
+      $('#setQuestion').disabled = Prediction.encode(n, input) === turn.question.code;
+    }
   }
   function configure(page, a = Puzzles.defaults(page)) {
     n = page;
@@ -92,6 +115,7 @@ const Afterword = (() => {
       }
       drop.onchange = () => {
         input[key] = Number(drop.value);
+        if (turn) stage('edit');
         setup();
       };
       row.append(drop);
@@ -107,16 +131,18 @@ const Afterword = (() => {
     pencil();
   }
   function prepare() {
-    stage('computing');
-    chosen = null;
+    if (!turn) chosen = null;
     setup();
+    stage('computing');
+    if (turn) $('#turnStatus').textContent = '바꾼 조건으로 실험 중…';
     trial.start();
     const compute = () => {
       if (!trial.seek(Infinity, performance.now() + 10)) {
         job = requestAnimationFrame(compute);
         return;
       }
-      question = Prediction.create(trial, input);
+      question = Prediction.create(trial, input, version);
+      if (turn) return experiment();
       answers.replaceChildren();
       for (const [i, value] of question.choices.entries()) {
         const b = document.createElement('button');
@@ -127,7 +153,6 @@ const Afterword = (() => {
       }
       $('#quizGrade').textContent = '결과를 예상해 보세요.';
       $('#quizExplain').textContent = '실험값에 가장 가까운 보기를 고르세요. 측정값은 소수 둘째 자리까지 표시합니다.';
-      $('#copyCode').textContent = ProblemLink.label;
       stage('ready');
       draw();
       heading();
@@ -137,29 +162,55 @@ const Afterword = (() => {
   function finish() {
     cancelAnimationFrame(job);
     trial.seek(trial.end);
+    if (turn) turn.solved = question.choices[question.correct] === turn.task.value;
     stage('done');
     draw();
+    $('#quizTime').textContent = Margin.fmt(trial.sim.t) + ' s';
+    if (turn) {
+      const actual = question.choices[question.correct];
+      const label = actual + ' ' + question.unit;
+      if (turn.solved) {
+        pencil();
+        $('#turnTarget').textContent = '정답!　' + turn.original + ' → ' + label;
+        $('#turnClue').hidden = true;
+        $('#turnStatus').textContent = question.insight + ' 바꾼 문제를 친구에게 내 볼까요?';
+      } else {
+        $('#turnStatus').textContent = '이번엔 ' + label + '. ' + question.insight;
+      }
+      tone(turn.solved ? 784 : 294, 0.14);
+      return;
+    }
     const correct = chosen === question.correct;
     const b = answers.children[question.correct];
     b.classList.add('answer');
     b.ariaLabel = '정답 ' + b.textContent;
     $('#quizGrade').textContent = (correct ? '정답! ' : '실험 결과는 ') +
       Prediction.numbers[question.correct] + ' ' + question.choices[question.correct] + ' ' + question.unit;
-    $('#quizExplain').textContent = question.insight;
-    $('#quizTime').textContent = Margin.fmt(trial.sim.t) + ' s';
+    const task = version === 2 && SecondTry.task(question, chosen);
+    const feedback = task?.feedback ? '\n' + question.choices[chosen] + ' ' + question.unit + '? ' + task.feedback : '';
+    $('#quizExplain').textContent = question.insight + feedback;
+    if (task) $('#turnQuiz').textContent = (task.reachable ? '내가 찍은 ' : '이번에는 ') +
+      task.value + ' ' + question.unit + ' 만들기 →';
     tone(correct ? 784 : 294, 0.14);
   }
   function experiment() {
     if (mode === 'playing') return finish();
     if (chosen == null) return;
     stage('playing');
-    for (const b of answers.children) {
-      b.disabled = true;
-      b.classList.remove('answer');
-      b.removeAttribute('aria-label');
+    if (!turn) {
+      for (const b of answers.children) {
+        b.disabled = true;
+        b.classList.remove('answer');
+        b.removeAttribute('aria-label');
+      }
+      $('#quizGrade').textContent = '선택한 답은 ' + Prediction.numbers[chosen] + '번';
+      $('#quizExplain').textContent = '';
+    } else {
+      $('#turnTarget').textContent = '꼬리 문제　목표 ' + turn.target;
+      $('#turnStatus').textContent = '원래 결과는 ' + turn.original + '입니다.';
     }
-    $('#quizGrade').textContent = '선택한 답은 ' + Prediction.numbers[chosen] + '번';
-    $('#quizExplain').textContent = '';
+    trial.seek(0);
+    draw();
     const start = performance.now(), duration = Math.max(2100, Math.min(trial.poses.at(-1).t * 1550, 5400));
     const update = (t) => {
       if (t - start >= duration) return finish();
@@ -170,8 +221,33 @@ const Afterword = (() => {
     };
     job = requestAnimationFrame(update);
   }
+  // The follow-up deliberately keeps the received experiment intact.
+  // Only the measured value matters, so any alternative solution counts.
+  function revise() {
+    const task = SecondTry.task(question, chosen);
+    turn = {
+      task, trial, question, input, solved: false, hints: 0,
+      original: question.choices[question.correct] + ' ' + question.unit,
+      target: task.value + ' ' + question.unit,
+    };
+    $('#turnClue').hidden = true;
+    $('#turnHint').textContent = '힌트';
+    configure(n, input);
+    heading();
+  }
+  function restore() {
+    cancelAnimationFrame(job);
+    ({ trial, question, input } = turn);
+    turn = null;
+    stage('done');
+    describe();
+    $('#quizTime').textContent = Margin.fmt(trial.sim.t) + ' s';
+    heading();
+  }
   function enter(back, label, challenge) {
     leave = back;
+    turn = null;
+    version = challenge?.version ?? 2;
     author = !challenge;
     screen('afterword');
     $('#backFromQuiz span').textContent = label;
@@ -192,7 +268,7 @@ const Afterword = (() => {
       e.preventDefault();
       const quiz = Prediction.decode($('#paperCode').value.trim().split('#11=').at(-1));
       if (!quiz) {
-        $('#codeError').textContent = '코드를 확인해 주세요. P1으로 시작하는 코드를 쓰면 됩니다.';
+        $('#codeError').textContent = '문제 코드를 확인해 주세요. P1 또는 P2로 시작해요.';
         return;
       }
       $('#enterCode').close();
@@ -201,7 +277,7 @@ const Afterword = (() => {
   }
   function close(back) {
     cancelAnimationFrame(job);
-    trial = null;
+    trial = turn = null;
     if (!author && location.hash.startsWith('#11=')) {
       try { history.replaceState(history.state, '', location.href.split('#')[0]); }
       catch { /* Some local file viewers disallow changing the address. */ }
@@ -209,16 +285,28 @@ const Afterword = (() => {
     back();
   }
   select.onchange = () => configure(Number(select.value));
-  $('#setQuestion').onclick = prepare;
+  $('#turnQuiz').onclick = revise;
+  $('#turnHint').onclick = () => {
+    turn.hints = (turn.hints + 1) % 3;
+    $('#turnClue').hidden = !turn.hints;
+    $('#turnClue').textContent = turn.hints === 1 ? turn.task.clue : Prediction.setup(n, turn.task.input);
+    $('#turnHint').textContent = ['힌트', '풀이 예시', '접기'][turn.hints];
+  };
+  $('#originalQuiz').onclick = restore;
+  $('#setQuestion').onclick = () => {
+    if (mode === 'playing') return finish();
+    if (turn?.solved) return experiment();
+    prepare();
+  };
   $('#checkQuiz').onclick = experiment;
   $('#changeSetup').onclick = () => configure(n, input);
-  $('#afterVideo').onclick = () => Studio.open(trial, input, null, true);
+  $('#afterVideo').onclick = () => Studio.open(trial, input, null, true, version);
   $('#copyCode').onclick = () => ProblemLink.copy(question.code, $('#manualCopy'), $('#quizMessage'));
   $('#backFromQuiz').onclick = () => close(leave);
   $('#afterHome').onclick = () => close(home);
   document.addEventListener('keydown', (e) => {
     if (phase !== 'afterword' || $('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-    if (e.key === 'Escape') return close(leave);
+    if (e.key === 'Escape') return turn ? restore() : close(leave);
     if (e.target.closest('input, select')) return;
     if (mode === 'ready' && /^[1-5]$/.test(e.key)) choose(+e.key - 1);
   });

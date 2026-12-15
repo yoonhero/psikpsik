@@ -336,6 +336,14 @@
       <p id="quizSetup"></p>
       <canvas id="quizPaper" role="img"></canvas>
       <div class="quizNotes"><span id="quizPhysics"></span><output id="quizTime"></output></div>
+      <div id="correction" hidden>
+        <div class="turnHeading">
+          <strong id="turnTarget"></strong>
+          <button id="turnHint">힌트</button>
+        </div>
+        <p id="turnStatus" role="status"></p>
+        <p id="turnClue" hidden></p>
+      </div>
       <div id="quizEdit">
         <div id="quizInputs"></div>
         <button id="setQuestion" class="solid">문제 만들기 →</button>
@@ -346,8 +354,10 @@
           <div role="status"><strong id="quizGrade"></strong><span id="quizExplain"></span></div>
           <button id="checkQuiz" class="solid">실험하기</button>
         </div>
+        <button id="turnQuiz" hidden></button>
       </div>
       <div class="duelFoot">
+        <button id="originalQuiz" hidden>← 원래 문제</button>
         <button id="changeSetup">다시 출제</button>
         <button id="copyCode"></button>
         <button id="afterVideo">세로 영상 만들기 ↗</button>
@@ -371,7 +381,7 @@
   <p>친구가 만든 11번 문제의 코드나 주소를 입력하세요. 내 시험 기록은 그대로 남습니다.</p>
   <form id="readQuestion">
     <input id="paperCode" aria-label="문제 코드 또는 주소" maxlength="512" autocapitalize="characters"
-           placeholder="예시  P1-6-33" required autofocus>
+           placeholder="예시  P2-6-33" required autofocus>
     <button class="solid">열기</button>
   </form>
   <p id="codeError" role="alert"></p>

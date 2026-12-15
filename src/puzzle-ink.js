@@ -497,13 +497,22 @@ const PuzzleInk = (() => {
       for (const hit of now.hits) dot(X(hit.x), floor, 4, red);
     }
     if (n === 6 && now?.done && compare) {
-      // Mark the separate apices, even when both routes finish on one dot.
-      for (const rec of [compare, trial]) {
-        const apex = rec.poses.reduce((best, p) =>
-          p.hits.length === 1 && (!best || best.y < p.y) ? p : best, null);
-        if (apex) {
-          dot(X(apex.x), Y(apex.y), 4, rec === trial ? red : grey);
-          label(X(apex.x), Y(apex.y) - font, Margin.fmt(apex.y) + ' m', rec === trial ? red : grey);
+      const top = (record) => record.poses.reduce((best, p) =>
+        p.hits.length === 1 && (!best || best.y < p.y) ? p : best, null);
+      const old = top(compare), current = top(trial);
+      if (old && current && Puzzles.same(old.y, current.y)) {
+        const left = X(old.x), right = X(current.x), y = Y(current.y);
+        line(left, y, right, y, grey, pen, [4, 6]);
+        dot(left, y, 4, grey);
+        dot(right, y, 4, red);
+        label((left + right) / 2, y - font, '같은 높이 ' + Margin.fmt(current.y) + ' m', red);
+      } else {
+        for (const p of [old, current]) if (p) {
+          const color = p === current ? red : grey;
+          const offset = old && current && Math.abs(Y(old.y) - Y(current.y)) < 1.4 * font ?
+            (p === old ? -2 : 2) * font : 0;
+          dot(X(p.x), Y(p.y), 4, color);
+          label(X(p.x) + offset, Y(p.y) - font, Margin.fmt(p.y) + ' m', color);
         }
       }
     }

@@ -2,13 +2,13 @@
 // positions. Never accept a saved answer, code, or world from a shared URL.
 const Prediction = (() => {
   const letter = (i) => i.toString(36).toUpperCase();
-  const encode = (n, a) => 'P1-' + letter(n) + '-' + Puzzles.controls[n]
+  const encode = (n, a, version = 2) => 'P' + version + '-' + letter(n) + '-' + Puzzles.controls[n]
     .map(({ key, values }) => letter(values.indexOf(a[key]))).join('');
   function decode(text) {
-    if (typeof text !== 'string' || !/^P1-[1-9A]-[0-9A-Z]{1,3}$/i.test(text)) return null;
-    const n = parseInt(text[3], 36), input = {};
+    if (typeof text !== 'string' || !/^P[12]-[1-9A]-[0-9A-Z]{1,3}$/i.test(text)) return null;
+    const n = parseInt(text[3], 36), input = {}, version = Number(text[1]);
     for (const [i, c] of Puzzles.controls[n].entries()) input[c.key] = c.values[parseInt(text[5 + i], 36)];
-    return Puzzles.valid(n, input) && encode(n, input) === text.toUpperCase() ? { n, input } : null;
+    return Puzzles.valid(n, input) && encode(n, input, version) === text.toUpperCase() ? { n, input, version } : null;
   }
 
   const numbers = ['①', '②', '③', '④', '⑤'];
@@ -79,13 +79,8 @@ const Prediction = (() => {
         'B를 왼쪽으로 튕겨서 가로 속도가 7.5 m/s 줄었어.';
     }
   }
-  // Plausible, equally precise alternatives in the same unit. Keep all
-  // calculations in hundredths so exactly one answer matches the film.
-  function create(trial, input) {
-    const n = trial.level.no, s = trial.poses.at(-1);
-    if (!s?.done || s.stopped) throw new Error('Incomplete trial');
-    const code = encode(n, input);
-    const value = Math.round(read(n, s) * 100 + 1e-8);
+  // Preserve the order of the five choices in already exported P1 films.
+  function legacy(n, code, value) {
     const step = [0, 100, 33, 100, 45, 79, 150, 25, 75, 125, 250][n];
     const seed = [...code].reduce((v, c) => v * 31 + c.charCodeAt(0), 0);
     const lo = n === 3 ? -280 : 0;
@@ -94,7 +89,15 @@ const Prediction = (() => {
     const max = Math.min(4, Math.floor((value - lo) / step));
     const correct = min + seed % (max - min + 1);
     const choices = numbers.map((_, i) => ((value + (i - correct) * step) / 100).toFixed(2));
-    return { n, code, correct, choices, ask: questions[n], setup: setup(n, input),
+    return { choices, correct };
+  }
+  function create(trial, input, version = 2) {
+    const n = trial.level.no, s = trial.poses.at(-1);
+    if (!s?.done || s.stopped) throw new Error('Incomplete trial');
+    const code = encode(n, input, version);
+    const cents = Math.round(read(n, s) * 100 + 1e-8);
+    const options = version === 1 ? legacy(n, code, cents) : SecondTry.choices(n, cents / 100);
+    return { n, code, version, ...options, ask: questions[n], setup: setup(n, input),
       insight: insight(n, trial, input), unit: trial.level.unit };
   }
   return { encode, decode, create, questions, setup, numbers };

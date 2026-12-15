@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Puzzles, Notebook, Prediction, Margin, Evidence, Physics, Assembly, questions } = require('./test-env.cjs');
+const { Puzzles, Notebook, Prediction, SecondTry, Margin, Evidence, Physics, Assembly, questions } = require('./test-env.cjs');
 
 const examples = {
   1: { surface: 0, length: 2 },
@@ -179,8 +179,29 @@ test('the evidence follows the applied impulse even at contact, then distinguish
   assert.deepEqual(Evidence.moments(run(8), examples[8]).map((m) => m.label), ['접촉', '반전', '분리', '촬영']);
 });
 
+test('old films, current films and a correct guess lead to the intended questions', () => {
+  const r = run(6, high);
+  const old = Prediction.create(r, high, 1);
+  assert.equal(old.code, 'P1-6-33');
+  assert.deepEqual(old.choices, ['12.00', '13.50', '15.00', '16.50', '18.00']);
+  assert.equal(old.correct, 0);
+  assert.equal(Prediction.decode('P3-6-33'), null);
+  assert.deepEqual(Prediction.decode('p1-6-33'), { n: 6, input: high, version: 1 });
+  const q = Prediction.create(r, high);
+  assert.equal(q.code, 'P2-6-33');
+  assert.equal(q.correct, 2);
+  assert.equal(SecondTry.task(q, 4).value, '18.00');
+  assert.equal(SecondTry.task(q, q.correct).reachable, false);
+  const two = Prediction.create(run(2), examples[2]);
+  const stuck = SecondTry.task(two, two.choices.indexOf('2.67'));
+  assert.match(stuck.feedback, /붙어/);
+  assert.equal(stuck.reachable, false);
+  assert.notEqual(stuck.value, '2.67');
+});
+
 test('every allowed setting finishes, exports a unique, answerable question, and stays in the lab', () => {
   const ids = new Set(), total = [];
+  const measured = new Map(), goals = new Map();
   for (const n of Notebook.pages) {
     const inputs = Puzzles.controls[n].reduce((cases, c) =>
       cases.flatMap((a) => c.values.map((v) => ({ ...a, [c.key]: v }))), [{}]);
@@ -229,16 +250,36 @@ test('every allowed setting finishes, exports a unique, answerable question, and
       }
       if (n === 8) assert.equal(quiz.insight.includes('떠났어'), result.released);
       assert.doesNotMatch(quiz.insight + quiz.setup, /NaN|undefined|—/);
-      assert.deepEqual(Prediction.decode(quiz.code), { n, input: a });
+      assert.deepEqual(Prediction.decode(quiz.code), { n, input: a, version: 2 });
       assert.equal(new Set(quiz.choices).size, 5);
       assert.ok(quiz.choices.every((x) => Number.isFinite(+x)));
       const value = n === 3 ? r.sim.y - r.level.spawn.y : n === 10 ? r.sim.landings.B.x : r.sim.value;
       assert.equal(quiz.choices[quiz.correct], Margin.fmt(value));
+      measured.set(quiz.code, Margin.fmt(value));
+      const legacy = Prediction.create(r, a, 1);
+      assert.equal(legacy.choices[legacy.correct], Margin.fmt(value));
+      assert.deepEqual(Prediction.decode(legacy.code), { n, input: a, version: 1 });
+      for (const [i, v] of quiz.choices.entries()) {
+        if (i) assert.ok(+v > +quiz.choices[i - 1]);
+        const task = SecondTry.task(quiz, i);
+        const code = Prediction.encode(n, task.input);
+        assert.ok(task.clue && task.value !== Margin.fmt(value));
+        if (i !== quiz.correct) {
+          assert.ok(task.feedback);
+          assert.equal(task.reachable, !(n === 2 && v === '2.67'));
+          if (task.reachable) assert.equal(task.value, v);
+        }
+        assert.ok(quiz.choices.includes(task.value));
+        if (goals.has(code)) assert.equal(goals.get(code), task.value);
+        goals.set(code, task.value);
+      }
       assert.ok(!ids.has(quiz.code));
       ids.add(quiz.code);
     }
     total.push(solutions);
   }
   assert.equal(ids.size, 427);
+  for (const [code, target] of goals) assert.equal(measured.get(code), target, code);
+  assert.equal(goals.size, 49);
   assert.deepEqual(total, [1, 4, 1, 1, 1, 2, 2, 5, 8, 3]);
 });

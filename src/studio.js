@@ -258,11 +258,11 @@ const Studio = (() => {
     if (!image.src) image.src = getComputedStyle($('.faceCut .actor')).backgroundImage.slice(5, -2);
     return image;
   }
-  function open(trial, input, other, quiz = false) {
+  function open(trial, input, other, quiz = false, version = 2) {
     portrait();
     scene = {
       n: trial.level.no, number: quiz ? 11 : trial.level.no,
-      main: take(trial, input), question: Prediction.create(trial, input),
+      main: take(trial, input), question: Prediction.create(trial, input, version),
       other: other && take(other.record, other.input),
     };
     if (!scene.other && scene.main.result.pass && !quiz) {

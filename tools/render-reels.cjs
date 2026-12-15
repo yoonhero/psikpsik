@@ -9,8 +9,8 @@ const { once } = require('node:events');
 const { writeLibrary } = require('./reel-index.cjs');
 
 const campaign = [
-  'P1-1-02', 'P1-2-16', 'P1-3-102', 'P1-4-1', 'P1-5-0',
-  'P1-6-33', 'P1-7-02', 'P1-8-40', 'P1-9-65', 'P1-A-34',
+  'P2-1-02', 'P2-2-16', 'P2-3-102', 'P2-4-1', 'P2-5-0',
+  'P2-6-33', 'P2-7-02', 'P2-8-40', 'P2-9-65', 'P2-A-34',
 ];
 const fps = 30;
 const built = join(__dirname, '../dist/index.html');
@@ -58,9 +58,9 @@ async function video(page, output, duration) {
 // Run inside the built game so the question, its foil, physics, grading
 // precision and imagery are identical to the player's version.
 async function openFilm(code) {
-  const { n, input } = Prediction.decode(code);
+  const { n, input, version } = Prediction.decode(code);
   const record = Puzzles.replay(n, input);
-  const question = Prediction.create(record, input);
+  const question = Prediction.create(record, input, version);
   const result = Puzzles.evaluate(record);
   let other;
   if (n === 6 && result.pass) {
@@ -70,11 +70,18 @@ async function openFilm(code) {
       throw new Error('Missing second trajectory');
     other = { record: second, input: alt };
   }
-  Studio.open(record, input, other);
+  Studio.open(record, input, other, false, version);
   await Studio.portrait().decode();
-  const { title, facts, hook } = Margin.problems[n];
+  const { title, facts } = Margin.problems[n];
+  // A host can use the same bonus question a correct prediction unlocks.
+  // Keep its solution in the closed section of the offline guide only.
+  const alt = version === 2 && SecondTry.task(question, question.correct);
+  const follow = alt && {
+    target: alt.value + ' ' + question.unit, clue: alt.clue, setup: Prediction.setup(n, alt.input),
+    code: Prediction.encode(n, alt.input),
+  };
   return {
-    ...question, title, facts, hook, subject: record.level.title, solved: result.pass,
+    ...question, title, facts, follow, subject: record.level.title,
     answer: Prediction.numbers[question.correct] + ' ' + question.choices[question.correct] + ' ' + question.unit,
     comparison: !document.querySelector('#moviePair').hidden,
   };
@@ -105,7 +112,7 @@ async function main(args) {
   const stills = args.includes('--stills');
   const [target, ...requests] = args.filter((a) => a !== '--stills');
   if (!target || !requests.length || target.startsWith('--')) {
-    console.log('node tools/render-reels.cjs OUT [--stills] (--campaign | P1-6-33 [P1-9-65 ...])');
+    console.log('node tools/render-reels.cjs OUT [--stills] (--campaign | P2-6-33 [P2-9-65 ...])');
     if (target !== '--help') process.exitCode = 1;
     return;
   }

@@ -599,7 +599,45 @@
 #quizAnswers button.answer { border-radius: 51% 44% 57% 43%; outline: 2.5px solid var(--red); }
 .quizFeedback { border-block: 1px solid #bdb7b0; padding: 16px 0; }
 .quizFeedback strong { font-size: 19px; display: block; }
-#quizExplain { display: block; margin-top: 5px; font-size: 15px; }
+#quizExplain { display: block; margin-top: 5px; font-size: 15px; white-space: pre-line; }
+#checkQuiz:not(.solid), #setQuestion:not(.solid) {
+  min-height: 37px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#quizEdit:has(#quizInputs[hidden]) { justify-content: center; padding-block: 10px; }
+#turnQuiz {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 5px;
+  gap: 10px;
+  width: 100%;
+  color: var(--red);
+  font: 800 17px/1.4 var(--sans);
+  background: #fff7f4;
+  border-block: 1px solid;
+  margin-bottom: 11px;
+}
+#turnQuiz:hover { background: #ffefe8; }
+.turnHeading { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+#turnTarget { color: var(--red); font: 800 19px/1.4 var(--sans); letter-spacing: -.025em; }
+#turnStatus, #turnClue { font-size: 15px; }
+#turnClue { color: var(--red); margin-top: 6px; }
+#turnHint { font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+#correction { padding-top: 9px; }
+#correction[data-won=true] #turnTarget {
+  display: inline-block;
+  border: 2px solid;
+  border-radius: 50%;
+  padding: 6px 14px;
+  margin: 3px 0 8px;
+  transform: rotate(-2deg);
+}
+#originalQuiz { margin-right: auto; }
+#afterword #originalQuiz:not([hidden]) ~ #copyCode { color: var(--red); font-weight: 800; }
+#afterword .duelFoot { flex-wrap: wrap; row-gap: 2px; }
 #quizMessage, #codeError { color: #615d57; font: 500 15px/1.55 var(--sans); }
 #manualCopy { width: 100%; }
 #paperCode { min-width: 0; flex: 1; }
@@ -618,6 +656,8 @@
   .quizFeedback { flex-direction: column; align-items: stretch; padding-block: 12px; }
   .quizFeedback strong { font-size: 17px; }
   #quizExplain { font-size: 14px; }
+  #turnQuiz, #turnTarget { font-size: 16px; }
+  #turnStatus, #turnClue { font-size: 14px; }
   #readQuestion button { padding-inline: 18px; }
   #quizMessage { font-size: 14px; }
 }

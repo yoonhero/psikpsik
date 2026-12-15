@@ -52,6 +52,7 @@ const js = [
   'puzzle-script',
   'evidence',
   'puzzle-ink',
+  'second-try',
   'prediction',
   'studio',
   'answer-sheet',
