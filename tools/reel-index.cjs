@@ -83,11 +83,11 @@ function writeLibrary(dir, rows, photos = []) {
 <style>${css}</style></head>
 <body><header><b>제 4 교시　과학탐구 영역 (물리학Ⅰ)</b><span>물리학 자료실</span></header>
 <h1>시험지를 망쳐라! <i>${rows.length}문항</i></h1>
-<p class="intro">${intro} 직접 풀기를 누르거나 게임 표지의 받은 문제에 코드를 넣어 보세요.</p>
+<p class="intro">${intro} 직접 풀기를 열고 ‘이 배치로 자유 실험’을 누르면 영상 속 장치를 바꿔 볼 수 있어요. 표지의 시험 시작에서는 답도 직접 쓸 수 있습니다.</p>
 <div class="tools"><a href="game.html">게임 시작 →</a><a href="episodes.csv">문제 목록 CSV</a>
 ${photos.length ? '<a href="#club">사진부 3문항 ↓</a>' : ''}</div>
 <main>${rows.map(episode).join('\n')}</main>
-${photos.length ? '<h2 class="bonus" id="club">방과 후 사진부</h2><p>첫 결말 뒤에 열리는 세 문제입니다. 사진을 보고 순서, 시간, 운동량을 추리해 보세요.</p><div class="photos">' +
+${photos.length ? '<h2 class="bonus" id="club">방과 후 사진부</h2><p>표지의 별책 부록에서 바로 열 수 있어요. 사진을 보고 순서, 시간, 운동량을 추리해 보세요.</p><div class="photos">' +
     photos.map(photoCard).join('\n') + '</div>' : ''}
 <footer>${films ? 'MP4 · 무음 · H.264 · 30 fps　/　' : ''}PNG · 1080 × 1920<br>
 정답은 실험값을 소수 둘째 자리까지 반올림한 값입니다. 중력 가속도는 10 m/s²이며 자석은 실험실 모형을 사용합니다.</footer>
