@@ -288,8 +288,36 @@
         <button id="postscript" class="solid"></button>
       </div>
       <div class="duelFoot">
+        <button id="openPhotoDesk">방과 후 사진부</button>
         <button id="endingFilm">마지막 실험 영상 <span>↗</span></button>
       </div>
+    </div>
+  </section>
+  <section id="photoDesk" class="scene" aria-label="방과 후 사진부" hidden>
+    <div class="folio">
+      <div class="paperTop">
+        <button id="photoBack"><i data-icon="back"></i>마지막 장</button>
+        <div id="photoTabs" role="group" aria-label="사진부 문제"></div>
+        <button id="photoHint" aria-pressed="false"><i data-icon="help"></i>힌트</button>
+      </div>
+      <div class="questionHead">
+        <div class="challenge">
+          <h2 id="photoTitle" tabindex="-1"></h2>
+          <p id="photoGoal"></p>
+          <p id="photoFacts"></p>
+        </div>
+        <div class="marginComic">
+          <span class="faceCut"><i class="actor" aria-hidden="true" data-mood="normal"></i></span>
+          <div><b>사진부 한정석</b><p id="photoLine" aria-live="polite"></p></div>
+        </div>
+      </div>
+      <div id="prints"></div>
+      <div id="photoPanel">
+        <div id="photoNote" role="status"></div>
+        <button id="resetPhotos">다시 고르기</button>
+        <button id="checkPhotos" class="solid"></button>
+      </div>
+      <span id="clubStorage" hidden>사진부 기록은 이 창에서만 유지됩니다.</span>
     </div>
   </section>
   <section id="afterword" class="scene" aria-label="뒷장의 11번" hidden>

@@ -136,6 +136,21 @@ async function play(browser, width, height) {
   await click('#duelNext');
   await solve(8);
   assert.equal(await text('#endingScore'), '10 / 10');
+  const completed = await savedBook();
+  await click('#openPhotoDesk');
+  for (const [i, picks] of [[1, [1, 3, 0, 2]], [2, [5, 1]], [3, [1]]]) {
+    await page.waitForSelector('#photoDesk[data-case="' + i + '"] #prints button');
+    await click('#photoHint');
+    await click('#photoHint');
+    for (const pick of picks) await click('#prints [data-shot="' + pick + '"]');
+    await click('#checkPhotos');
+    assert.match(await text('#photoNote'), /정답/);
+    await click('#checkPhotos');
+  }
+  await pngSize('#saveSheet');
+  assert.match(await page.getAttribute('#sheetImage', 'aria-label'), /사진부 검수 완료/);
+  assert.equal(await savedBook(), completed);
+  await click('#sheetDialog form button');
   await click('#postscript');
   await page.selectOption('#sourceQuestion', '6');
   await page.locator('#quizInputs select').nth(1).selectOption('0.15');
@@ -151,6 +166,7 @@ async function play(browser, width, height) {
   await click('#afterHome');
   await click('#start');
   assert.equal(await text('#endingScore'), '10 / 10');
+  assert.match(await text('#openPhotoDesk'), /3\/3/);
   await click('#endingBook');
   await click('.pageLink[data-page="9"]');
   await click('#copyPuzzle');

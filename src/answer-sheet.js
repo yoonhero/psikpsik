@@ -82,7 +82,7 @@ const AnswerSheet = (() => {
     if (n <= 8) line(x, y + 256, 469, 1.5, '#bfbcb7');
     return n + '번 ' + title + '. ' + detail;
   }
-  function footer(image, all) {
+  function footer(image, all, club) {
     line(52, 1615, 976, 3);
     if (image.naturalWidth) {
       c.drawImage(image, 567, 520, 402, 402, 63, 1651, 158, 158);
@@ -92,9 +92,18 @@ const AnswerSheet = (() => {
     }
     text(all ? '뒤에 한 칸 더 그리자. 이번엔 우리가 문제 낼 차례야.' :
       '둘 다 5 m. 조금 늦게 와도 같은 답이네.', 264, 1697, 39, pen, 'left', ink, 740);
-    text('나와 옆자리 한정석이 함께 풀었음.', 1000, 1776, 38, pen, 'right', red);
+    if (club) {
+      c.save();
+      c.translate(376, 1776);
+      c.rotate(-0.04);
+      text('사진부 검수', 0, 0, 33, pen, 'center', red);
+      ring(0, 0, 110, 36);
+      ring(0, 0, 103, 33);
+      c.restore();
+    }
+    text('나와 옆자리 한정석이 함께 풀었음.', 1000, 1776, 38, pen, 'right', red, 483);
   }
-  async function open(book) {
+  async function open(book, club) {
     const token = ++generation;
     const live = () => token === generation && dialog.open;
     save.disabled = true;
@@ -125,17 +134,17 @@ const AnswerSheet = (() => {
       if (!live()) return;
       captions.push(diagram(n, Notebook.passed(book, n), trial, a, other));
     }
-    footer(image, Notebook.count(book) === 10);
-    canvas.ariaLabel = captions.join('. ');
+    footer(image, Notebook.count(book) === 10, club);
+    canvas.ariaLabel = captions.join('. ') + (club ? '. 사진부 검수 완료' : '');
+    // Finish encoding before enabling the button. Download synchronously
+    // in the click handler so it retains the user's activation on phones.
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!live()) return;
+    if (!blob) return status('그림을 저장할 수 없습니다.');
     status('1080 × 1920 · 공동 답안지');
+    save.onclick = () => Studio.saveFile(blob, 'psikpsik-' + Notebook.count(book) + '-answers.png', status);
     save.disabled = false;
-    save.onclick = () => {
-      canvas.toBlob((blob) => {
-        if (!live()) return;
-        if (blob) Studio.saveFile(blob, 'psikpsik-' + Notebook.count(book) + '-answers.png', status);
-        else status('그림을 저장할 수 없습니다.');
-      });
-    };
   }
+  dialog.addEventListener('close', () => { if (!dialog.open) save.onclick = null; });
   return { open };
 })();

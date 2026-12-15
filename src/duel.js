@@ -624,6 +624,7 @@ const Duel = (() => {
     for (const b of $('#closingMarks').children) b.onclick = () => enter(+b.dataset.review, true);
     $('#postscript').textContent = all ? '11번 만들기 →' : '빈칸 채우기 →';
     $('#postscript').onclick = all ? () => Afterword.compose(ending) : () => enter(Notebook.next(book, 10));
+    $('#openPhotoDesk').textContent = '방과 후 사진부　' + PhotoClub.count() + '/3';
     fanfare();
   }
 
@@ -679,7 +680,11 @@ const Duel = (() => {
     const settings = book.answers[10].win;
     Studio.open(Puzzles.replay(10, settings), settings);
   };
-  $('#showSheet').onclick = () => AnswerSheet.open(book);
+  $('#showSheet').onclick = () => AnswerSheet.open(book, PhotoClub.count() === 3);
+  $('#openPhotoDesk').onclick = () => PhotoClub.open((showSheet) => {
+    ending();
+    if (showSheet) $('#showSheet').click();
+  });
   $('#duelBook').onclick = $('#openBook').onclick = $('#endingBook').onclick = showBook;
   $('#bookHome').onclick = $('#endingHome').onclick = () => screen('cover');
   $('#bookEnding').onclick = ending;

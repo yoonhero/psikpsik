@@ -1,0 +1,136 @@
+#openPhotoDesk { color: var(--red); margin-right: auto; }
+#photoDesk {
+  font: 500 16px/1.5 var(--sans);
+  padding: 16px clamp(15px, 5vw, 70px);
+}
+#photoDesk .folio { width: min(100%, 930px); }
+#photoTabs { display: flex; gap: 8px; }
+#photoTabs button {
+  position: relative;
+  justify-content: center;
+  min-width: 40px;
+  font: 700 19px var(--serif);
+}
+#photoTabs .done::before {
+  position: absolute;
+  content: '';
+  inset: 5px;
+  border: 2px solid var(--red);
+  border-radius: 48% 52% 46% 49%;
+  transform: rotate(-16deg);
+}
+#photoTabs [aria-pressed=true] { color: var(--red); }
+#photoTabs [aria-pressed=true]::after {
+  position: absolute;
+  content: '';
+  top: 100%;
+  border: 5px solid transparent;
+  border-bottom: 6px solid var(--red);
+  transform: translateY(-7px);
+}
+#photoHint[aria-pressed=true] { color: var(--red); }
+#photoFacts { font: 500 15px/1.45 var(--sans); color: #615e58; }
+#photoLine { font-size: 17px; letter-spacing: -.02em; margin-top: 4px; }
+#prints {
+  display: grid;
+  position: relative;
+  gap: 12px;
+  margin: 18px auto;
+}
+#photoDesk[data-case='1'] #prints {
+  grid-template-columns: repeat(2, 1fr);
+  width: min(100%, max(430px, 72svh), 710px);
+}
+#photoDesk[data-case='2'] #prints { width: min(100%, max(320px, 54svh), 505px); }
+#photoDesk[data-case='3'] #prints { width: min(100%, max(535px, 84svh), 685px); }
+#prints button {
+  display: block;
+  position: relative;
+  border: 1.5px solid;
+  background: white;
+  min-height: 0;
+  text-align: center;
+}
+#prints button:is([aria-pressed=true], :hover:not(:disabled)) { color: var(--red); }
+#prints button[aria-pressed=true] { outline: 1px solid var(--red); }
+#prints button:focus-visible { outline: 2px dashed currentColor; }
+#prints b, #prints i, #prints small {
+  position: absolute;
+  font: 700 19px/1 var(--serif);
+}
+#prints b { top: 11%; left: 6%; }
+#prints i { top: 6%; right: 7%; color: var(--red); font: 400 32px/1.15 var(--pen); }
+#prints small { bottom: 8%; left: 6%; font: 500 14px/1 var(--sans); color: var(--red); }
+#prints svg {
+  width: 100%;
+  display: block;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#prints .shade { stroke-width: 1; stroke: #817e79; }
+#prints .plate { fill: #e0ded9; }
+#prints .base, #prints .coil { stroke-width: 2.5; }
+#prints .light { fill: #f0eeeb; }
+#prints .dark { fill: #9b9996; }
+#prints .glint { stroke: white; stroke-width: 5; }
+#prints .arrow { stroke: var(--red); fill: var(--red); }
+#prints .vector { stroke-width: 4; stroke: var(--red); }
+#prints text { stroke: none; fill: var(--ink); font: 700 27px var(--serif); text-anchor: middle; }
+#prints .guide { stroke: #a9a59f; stroke-width: 1; stroke-dasharray: 5 5; }
+#prints .height { stroke: var(--red); stroke-dasharray: 3 4; stroke-width: 1.4; visibility: hidden; }
+#prints .height.show { visibility: visible; }
+#photoDesk[data-case='2'] #prints text { font: 500 13px var(--sans); }
+#photoDesk[data-case='2'] #prints button {
+  display: grid;
+  place-items: center;
+  width: clamp(26px, 8.4%, 40px);
+  aspect-ratio: 1;
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  font: 700 18px var(--serif);
+}
+#photoDesk[data-case='2'] #prints button[aria-pressed=true] { border-color: var(--red); color: white; background: var(--red); }
+#photoDesk[data-case='3'] #prints button { padding: 3px 6%; }
+#photoDesk[data-case='3'] #prints b { top: 18%; left: 2%; }
+#photoDesk[data-case='3'] #prints i { right: 2%; }
+#photoDesk[data-case='3'] #prints small {
+  left: 50%;
+  bottom: 20%;
+  transform: translateX(-50%);
+  background: white;
+  padding: 2px;
+}
+#photoPanel {
+  display: flex;
+  align-items: center;
+  border-top: 3px double;
+  padding: 15px 0 0;
+  gap: 18px;
+}
+#photoNote { margin-right: auto; font: 700 18px/1.45 var(--serif); }
+#photoDesk[data-solved=true] #photoNote { color: var(--red); }
+#checkPhotos { min-width: 175px; }
+#resetPhotos:disabled { color: #aaa; }
+#clubStorage { font-size: 14px; }
+@media (max-width: 680px) {
+  #photoDesk { padding: 10px 15px; }
+  #photoFacts { font-size: 13px; }
+  #photoLine { font-size: 15px; margin: 0; }
+  #prints { gap: 9px; margin: 15px auto; }
+  #photoTabs { gap: 0; }
+  #photoTabs button { font-size: 17px; }
+  #prints b { font-size: 15px; }
+  #prints i { font-size: 25px; }
+  #prints small { font-size: 12px; }
+  #photoDesk[data-case='3'] #prints button { padding: 6px 3%; }
+  #photoDesk[data-case='3'] #prints text { font-size: 31px; }
+  #photoDesk[data-case='3'] #prints small { font-size: 11px; }
+  #photoPanel { flex-wrap: wrap; gap: 9px; padding-top: 10px; }
+  #photoNote { width: 100%; font-size: 16px; }
+  #resetPhotos { padding-inline: 7px; font-size: 14px; }
+  #checkPhotos { min-width: 0; padding-inline: 12px; font-size: 16px; flex: 1; }
+}
