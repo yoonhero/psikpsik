@@ -35,8 +35,8 @@ const Prediction = (() => {
       case 4: return 'B에서 축까지 ' + a.arm + ' m · A에 막대와 수직으로 6 N을 계속 가한다.';
       case 5: return '꼭대기에서 ' + Puzzles.controls[5][0].labels[a.dir] + ' 방향으로 10 N·s의 충격을 준다.';
       case 6: return '첫 착지점의 반발 계수 ' + fmt(a.bounce) + ' · 마찰 계수 ' + fmt(a.grip);
-      case 7: return '사포 시작점 ' + a.offset + ' m · ' + fmt(a.when) + '초에 오른쪽으로 8 N·s';
-      case 8: return '빗면을 ' + a.distance + ' m 내려오면 ' + a.stiffness + ' N/m의 용수철에 닿는다.';
+      case 7: return '길이 4 m인 사포의 시작점 ' + a.offset + ' m · ' + fmt(a.when) + '초에 오른쪽으로 8 N·s';
+      case 8: return '빗면을 ' + a.distance + ' m 내려와 ' + a.stiffness + ' N/m 용수철의 끝판에 반발 없이 닿는다.';
       case 9: {
         const { level: q, world } = Puzzles.prepare(n, a);
         const bottom = { x: q.pivot.x, y: q.pivot.y - (q.pivot.x - q.spawn.x) };

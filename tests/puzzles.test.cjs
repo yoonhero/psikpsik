@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { printedValue, expectedWin, pendulum, arrival } = require('./puzzle-models.cjs');
 const { Puzzles, Notebook, Prediction, SecondTry, Margin, Evidence, Physics, Assembly, questions } = require('./test-env.cjs');
 
 const examples = {
@@ -261,22 +262,29 @@ test('every allowed setting finishes, exports a unique, answerable question, and
         assert.equal(Puzzles.evaluate(other).pass, false, 'the foil should be a miss on ' + n);
       }
       const quiz = Prediction.create(r, a);
-      if (n === 9) {
-        const work = Number(quiz.setup.match(/약 ([\d.]+) J/)[1]);
-        const speed = Math.sqrt(2 * (32 + work));
-        near(speed, r.sim.value, 0.008);
-        const differences = quiz.choices.map((v) => Math.abs(Number(v) - speed));
-        assert.equal(differences.indexOf(Math.min(...differences)), quiz.correct);
+      if (n === 8) {
+        assert.equal(quiz.insight.includes('떠났어'), result.released);
+        assert.match(Margin.problems[8].facts, /40 g/);
+        assert.match(quiz.setup, /반발 없이/);
       }
-      if (n === 8) assert.equal(quiz.insight.includes('떠났어'), result.released);
       assert.doesNotMatch(quiz.insight + quiz.setup, /NaN|undefined|—/);
       assert.deepEqual(Prediction.decode(quiz.code), { n, input: a, version: 2 });
       assert.equal(new Set(quiz.choices).size, 5);
       assert.ok(quiz.choices.every((x) => Number.isFinite(+x)));
       const value = n === 3 ? r.sim.y - r.level.spawn.y : n === 10 ? r.sim.landings.B.x : r.sim.value;
+      const expected = printedValue(n, a, quiz.setup);
+      near(expected, value, [0, 0.003, 1e-7, 0.005, 1e-7, 0.001, 0.002, 0.004, 0.0002, 0.008, 0.003][n]);
+      assert.equal(result.pass, expectedWin(n, a, expected), quiz.code);
+      if (n === 6) near(result.peak, 5 * a.bounce ** 2);
+      if (n === 7) near(r.sim.hits[0].x, arrival(a).x, 0.025);
+      if (n === 9) near(result.peak, pendulum(a).peak, 0.005);
       assert.equal(quiz.choices[quiz.correct], Margin.fmt(value));
       measured.set(quiz.code, Margin.fmt(value));
       const legacy = Prediction.create(r, a, 1);
+      for (const sheet of [quiz, legacy]) {
+        const errors = sheet.choices.map((v) => Math.abs(+v - expected));
+        assert.ok(errors.every((d, i) => i === sheet.correct || d > errors[sheet.correct]), sheet.code);
+      }
       assert.equal(legacy.choices[legacy.correct], Margin.fmt(value));
       assert.deepEqual(Prediction.decode(legacy.code), { n, input: a, version: 1 });
       for (const [i, v] of quiz.choices.entries()) {
