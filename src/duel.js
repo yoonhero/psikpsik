@@ -32,7 +32,7 @@ const Duel = (() => {
   function save() {
     book.last = n;
     book.drafts[n] = { ...input };
-    try { localStorage.setItem(key, JSON.stringify(book)); }
+    try { localStorage.setItem(key, Notebook.serialize(book)); }
     catch { storeFailed = true; }
     updateCover();
   }

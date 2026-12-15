@@ -1,5 +1,6 @@
 // The release is a self-contained document. Preserve literal $ sequences in inline code.
 const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { createHash } = require('node:crypto');
 const { join } = require('node:path');
 const read = (dir, file) => readFileSync(join(__dirname, dir, file), 'utf8');
 const src = (file) => read('src', file);
@@ -62,13 +63,16 @@ const js = [
   'duel',
 ];
 const fonts = ['myeongjo', 'pen', 'pretendard'].map((name) => asset(name + '.txt')).join('\n');
+const planck = require('./planck.cjs');
+const scripts = js.map((name) => src(name + '.js')).join('\n');
+const revision = createHash('sha256').update(planck).update(scripts).digest('hex').slice(0, 16);
 const document = src('index.html')
   .replace('/*FONTS*/', () => asset('fonts.css'))
   .replace('/*CSS*/', () => css.map((name) => src(name + '.css')).join('\n'))
-  .replace('/*SCRIPTS*/', () => js.map((name) => src(name + '.js')).join('\n'))
+  .replace('/*SCRIPTS*/', () => scripts.replace('/*BUILD_ID*/', revision))
   .replace('/*JEONGSEOK*/', () => image('jeongseok'))
   .replace('/*CLASSROOM*/', () => image('classroom'))
-  .replace('</head>', () => '<script>' + require('./planck.cjs') + '\n</script></head>')
+  .replace('</head>', () => '<script>' + planck + '\n</script></head>')
   .replace('</body>', () => '<!-- Font licenses\n' + fonts + '-->\n</body>');
 const output = join(__dirname, 'dist');
 mkdirSync(output, { recursive: true });

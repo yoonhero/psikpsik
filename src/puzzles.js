@@ -207,8 +207,24 @@ const Notebook = (() => {
     const i = chapters.indexOf(chapter(n));
     return i >= 0 && chapters.slice(0, i).every((c) => count(book, c.pages) >= c.need);
   }
+  // Loading a finished paper used to run eleven experiments on the title
+  // screen. Cache the dial positions actually graded by this build. Changing
+  // a setting, route or build invalidates its entry. This is a local cache,
+  // not an authentication mechanism. Grades still come from a running trial.
+  const revision = '/*BUILD_ID*/';
+  const cacheKey = (n, route, input) => [n, route, ...Puzzles.controls[n].map(
+    (c) => c.values.indexOf(input[c.key]))].join('/');
+  function serialize(book) {
+    const checks = [];
+    for (const n of pages) for (const r of routes(n)) {
+      const input = book.answers[n]?.[r];
+      if (input) checks.push(cacheKey(n, r, input));
+    }
+    return JSON.stringify({ ...book, revision, checks });
+  }
   function read(raw) {
     const book = { answers: {}, drafts: {}, last: 1 };
+    const cached = raw?.revision === revision && Array.isArray(raw.checks) ? raw.checks : [];
     const plain = (n, obj) => Object.fromEntries(Puzzles.controls[n].map(({ key }) => [key, obj[key]]));
     for (const n of pages) {
       if (!open(book, n)) continue;
@@ -217,8 +233,11 @@ const Notebook = (() => {
         if (!Puzzles.valid(n, a)) continue;
         // Old saves contain only the dial positions. A valid choice is
         // not necessarily a win, or even the claimed route on page 6.
-        const result = Puzzles.evaluate(Puzzles.replay(n, a));
-        if (result.pass && result.route === r) (book.answers[n] ??= {})[r] = plain(n, a);
+        if (!cached.includes(cacheKey(n, r, a))) {
+          const result = Puzzles.evaluate(Puzzles.replay(n, a));
+          if (!result.pass || result.route !== r) continue;
+        }
+        (book.answers[n] ??= {})[r] = plain(n, a);
       }
       const draft = raw?.drafts?.[n];
       if (Puzzles.valid(n, draft)) book.drafts[n] = plain(n, draft);
@@ -239,5 +258,5 @@ const Notebook = (() => {
     return [...group.filter((p) => p > n), ...group.filter((p) => p < n)]
       .find((p) => open(book, p) && !passed(book, p));
   }
-  return { chapters, pages, chapter, routes, passed, count, pending, open, read, mark, next };
+  return { chapters, pages, chapter, routes, passed, count, pending, open, read, serialize, mark, next };
 })();

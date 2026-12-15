@@ -179,6 +179,26 @@ test('the evidence follows the applied impulse even at contact, then distinguish
   assert.deepEqual(Evidence.moments(run(8), examples[8]).map((m) => m.label), ['접촉', '반전', '분리', '촬영']);
 });
 
+test('saved wins skip replays on the same build, changed settings and versions are rechecked', (t) => {
+  const book = Notebook.read();
+  for (const n of Notebook.pages) for (const a of n === 6 ? [examples[n], high] : [examples[n]]) {
+    Notebook.mark(book, n, a, Puzzles.evaluate(run(n, a)));
+  }
+  const saved = JSON.parse(Notebook.serialize(book));
+  const spy = t.mock.method(Puzzles, 'replay');
+  assert.deepEqual(Notebook.read(saved), book);
+  assert.equal(spy.mock.callCount(), 0);
+  assert.deepEqual(Notebook.read({ ...saved, revision: 'outdated' }), book);
+  assert.equal(spy.mock.callCount(), 11);
+  saved.answers[6].low = high;
+  const changed = Notebook.read(saved);
+  assert.deepEqual(changed.answers[6], { high });
+  assert.equal(spy.mock.callCount(), 12);
+  saved.answers[1].win.surface = 1;
+  assert.deepEqual(Notebook.read(saved).answers, {});
+  assert.equal(spy.mock.callCount(), 13);
+});
+
 test('old films, current films and a correct guess lead to the intended questions', () => {
   const r = run(6, high);
   const old = Prediction.create(r, high, 1);
