@@ -19,6 +19,8 @@
 
 ## 실험실에서 해 볼 일
 
+- **자유 실험 → 지레와 도르래**에서 추를 바꾸고 **측정표**에 두 실의 장력을 겹쳐 보세요. 그래프를 누르면 그 순간으로 돌아갑니다. 측정값은 CSV로 저장할 수 있습니다.
+- **빈 도판**에서 **막대 → 회전축**으로 지레를 만듭니다. **실**로 막대의 한 점, 도르래, 공을 차례로 이으세요. 공에 도르래를 달면 움직도르래가 되고 막대 위에서 다른 막대를 그리면 연결축이 생깁니다. [조립과 측정](docs/guide.md#막대와-회전축)
 - **자유 실험 → 보관함 → 모래시계**에서 모래가 쌓이는 모습을 보세요. **바람에 날리는 모래**에서는 선풍기의 각도와 세기를 바꿀 수 있습니다.
 - **자유 실험 → 보관함 → 지구 원궤도**를 열고 방향을 90°로 맞춰 보세요. 공은 11,000 m/s로 출발하면 돌아오고 11,200 m/s로 출발하면 탈출합니다. [지구의 중력과 탈출 속력](docs/guide.md#원궤도와-탈출-속력)은 공의 고도에 따라 바뀝니다.
 - **자유 실험 → 보관함 → 블랙홀 형성**에서 **지평선 시작**과 **표면 통과**를 차례대로 눌러 보세요. 같은 질량과 크기에서 압력이 별을 지탱하면 어떻게 될까요? [별과 빛의 수축 실험](docs/guide.md#블랙홀-형성)에서는 구대칭 일반 상대론 모형을 사용합니다.
@@ -60,6 +62,8 @@ Playwright와 Chromium이 설치된 환경에서는 빌드 후 `node tests/playt
 
 `node tests/playthrough.cjs --choices`는 [장치만으로 열 문제를 푼 뒤](tests/complete-exam.cjs) 본시험의 보기 50개를 하나씩 찍고 그 값이 나오도록 실제 화면에서 조작합니다. 터치 화면과 데스크톱에서 실측값과 단위, 문항별 기록을 비교합니다. [검사에 사용한 풀이](tests/open-paths.cjs)는 게임에 포함되지 않습니다. [엔진 검사](tests/open-exam.test.cjs)에서도 손으로 튕기지 않고 열 문항 모두에서 정석이와 다른 보기를 정확히 맞힐 수 있는지 확인합니다.
 
+`node tests/playthrough.cjs --assembly`는 [자유 실험](tests/lab-assembly.cjs)에서 마우스(1280×800)와 터치(320×568, 390×844, 844×390, 768×1024)로 장치를 직접 그립니다. 축과 모터의 분리, 지레의 평형, 길이를 고정한 회전, 양 끝 좌표 입력, 여러 바퀴를 거치는 실, 매듭 옮기기, 이중진자, 문항 복사와 변형, 실행 취소와 저장, 그래프와 CSV를 검사합니다.
+
 Vercel은 [배포 설정](vercel.json)에 따라 세 검사를 통과한 뒤 정적 파일을 빌드합니다. 배포 대상은 `dist/`입니다.
 
 ## 릴스용 문제 자료 만들기
@@ -96,6 +100,8 @@ node tools/render-reels.cjs stills --stills P2-5-0 P2-A-34
 | 뒷장과 영상 | [11번 출제](src/afterword.js) · [보기와 코드](src/prediction.js) · [꼬리 문제](src/second-try.js) · [세로 영상](src/studio.js) |
 | 운동과 접촉 | [역학](src/mechanics.js) · [물리 계산](src/physics.js) · [바람과 자기력](src/fields.js) · [모래](src/granular.js) |
 | 자유 실험 | [조립](src/assembly.js) · [모터](src/motors.js) · [편집](src/editor.js) · [예제](src/examples.js) |
+| 실과 도르래 | [접선과 원호](src/rigging.js) · [장력](src/tension.js) · [연결 편집](src/connections.js) · [막대 사이의 축](src/hinges.js) |
+| 실험 분석 | [물리량과 CSV](src/measures.js) · [측정표](src/parts.js) · [시간 그래프](src/history-plot.js) |
 | 시간과 시점 | [재생 기록](src/timeline.js) · [카메라](src/camera.js) · [원거리 배치](src/navigator.js) |
 | 시험지와 교실 | [도판](src/diagram.js) · [명암과 그림자](src/printing.js) · [대사](src/dialogue.js) |
 | 비행 | [궤도](src/orbit.js) · [장거리 비행](src/coast.js) · [천체](src/sky.js) · [광선 경로](src/horizon.js) |
