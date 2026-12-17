@@ -76,7 +76,6 @@ const Lab = (() => {
     $('#labData').textContent = (q ? q.no + '. ' + q.title + '　' : '') + model + 'g = ' + g + ' m/s²';
     $('#labPlay').disabled = !run.playable;
     $('#partsBook span').textContent = run.sim ? '측정표' : '조립 목록';
-    $('#labImport').hidden = !!run.sim;
     $('#watch').hidden = true;
     if (run.sim) {
       manualWatch = false;
@@ -181,6 +180,7 @@ const Lab = (() => {
       panel();
       return false;
     }
+    const adjusting = id && id === selected && $('#partMore')?.getAttribute('aria-expanded') === 'true';
     run.remember(run.snapshot());
     Object.assign(level, next);
     if (layout !== run.world) Object.assign(run.world, layout);
@@ -189,6 +189,10 @@ const Lab = (() => {
     Editor.clearSelection();
     selected = typeof id === 'number' ? null : id;
     replot(reset);
+    if (adjusting && $('#partDetails')) {
+      $('#partMore').setAttribute('aria-expanded', 'true');
+      $('#partDetails').hidden = false;
+    }
     if (typeof id === 'number') Editor.select([id]);
     return true;
   }
@@ -283,7 +287,8 @@ const Lab = (() => {
     const globe = Orbit.system(level, Physics.radius);
     const limit = globe ? Orbit.maxCoordinate : 1e6;
     let content = makeIcon('back', '선택 해제', 'partDone');
-    const toggle = (t) => `<button id="partToggle" type="button" class="wordButton">${t}</button>`;
+    let title = '', fine = '', actions = '', caption = '';
+    const option = (id, name, t) => `<button type="button" id="${id}"><i data-icon="${name}"></i>${t}</button>`;
     const action = (id, t) => `<button type="button" id="${id}" class="wordButton">${t}</button>`;
     const tie = action('partTie', o?.kind === 'wheel' ? '실 걸기' : '실 묶기');
     const companion = isBall(o) ? level.wheels.find((w) => w.hub === o.id)
@@ -299,75 +304,85 @@ const Lab = (() => {
         else if (route.length) hint = '실을 묶을 첫 지점을 고르세요.';
         else if (prefer != null) hint = '표시된 막대에서 묶을 곳을 누르세요.';
       }
-      content += `<b>${names[tool] ?? '도르래'}${route.length ? ' · ' + route.map((w) => 'P' + w.id.slice(1)).join(' → ') : ''}</b><span>${hint}</span>`;
+      const path = route.length > 2 ? '도르래 ' + route.length + '개' : route.map((w) => 'P' + w.id.slice(1)).join(' → ');
+      content += `<b>${names[tool] ?? '도르래'}${path ? ' · ' + path : ''}</b><span>${hint}</span>`;
       if (pending || route.length) content += makeIcon('undo', '한 점 취소', 'partBack');
       if (tool === 'rope') content += action('partRoute', '목록 연결');
       if (tool === 'pulley' && !transfer) content += action('partPair', '두 추 함께');
       if (tool !== 'motor' && tool !== 'reroute' && !transfer && !route.length && !pending)
         content += `<button id="partRepeat" type="button" class="wordButton" aria-pressed="${repeat}" title="같은 도구 계속 쓰기">연속</button>`;
-    }
-    else if (isBall(o)) {
-      content += `<b>공 ${o.id}</b>` + field('bodyMass', '질량', o.m, 'kg', 0.1, 20, 0.01);
+    } else if (isBall(o)) {
+      title = '공 ' + o.id;
+      const mass = field('bodyMass', '질량', o.m, 'kg', 0.1, 20, 0.01);
       if (o.mount) {
-        content += field('loadRatio', Connections.name(o.mount.rod), round(o.mount.t * 100), '%', 0, 100) +
-          action('partMove', '다시 달기');
-      } else if (!o.fixed)
-        content +=
-          field('bodySpeed', '속력', o.v, 'm/s', 0, globe ? Orbit.maxSpeed : Assembly.flatSpeedLimit) +
+        fine = mass + field('loadRatio', Connections.name(o.mount.rod), round(o.mount.t * 100), '%', 0, 100);
+        content += action('partMove', '다시 달기');
+      } else if (o.fixed) {
+        fine = mass;
+        content += action('partToggle', '고정 풀기');
+      } else {
+        content += mass;
+        fine = field('bodySpeed', '속력', o.v, 'm/s', 0, globe ? Orbit.maxSpeed : Assembly.flatSpeedLimit) +
           field('bodyAngle', '방향', o.angle, '°', -360, 360);
-      content +=
-        makeIcon('controls', '위치와 세부 조건', 'partDetail') + makeIcon('copy', '공 복제', 'partCopy');
-      if (o.fixed) content += toggle('고정 풀기');
+      }
       content += tie;
+      actions = option('partDetail', 'controls', '위치와 실험 조건') + option('partCopy', 'copy', '공 복제');
     } else if (A.isPin(o) || o.kind === 'wheel') {
-      content += o.kind === 'wheel' ? '<b>도르래 P' + o.id.slice(1) + '</b>' : '<b>고정점 O' + o.id.slice(1) + '</b>';
-      if (o.hub?.rod != null) {
-        content += field('hubRatio', Connections.name(o.hub.rod), round(o.hub.t * 100), '%', 0, 100);
-      } else if (o.hub) content += field('hubMass', '공 ' + o.hub, A.node(level, o.hub).m, 'kg', 0.1, 20, 0.01);
-      else content += field('partX', '가로', round(o.x), 'm', -limit, limit) +
+      title = (o.kind === 'wheel' ? '도르래 P' : '고정점 O') + o.id.slice(1);
+      if (o.hub?.rod != null)
+        fine = field('hubRatio', Connections.name(o.hub.rod), round(o.hub.t * 100), '%', 0, 100);
+      else if (o.hub) fine = field('hubMass', '공 ' + o.hub, A.node(level, o.hub).m, 'kg', 0.1, 20, 0.01);
+      else fine = field('partX', '가로', round(o.x), 'm', -limit, limit) +
         field('partY', level.plan ? '세로' : '높이', round(height(level, o)), 'm', level.plan || globe ? -limit : 0, limit);
       if (o.kind === 'wheel') {
-        content += field('radius', '반지름', o.r, 'm', 0.2, 1000);
+        fine += field('radius', '반지름', o.r, 'm', 0.2, 1000);
         if (o.hub) content += action('partMove', '다시 달기');
         if (canHang(o)) content += action('partWeight', '추 달기');
+        actions = option('partCopy', 'copy', '도르래 복제');
       } else content += action('partArm', '막대 달기') + action('partMotor', '모터 달기');
       content += tie;
-      if (o.kind === 'wheel') content += makeIcon('copy', '도르래 복제', 'partCopy');
     } else if (o.kind === 'rope') {
       const spec = Rigging.design(level, run.world, o);
       const fixed = o.fixedLength != null;
-      const detail = fixed ? '여유 ' + decimal(spec.slack) : decimal(spec.length);
-      content += `<b>실 ${o.id.slice(1)}</b><span>${Connections.caption(o)} · ${detail} m</span>` +
-        (fixed ? field('fixedLength', '전체', o.fixedLength, 'm', 0, limit) :
-          field('slack', '여유', o.slack, 'm', 0, limit));
+      title = '실 ' + o.id.slice(1);
+      caption = Connections.caption(o) + ' · ' + (fixed ? '여유 ' + decimal(spec.slack) : decimal(spec.length)) + ' m';
+      fine = fixed ? field('fixedLength', '전체', o.fixedLength, 'm', 0, limit) :
+        field('slack', '여유', o.slack, 'm', 0, limit);
       if (level.wheels.length) content += action('partWrap', o.via?.length ? '걸기·빼기' : '도르래 걸기');
-      content += action('partRoute', '연결 편집') + makeIcon('copy', '연결된 장치 함께 복제', 'partCopy');
+      content += action('partRoute', '연결 편집');
+      actions = option('partCopy', 'copy', '연결된 장치 함께 복제');
     } else {
-      const [a, b] = A.ends(level, o),
-        distance = delta(a, b);
-      const caption = (p) => (A.isPin(p) ? 'O' : p.id);
-      content += `<b>${o.kind === 'rod' ? '연결봉' : '도르래'}　${caption(a)}–${caption(b)}</b>`;
+      const [a, b] = A.ends(level, o);
+      const name = (p) => (A.isPin(p) ? 'O' : p.id);
+      title = (o.kind === 'rod' ? '연결봉 ' : '도르래 ') + name(a) + '–' + name(b);
       if (o.kind === 'rod') {
-        content += field('rodLength', '길이', decimal(distance), 'm', 0.5, 1e5);
+        fine = field('rodLength', '길이', decimal(delta(a, b)), 'm', 0.5, 1e5);
         if (A.isPin(a) || A.isPin(b)) {
           const peg = A.isPin(a) ? a : b;
           content += action('partPeg', '회전축 ' + Connections.name(peg.id));
         } else {
-          if (o.axis != null) content += field('armRatio', '축 위치', round(o.axis * 100), '%', 0, 100);
-          content += toggle(o.axis == null ? '축 달기' : '축 풀기');
+          if (o.axis != null) fine += field('armRatio', '축 위치', round(o.axis * 100), '%', 0, 100);
+          content += action('partToggle', o.axis == null ? '축 달기' : '축 풀기');
         }
-        content += `<button id="partMotor" type="button" class="wordButton">${Motors.mounted(level, run.world, o.id) ? '모터 선택' : '모터 달기'}</button>` + tie;
+        content += action('partMotor', Motors.mounted(level, run.world, o.id) ? '모터 선택' : '모터 달기') + tie;
         const drive = A.isPin(b) ? a : b;
-        content += field('torqueForce', drive.id + ' 접선력', drive.drive, 'N', -60, 60);
+        fine += field('torqueForce', drive.id + ' 접선력', drive.drive, 'N', -60, 60);
       } else {
-        content +=
-          field('wheelY', '높이', round(height(level, { y: o.height })), 'm',
-            globe ? -limit : 0.5, limit) +
-          field('wheelRadius', '반지름', round(A.wheel(level, o).r), 'm', 0.48, 1000) + action('unGuide', '수직 가이드 풀기');
+        fine = field('wheelY', '높이', round(height(level, { y: o.height })), 'm', globe ? -limit : 0.5, limit) +
+          field('wheelRadius', '반지름', round(A.wheel(level, o).r), 'm', 0.48, 1000);
+        content += action('unGuide', '수직 가이드 풀기');
       }
     }
-    if (companion && !tool) content += action('partMate', Connections.label(companion) + ' 선택');
-    if (o) content += makeIcon('trash', '선택 삭제', 'partRemove');
+    if (o && !tool) {
+      if (companion) actions += option('partMate', 'edit', Connections.label(companion) + ' 선택');
+      content += `<button type="button" id="partMore" class="adjust" aria-controls="partDetails" aria-expanded="false"
+        aria-label="세부 조정"><i data-icon="controls"></i>조정</button>` + makeIcon('trash', '선택 삭제', 'partRemove') +
+        `<div id="partDetails" class="paperMenu adjustments" hidden>
+          <div class="detailHeader"><b>${title}</b>${makeIcon('close', '세부 조정 닫기', 'closePart')}</div>
+          ${caption ? '<p>' + caption + '</p>' : ''}
+          <div class="partFields">${fine}</div><div class="partOptions">${actions}</div>
+        </div>`;
+    }
     // A change event can fire between pointerdown and click on the next
     // field. Update values in place while the chosen part stays the same.
     const shape = [
@@ -381,6 +396,8 @@ const Lab = (() => {
       o?.hub?.rod ?? o?.hub,
       o?.mount?.rod,
       companion?.id,
+      !!level.wheels.length,
+      o?.kind === 'wheel' && canHang(o),
       level.plan,
       run.world.motors.length,
     ].join('/');
@@ -393,14 +410,23 @@ const Lab = (() => {
         [...controls].every((f) => bar.querySelector('#' + f.id))
       ) {
         for (const f of controls) bar.querySelector('#' + f.id).value = f.value;
-        for (const f of ['b', 'span'])
-          if (draft.content.querySelector(f))
-            bar.querySelector(f).textContent = draft.content.querySelector(f).textContent;
+        const note = bar.querySelector('#partDetails p');
+        if (note) note.textContent = caption;
         return;
       }
     }
     bar.dataset.shape = shape;
     bar.innerHTML = content;
+    if (title) {
+      const label = document.createElement('b');
+      label.textContent = title;
+      $('#partDone').after(label);
+      $('#partMore').onclick = () => Inspector.disclose($('#partMore'), $('#partDetails'));
+      $('#closePart').onclick = () => {
+        Inspector.close();
+        $('#partMore').focus({ preventScroll: true });
+      };
+    }
     for (const i of bar.querySelectorAll('[data-icon]')) icon(i, i.dataset.icon);
     $('#partDone').onclick = () => choose(tool === 'reroute' ? selected : null);
     if ($('#partRepeat')) $('#partRepeat').onclick = (e) => {
@@ -438,7 +464,10 @@ const Lab = (() => {
     };
     $('#partRemove').onclick = () => remove();
     if ($('#partCopy')) $('#partCopy').onclick = duplicate;
-    if ($('#partDetail')) $('#partDetail').onclick = settings;
+    if ($('#partDetail')) $('#partDetail').onclick = () => {
+      Inspector.close();
+      settings();
+    };
     if ($('#partArm')) $('#partArm').onclick = () => fromPeg(get(), 'rod');
     if ($('#partPeg')) $('#partPeg').onclick = () => choose(A.ends(level, get()).find(A.isPin).id);
     if ($('#partMotor')) $('#partMotor').onclick = () =>
@@ -1181,13 +1210,12 @@ const Lab = (() => {
         name.textContent = q.no + '. ' + q.title;
         button.append(name);
         button.onclick = () => {
-          $('#patterns').close();
+          $('#shelf').close();
           loadPaper(A.fromQuestion(q));
         };
         list.append(button);
       }
     }
-    $('#patterns').showModal();
   }
   function copyExam(original = level, source = run) {
     const l = A.fromQuestion(original),
@@ -1199,21 +1227,18 @@ const Lab = (() => {
     edit(next);
     if (next.retainedPaper) Editor.notice('재생하면 도중에 바꾼 장치도 그대로 움직여요.');
   }
-  $('#labImport').onclick = templates;
   $('#intoLab').onclick = () => {
     const no = level.no, draft = { run, answer: mine };
     copyExam();
     Workspace.returnLink(no + '번으로 돌아가기', () => Atlas.pick(no, draft));
   };
   $('#plainLab').onclick = () => {
-    $('#patterns').close();
+    $('#shelf').close();
     loadPaper(A.terrestrial({ h: 0, balls: [], observe: null }));
   };
   $('#emptyPaper').onclick = () => $('#plainLab').click();
-  for (const btn of document.querySelectorAll('[data-sample]'))
-    btn.onclick = () => Workspace.loadEntry(practiceExamples().find((sample) => sample.name === btn.dataset.sample));
   $('#originalLab').onclick = () => {
-    $('#patterns').close();
+    $('#shelf').close();
     loadPaper(A.terrestrial());
   };
   $('#practice').onclick = open;
@@ -1305,6 +1330,7 @@ const Lab = (() => {
   return {
     open,
     copyExam,
+    templates,
     readout,
     replot,
     clear,

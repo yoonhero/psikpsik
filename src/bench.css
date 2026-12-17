@@ -23,6 +23,9 @@
 }
 #qn {
   font: bold 1.35em/1 var(--serif);
+  flex: none;
+  min-width: 32px;
+  min-height: 36px;
 }
 #problem {
   line-break: strict;
@@ -245,6 +248,10 @@
   position: relative;
   display: inline-block;
 }
+#tray #materials { display: contents; }
+#tray #trayMore { display: none; }
+#tray #trayMore svg { width: 26px; height: 24px; }
+#tray #trayMore[aria-expanded=true] { color: var(--red); }
 #tray button[aria-pressed='true'] {
   font-weight: 800;
   color: var(--red);
@@ -472,6 +479,7 @@ input[type='range']::-moz-range-thumb {
 }
 #amount {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
@@ -479,6 +487,7 @@ input[type='range']::-moz-range-thumb {
 }
 #powerValue {
   width: 47px;
+  min-height: 32px;
 }
 #toggle,
 .wordButton {
@@ -494,7 +503,7 @@ input[type='range']::-moz-range-thumb {
 #detail[aria-expanded='true'] {
   color: var(--red);
 }
-#details {
+.adjustments {
   right: 0;
   bottom: calc(100% - 4px);
   padding: 12px 18px;
@@ -532,6 +541,8 @@ input[type='range']::-moz-range-thumb {
   font: 15px var(--serif);
 }
 #extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-top: 1px solid #ccc;
   padding-top: 6px;
   margin-inline: -6px;
@@ -540,9 +551,12 @@ input[type='range']::-moz-range-thumb {
   display: none;
 }
 #extras button {
-  font-size: 14px;
-  display: flex;
+  font-size: 13px;
+  gap: 6px;
+  padding-inline: 6px;
+  white-space: nowrap;
 }
+#fields label:has([data-field=seat]) { grid-column: 1/-1; }
 #answerLine,
 #filmline {
   border-top: 1.3px solid #272727;
@@ -565,6 +579,7 @@ input[type='range']::-moz-range-thumb {
 }
 #answer {
   display: inline-flex;
+  min-height: 38px;
   align-items: center;
   gap: 7px;
   font: 400 19px var(--serif);
@@ -589,7 +604,7 @@ input[type='range']::-moz-range-thumb {
   align-items: center;
 }
 #frames button {
-  width: 29px;
+  width: 36px;
 }
 #frames svg {
   width: 17px;
@@ -697,10 +712,10 @@ dialog form[method='dialog'] {
   font-weight: 800;
   display: block;
 }
-.helpNote details {
+.helpNote details, #rulesLab details {
   font: 500 14px/1.65 var(--sans);
 }
-.helpNote summary {
+.helpNote summary, #rulesLab summary {
   cursor: pointer;
 }
 #saveForm {
@@ -863,7 +878,7 @@ dialog form[method='dialog'] {
     grid-area: inspector;
     flex-direction: row;
     inset: auto;
-    position: static;
+    position: relative;
     width: 100%;
     align-self: center;
     z-index: 1;
@@ -977,8 +992,8 @@ dialog form[method='dialog'] {
     gap: 6px;
   }
   #utilities button[data-icon] {
-    height: 35px;
-    width: 32px;
+    height: 38px;
+    width: 36px;
   }
   #liveHead,
   #bench:has(#inspector:not([hidden])) #liveHead {
@@ -1011,9 +1026,6 @@ dialog form[method='dialog'] {
   }
   #inspector [data-icon] {
     width: 33px;
-  }
-  #inspector #mirror {
-    display: none;
   }
   #toggle {
     font-size: 13px;
@@ -1050,7 +1062,7 @@ dialog form[method='dialog'] {
     gap: 9px;
   }
   #frames button {
-    width: 23px;
+    width: 32px;
   }
   #speed {
     font-size: 13px;
@@ -1142,9 +1154,6 @@ dialog form[method='dialog'] {
     justify-self: end;
     gap: 3px;
   }
-  #inspector #mirror {
-    display: grid;
-  }
   #tray button {
     min-width: 0;
   }
@@ -1195,36 +1204,31 @@ dialog form[method='dialog'] {
   #pause {
     width: 35px;
   }
-  #liveHead,
-  #bench:has(#inspector:not([hidden])) #liveHead {
+  #workbench #bench #liveHead {
     justify-self: start;
-    margin-left: 78px;
-    max-width: calc(100% - 210px);
-    transform: none;
-    line-height: 1.1;
-    text-align: center;
-    align-items: flex-start;
-  }
-  #liveHead > * {
-    white-space: nowrap;
-    padding: 0;
-  }
-  #liveHead #reading {
-    font-size: 10px;
-  }
-  #liveHead #meter.measured {
-    font-size: 22px;
     margin: 0;
+    max-width: calc(100% - 192px);
+    transform: none;
+    line-height: 1.2;
+    text-align: left;
+    align-items: flex-start;
+    gap: 1px;
+    overflow: hidden;
   }
-  #meter {
-    font-size: 14px;
+  #workbench #bench:has(.history :enabled) #liveHead {
+    grid-area: plate;
+    justify-self: center;
+    align-self: start;
+    z-index: 1;
+    max-width: 98%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
   }
-  #meter.measured {
-    font-size: 24px;
-  }
-  #reading {
-    font-size: 11px;
-  }
+  #liveHead > * { min-width: 0; max-width: 100%; padding: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #liveHead #meter { font-size: 14px; }
+  #liveHead #meter.measured { font-size: 22px; margin: 0; }
+  #liveHead #reading { font-size: 11px; }
   .focused #plate {
     height: calc(100dvh - 266px);
   }
@@ -1272,6 +1276,27 @@ dialog form[method='dialog'] {
     gap: 6px;
   }
 }
+/* Paper height follows the remaining space after a question wraps. Tools
+   and selection controls occupy the same row and never push Submit away. */
+@media (max-width: 1000px) and (orientation: portrait) {
+  #workbench { padding-block: 8px; }
+  #workbench .sheet {
+    display: flex;
+    flex-direction: column;
+    height: min(calc(100svh - 16px), max(84svh, 670px));
+  }
+  #workbench.lab .sheet, #workbench.focused .sheet { height: min(calc(100svh - 16px), max(924px, 110vw)); }
+  #workbench #bench {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  #workbench #plate { height: 100%; min-height: 0; width: 100%; aspect-ratio: auto; }
+  #workbench #context { height: 78px; }
+  #workbench.lab #context { height: 74px; }
+  #workbench.lab #bench:has(#tray.drawer) #context { height: 62px; }
+  #workbench .sheet > :not(#bench) { flex: none; }
+}
 @media (max-height: 570px) and (orientation: landscape) {
   #workbench,
   #workbench.focused {
@@ -1315,27 +1340,27 @@ dialog form[method='dialog'] {
     min-height: 135px;
     aspect-ratio: auto;
   }
-  #workbench #tray {
-    position: absolute;
-    top: 2px;
-    bottom: 2px;
-    right: calc(100% + 6px);
-    width: 50px;
+  #workbench #tray:not(.drawer) {
+    position: fixed;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    right: auto;
+    left: calc((100vw - var(--paper-width)) / 4 - 28px);
+    width: 56px;
     flex-direction: column;
-    height: auto;
+    height: min(355px, calc(100dvh - 34px));
     gap: 0;
   }
   #workbench #tray button {
     height: auto;
-    min-height: 22px;
+    min-height: 32px;
     gap: 1px;
-    width: 46px;
+    width: 100%;
+    font-size: 11px;
   }
   #workbench #tray button svg {
-    height: 21px;
-  }
-  #workbench #tray button span {
-    display: none;
+    height: clamp(16px, 5.5dvh, 23px);
   }
   #workbench #bench:has(#inspector:not([hidden])) #tray {
     visibility: visible;
@@ -1392,13 +1417,6 @@ dialog form[method='dialog'] {
   #workbench #bench {
     margin-top: 3px;
   }
-  #workbench #tray {
-    top: -8px;
-    bottom: 0;
-  }
-  #workbench #tray button {
-    min-height: 23px;
-  }
   #workbench #tray button svg {
     height: 19px;
   }
@@ -1418,8 +1436,7 @@ dialog form[method='dialog'] {
     flex: 1;
     min-width: 100px;
   }
-  #workbench #powerName,
-  #workbench #inspector #mirror {
+  #workbench #powerName {
     display: none;
   }
   #workbench #submit,
@@ -1441,7 +1458,7 @@ dialog form[method='dialog'] {
     gap: 6px;
   }
   #workbench #pause {
-    width: 26px;
+    width: 32px;
   }
   #workbench #skip {
     flex-basis: 103px;
@@ -1455,15 +1472,6 @@ dialog form[method='dialog'] {
 }
 
 @media (max-width: 360px) {
-  #bench #liveHead #reading:not(:empty) {
-    font-size: 9px;
-  }
-  #liveHead:has(#meter.measured) #reading {
-    display: none;
-  }
-  #bench #liveHead:has(#meter.measured) {
-    margin-left: 78px;
-  }
   #inspector:has(#remove[hidden]) #hint {
     font-size: 11px;
   }
@@ -1727,12 +1735,12 @@ dialog form[method='dialog'] {
 #transport[aria-busy='true'] #track {
   cursor: progress;
 }
-#details.left {
+.adjustments.left {
   left: 0;
   right: auto;
 }
 #menuPanel,
-#details {
+.adjustments {
   overflow-y: auto;
   overscroll-behavior: contain;
   max-height: 80dvh;
@@ -1744,15 +1752,8 @@ dialog form[method='dialog'] {
   stroke-width: 2.4;
 }
 @media (max-width: 670px) and (orientation: portrait) {
-  .lab:not(.focused) #plate {
-    aspect-ratio: auto;
-    height: clamp(246px, calc(100svh - 330px), 484px);
-  }
-  .lab:not(.focused) #bench {
-    margin-top: 14px;
-  }
-  #details,
-  #details.left {
+  .adjustments,
+  .adjustments.left {
     position: fixed;
     inset: auto 0 0;
     width: 100%;
@@ -1760,11 +1761,13 @@ dialog form[method='dialog'] {
     border-top: 2px solid #222;
     box-shadow: 0 -5px 20px #0001;
     padding: 10px 22px max(12px, env(safe-area-inset-bottom));
-    max-height: 58dvh;
+    max-height: 70dvh;
   }
   #fields input {
     width: min(69px, 17vw);
   }
+  #fields { gap: 5px 12px; margin-block: 4px 8px; }
+  #details { max-height: 73dvh; }
   #menuPanel {
     max-height: 56dvh;
   }
@@ -1774,7 +1777,7 @@ dialog form[method='dialog'] {
     max-height: 88dvh;
     top: 0;
   }
-  #details {
+  .adjustments {
     max-height: calc(100dvh - 120px);
   }
 }
@@ -1852,9 +1855,33 @@ dialog form[method='dialog'] {
     letter-spacing: -0.06em;
   }
 }
-@media (max-width: 374px) and (orientation: portrait) {
-  #tray button[data-tool='hand'] {
-    flex-grow: 1.27;
+@media (max-width: 540px), (max-height: 570px) and (orientation: landscape) {
+  #tray:not(.drawer) #trayMore {
+    display: flex;
+    touch-action: manipulation;
+  }
+  #tray:not(.drawer) #materials {
+    position: absolute;
+    display: none;
+    z-index: 4;
+    bottom: 100%;
+    right: 0;
+    padding: 5px;
+    background: white;
+    box-shadow: 2px 2px 0 #222;
+    border: 1px solid;
+    width: min(230px, 90vw);
+  }
+  #tray:not(.drawer):has(#trayMore[aria-expanded=true]) #materials { display: flex; }
+  #tray:not(.drawer).lifting #materials { opacity: 0; pointer-events: none; }
+  #workbench #tray #materials button { height: 56px; width: 100%; gap: 4px; font-size: 13px; }
+  #workbench #tray #materials button svg { height: 26px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #tray:not(.drawer) #materials {
+    right: auto;
+    left: 100%;
+    bottom: 0;
   }
 }
 #tracking {

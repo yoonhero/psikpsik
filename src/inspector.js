@@ -129,12 +129,16 @@ const Inspector = (() => {
     power = $('#power'),
     amount = $('#powerValue');
   const types = Object.values(toolList);
-  tray.innerHTML = types
-    .map(
-      (t) =>
-        `<button data-tool="${t.art}" title="${t.tip}" aria-pressed="false">${toolArt[t.art]}<span>${t.name}</span></button>`,
-    )
-    .join('');
+  for (const t of types) {
+    const button = document.createElement('button');
+    button.dataset.tool = t.art;
+    button.title = t.tip;
+    button.setAttribute('aria-pressed', 'false');
+    button.innerHTML = toolArt[t.art] + '<span>' + t.name + '</span>';
+    if (['magnet', 'rough', 'sand'].includes(t.art)) $('#materials').append(button);
+    else if (['hand', 'erase'].includes(t.art)) $('#trayMore').before(button);
+    else $('#materials').before(button);
+  }
   $('#helpTools').innerHTML = types
     .map((t) => `<div>${toolArt[t.art]}<span><b>${t.name}</b>${t.help}</span></div>`)
     .join('');
@@ -207,25 +211,26 @@ const Inspector = (() => {
   }
   function extraList(key, placed, count, o) {
     const extra = [];
+    if (placed && (Objects.keys.includes(key) || count > 1)) extra.push(['copy', '복제', 'copy']);
     if (key === 'motors') {
       extra.push(['reverse', '방향 반전', 'mirror']);
       if (placed && (typeof o.target === 'number' || (level.free && !run.sim))) extra.push(['shaft', '막대 선택', 'edit']);
     }
     if (key === 'lines' && o?.kind === 'rod' && count === 1) {
-      if (level.free && !run.sim) extra.push(['keepLength', o.keepLength ? '길이 고정 풀기' : '끌 때 길이 고정', 'edit']);
+      if (level.free && !run.sim) extra.push(['keepLength', o.keepLength ? '길이 고정 풀기' : '길이 고정', 'edit']);
       if (level.free && !run.sim && Rigging.cluster(level, run.world, o.id).size > 1)
-        extra.push(['copyGroup', '연결된 장치 함께 복제', 'copy']);
-      extra.push(['again', '같은 막대 그리기', 'plus']);
+        extra.push(['copyGroup', '장치째 복제', 'copy']);
+      extra.push(['again', '새 막대 그리기', 'plus']);
       extra.push(['flip', '좌우 반전', 'mirror']);
       return extra;
     }
     if (key === 'lines' && placed && o?.kind !== 'rod' && count === 1)
-      extra.push(['chain', '끝에서 이어 그리기', 'draw']);
+      extra.push(['chain', '이어 그리기', 'draw']);
     if (key === 'lines' && count <= 1 && level.n === 2 && !level.plan)
       extra.push(['coat', '지면에 칠하기', 'edit']);
     if (key === 'pads') extra.push(['line', '판 그리기', 'edit']);
     if (placed && count === 1 && Objects.keys.includes(key))
-      extra.push(['again', '같은 도구로 새로 그리기', 'plus']);
+      extra.push(['again', '같은 도구 쓰기', 'plus']);
     if (placed && (Objects.keys.includes(key) || count > 1)) extra.push(['flip', '좌우 반전', 'mirror']);
     return extra;
   }
@@ -238,7 +243,7 @@ const Inspector = (() => {
       detailID = id;
     }
     history();
-    for (const button of tray.children) {
+    for (const button of tray.querySelectorAll('[data-tool]')) {
       const sheet = level.free && !run.sim && button.dataset.tool === 'pad';
       if (button.dataset.tool === 'pad') {
         button.querySelector('span').textContent = sheet ? '고무판' : toolList.lines.name;
@@ -248,9 +253,20 @@ const Inspector = (() => {
     }
     $('#inspector').hidden = !key && !group && !stamping;
     if ($('#inspector').hidden) return;
-    const mode = $('#lineMode');
+    const mode = $('#lineMode'), strength = $('#strength');
     mode.hidden = key !== 'lines' || group || stamping;
-    $('#selectionName').hidden = !mode.hidden;
+    // A mounted bar needs room for attachment actions. Reuse the very same
+    // controls (including the live slider and its undo boundary) in Adjust.
+    const folded = level.free && !run.sim && placed && !mode.hidden;
+    $('#detailTitle').hidden = folded;
+    if (folded && strength.parentElement !== $('#lineSettings')) {
+      $('#detailTitle').after(mode);
+      $('#lineSettings').append(strength);
+    } else if (!folded && strength.parentElement === $('#lineSettings')) {
+      $('#selectionName').after(mode);
+      $('#hint').after(strength);
+    }
+    $('#selectionName').hidden = !mode.hidden && !folded;
     if (!mode.hidden) {
       const joint = mode.querySelector('[value=joint]');
       joint.hidden = o.parent == null && (!placed || !level.free || !!run.sim ||
@@ -269,7 +285,7 @@ const Inspector = (() => {
           ? '지면 사포'
           : key === 'wallGrip'
             ? '벽 사포'
-            : cfg.name;
+            : folded ? mode.selectedOptions[0].textContent : cfg.name;
     $('#hint').textContent = tip || (placed || group ? '' : cfg.tip);
     const adjustable = !!cfg?.field && !group && !stamping;
     $('#strength').hidden = !adjustable;
@@ -321,12 +337,10 @@ const Inspector = (() => {
     }
     $('#lineTie').hidden = !line || !level.free || !!run.sim;
     $('#motorOff').hidden = !placed || group || stamping || key !== 'motors';
-    const canCopy = placed && (group || Objects.keys.includes(key)) && !stamping;
-    $('#duplicate').hidden = $('#mirror').hidden = !canCopy;
-    $('#remove').hidden = !placed || stamping;
+    $('#remove').hidden = !placed || stamping || !$('#motorOff').hidden;
     const rows = group || stamping ? [] : fields(key, o, placed);
     const extras = stamping ? [] : extraList(key, placed, count, o);
-    detail.hidden = !rows.length && !extras.length;
+    detail.hidden = !rows.length && !extras.length && !folded;
     if (!details.hidden) {
       $('#detailTitle').textContent = group ? '선택한 장치'
         : mode.hidden ? cfg.name : mode.selectedOptions[0].textContent;
@@ -349,20 +363,29 @@ const Inspector = (() => {
   function close() {
     details.hidden = true;
     detail.setAttribute('aria-expanded', 'false');
-  }
-  detail.onclick = () => {
-    if (!details.hidden) {
-      close();
-      return;
+    if ($('#partDetails')) {
+      $('#partDetails').hidden = true;
+      $('#partMore').setAttribute('aria-expanded', 'false');
     }
+  }
+  function disclose(button, panel) {
+    const open = panel.hidden;
+    Workspace.close();
+    if (!open) return;
     const picked = $('#diagram [data-picked]')?.getBoundingClientRect();
     const rect = $('#diagram').getBoundingClientRect();
-    details.classList.toggle('left', !!picked && picked.x + picked.width / 2 > rect.x + rect.width * 0.54);
-    details.hidden = false;
-    detail.setAttribute('aria-expanded', 'true');
-    Editor.controls();
+    panel.classList.toggle('left', !!picked && picked.x + picked.width / 2 > rect.x + rect.width * 0.54);
+    panel.hidden = false;
+    panel.scrollTop = 0;
+    button.setAttribute('aria-expanded', 'true');
+    if (panel === details) Editor.controls();
+    if (button.matches(':focus-visible')) panel.querySelector('button').focus({ preventScroll: true });
+  }
+  detail.onclick = () => disclose(detail, details);
+  $('#closeDetail').onclick = () => {
+    close();
+    detail.focus({ preventScroll: true });
   };
-  $('#closeDetail').onclick = close;
   $('#extras').onclick = (e) => {
     const action = e.target.closest('button')?.dataset.action;
     if (action) {
@@ -415,10 +438,8 @@ const Inspector = (() => {
   $('#motorOff').onclick = () => DriveEditor.detach(Editor.selected);
   $('#toggle').onclick = () => Editor.command('toggle');
   $('#doneTool').onclick = () => Editor.deselect();
-  $('#duplicate').onclick = () => Editor.command('copy');
-  $('#mirror').onclick = () => Editor.command('flip');
   $('#remove').onclick = () => Editor.command('remove');
   $('#undo').onclick = () => Editor.restore(true);
   $('#redo').onclick = () => Editor.restore(false);
-  return { update, close, history, range };
+  return { update, close, disclose, history, range };
 })();

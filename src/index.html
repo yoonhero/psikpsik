@@ -60,12 +60,16 @@
         <div><h2>자유 실험</h2><span id="labData"></span></div>
         <div class="labActions">
         <button id="partsBook" aria-haspopup="dialog"><i data-icon="list"></i><span>조립 목록</span></button>
-        <button id="labImport"><i data-icon="map"></i><span>문항 불러오기</span></button>
         <label id="watch" hidden>관찰 <select id="watchBall" aria-label="관찰할 물체나 실"></select></label>
         <button id="labParams"><i data-icon="controls"></i> 실험 조건</button></div>
       </div>
       <div id="bench">
-        <div id="tray" role="group" aria-label="그림 도구"></div>
+        <div id="tray" role="group" aria-label="그림 도구">
+          <div id="materials" role="group" aria-label="자석, 사포, 모래"></div>
+          <button id="trayMore" aria-controls="materials" aria-expanded="false" title="자석, 사포, 모래">
+            <i data-icon="toolbox"></i><span>도구함</span>
+          </button>
+        </div>
         <div id="plate">
           <svg id="diagram" viewBox="0 0 920 384" aria-label="물체 A의 운동 도판"></svg>
           <svg id="skyChart" aria-hidden="true" role="group"></svg>
@@ -106,10 +110,8 @@
         </div>
         <div id="context">
           <div id="labQuick" hidden>
+            <span id="firstHint"></span>
             <button type="button" id="emptyPaper"><i data-icon="plus"></i>빈 도판</button>
-            <span>조립 예제</span>
-            <button type="button" data-sample="지레와 도르래">지레와 도르래</button>
-            <button type="button" data-sample="움직도르래">움직도르래</button>
           </div>
           <div id="partBar" hidden></div>
           <div id="inspector" hidden>
@@ -130,16 +132,15 @@
             <button id="lineAxis" class="wordButton" hidden>축 달기</button>
             <button id="toggle" class="wordButton"></button>
             <button id="lineTie" class="wordButton" hidden>실 묶기</button>
-            <button id="motorOff" class="wordButton" hidden>모터 떼기</button>
+            <button id="motorOff" class="wordButton" aria-label="모터 떼기" title="모터 떼기" hidden>떼기</button>
             <div id="objectActions">
-              <button id="detail" data-icon="controls" aria-label="세부 조정" title="세부 조정" aria-expanded="false"></button>
-              <button id="duplicate" data-icon="copy" aria-label="복제" title="복제 (⌘/Ctrl D)"></button>
-              <button id="mirror" data-icon="mirror" aria-label="좌우 반전" title="좌우 반전 (M)"></button>
+              <button id="detail" class="adjust" aria-label="세부 조정" title="세부 조정" aria-controls="details" aria-expanded="false"><i data-icon="controls"></i>조정</button>
               <button id="remove" data-icon="trash" aria-label="선택 삭제" title="선택 삭제 (Delete)"></button>
             </div>
           </div>
-          <div id="details" class="paperMenu" hidden>
+          <div id="details" class="paperMenu adjustments" hidden>
             <div class="detailHeader"><b id="detailTitle"></b><button id="closeDetail" data-icon="close" aria-label="세부 조정 닫기"></button></div>
+            <div id="lineSettings"></div>
             <div id="fields"></div>
             <div id="extras"></div>
           </div>
@@ -151,9 +152,14 @@
          <button class="solid" id="submit">먼저 실험</button>
       </div>
       <div id="labLine" hidden>
-        <button id="labShelf" title="예제와 보관함"><i data-icon="folder"></i>보관함</button>
+        <button id="labShelf" title="예제와 보관함" aria-haspopup="dialog"><i data-icon="folder"></i>예제·보관함</button>
         <button id="labTrace" aria-pressed="false" hidden><i data-icon="trace"></i>지난 궤적</button>
-        <div id="builders" role="group" aria-label="조립 도구"></div>
+        <div id="toolRow">
+          <div id="builders" role="group" aria-label="조립 도구"></div>
+          <button id="toolbox" aria-label="도구함" aria-controls="tray" aria-expanded="false" title="선풍기, 용수철, 고무판, 자석, 사포, 모래, 튕기기, 지우개">
+            <i data-icon="toolbox"></i><span>도구함</span>
+          </button>
+        </div>
         <button id="labPlay" class="solid"><i data-icon="play"></i> 실험 시작</button>
       </div>
       <canvas id="sink" hidden role="img" aria-label="공과 실험 장치, 시험지까지 휘어져 블랙홀 안으로 들어간다."></canvas>
@@ -528,15 +534,17 @@
   <h2>응시 요령</h2>
   <p id="rulesExam"><b>시험 시작</b>에서 아무 문제나 고르세요. 보기에 표시하거나, 답을 직접 쓰거나, 먼저 실험해도 됩니다. 시험지 위에 원하는 장치를 그리고 재생 도중에도 바꿔 보세요. 정석이는 지문대로 풉니다. 실측값에 더 가까운 쪽이 이기고, 둘 다 맞혀도 통과입니다.<br><br>실험이 끝나면 <b>정석이 반응 보기</b>를 눌러 보세요. 대답은 채점에 영향을 주지 않아요. 문제 번호를 누르면 다른 문제를 고를 수 있습니다. 정해진 도구로 푸는 조건 퍼즐과 사진부, 11번 출제는 <b>별책 부록</b>에 있습니다.</p>
   <div id="rulesLab" hidden>
-    <p><b>빈 도판</b>에서 시작하거나 <b>지레와 도르래</b>를 열어 보세요. <b>조립 목록</b>에서 겹친 부품도 고를 수 있습니다. 같은 도구를 여러 번 쓰려면 <b>연속</b>을 켜세요.</p>
+    <p><b>빈 도판</b>에서 시작하거나 <b>예제·보관함 → 지레와 도르래</b>를 열어 보세요. <b>조립 목록</b>에서 겹친 부품도 고를 수 있습니다. 같은 도구를 여러 번 쓰려면 <b>연속</b>을 켜세요.</p>
     <p><b>막대</b>로 빈 곳 두 점을 잇고 <b>회전축</b>으로 돌릴 지점을 찍으세요. 막대 위에서 새 막대를 그리면 그 지점에 연결축이 생깁니다. <b>모터</b>를 축에 끌어 놓고 목표 속도와 최대 토크를 바꿔 보세요.</p>
-    <p><b>공</b>을 막대 위에 놓으면 추로 붙습니다. 막대를 돌릴 때 축은 제자리에 머뭅니다. <b>세부 조정 → 끌 때 길이 고정</b>을 켜면 끝을 끌어 각도만 바꿀 수 있습니다.</p>
+    <p><b>공</b>을 막대 위에 놓으면 추로 붙습니다. 막대를 돌릴 때 축은 제자리에 머뭅니다. <b>조정 → 길이 고정</b>을 켜면 끝을 끌어 각도만 바꿀 수 있습니다.</p>
     <p><b>도르래</b>를 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실</b>을 고르고 공 → 도르래 → 막대 순으로 누르세요. 도르래 여러 개를 거쳐도 됩니다. 빈 곳에 끝을 묶으면 고정점이 생깁니다.</p>
     <p>실을 끌면 연결된 장치가 함께 움직입니다. 실을 누른 뒤 빨간 매듭을 끌어 다시 묶거나 도르래에 거세요. <b>연결 편집</b>에서 위치와 길이를 숫자로 정할 수 있습니다. <b>측정표</b>에서는 그래프를 끌어 시간을 옮기고 측정값을 저장할 수 있습니다.</p>
     <p><b>공</b>의 빨간 화살표 끝을 끌면 출발 방향과 속력이 바뀝니다. 공끼리 <b>막대</b>로 이으면 양 끝의 공에만 질량이 있는 연결봉이 됩니다. 고무판과 막대는 선택 후 고정 방식을 바꿀 수 있습니다. 휘어진 판은 먼저 펴세요.</p>
+    <details><summary>중력과 천체 실험</summary>
     <p><b>실험 조건 → 중력 모형</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
-    <p><b>보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다.</p>
-    <p><b>보관함 → 블랙홀 형성</b>에서 별이나 빛이 수축하는 과정을 살펴보세요. <b>크기 비교</b>를 누르면 도판의 공과 지구에 대해 각각 얼마나 작은 반지름이 필요한지 확인할 수 있습니다. 9초짜리 만화는 따로 재생합니다.</p>
+    <p><b>예제·보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다.</p>
+    <p><b>예제·보관함 → 블랙홀 형성</b>에서 별이나 빛이 수축하는 과정을 살펴보세요. <b>크기 비교</b>를 누르면 도판의 공과 지구에 대해 각각 얼마나 작은 반지름이 필요한지 확인할 수 있습니다. 9초짜리 만화는 따로 재생합니다.</p>
+    </details>
     <p>빈 곳을 끌어 이동하거나 좌표창(<b>L</b>)을 여세요. 막대와 실은 양 끝 좌표를 직접 쓰거나 기존 부품의 이름을 눌러 이을 수 있습니다. 재생 중에는 <b>관찰</b>에서 공이나 막대, 실을 고르세요. 실에 표시되는 화살표는 양쪽을 당기는 방향입니다. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
   </div>
   <div class="helpGrid" id="helpTools"></div>
@@ -545,7 +553,7 @@
     <p>고무판의 빨간 끝점을 한 번 누르면 거기서부터 이어 그립니다. 끝점을 다시 누르면 멈춥니다. <b>모터</b>는 막대 위에 놓거나 회전축에서 바깥쪽으로 끌어 만듭니다. 모터를 끄면 막대가 관성으로 돕니다.</p>
     <p>시간 막대의 검은 점은 충돌, 빨간 선은 장치를 바꾼 순간입니다. 시간을 옮겨 그림을 고치면 거기서부터 다시 계산합니다.</p>
     <p>튕기기는 한 판에 하나입니다. 화살표 끝의 동그라미로 방향과 세기를 바꿉니다. 시간 막대의 빨간 마름모를 누르면 그 순간으로 돌아가고, 좌우로 끌면 튕기는 시점이 바뀝니다. 배치로 돌아가면 예약한 튕기기는 점선으로 보입니다. <b>튕기기 삭제</b>나 화살표 옆 ×로 지웁니다.</p>
-    <p>공이 여러 개면 원하는 공에서 드래그를 시작하세요. 자유 실험에서는 먼저 <b>튕기기</b>를 고르세요. 빈 곳에서 시작하면 관찰 중인 공에 힘을 줍니다. <b>튕기기 → 수치 입력</b>이나 빨간 충격량을 눌러 가로와 세로 성분을 조정할 수도 있습니다. 본시험에서 출발 전에는 튕길 시각도 쓸 수 있어요.</p>
+    <p>공이 여러 개면 원하는 공에서 드래그를 시작하세요. 자유 실험에서는 먼저 <b>도구함 → 튕기기</b>를 고르세요. 빈 곳에서 시작하면 관찰 중인 공에 힘을 줍니다. <b>튕기기 → 수치 입력</b>이나 빨간 충격량을 눌러 가로와 세로 성분을 조정할 수도 있습니다. 본시험에서 출발 전에는 튕길 시각도 쓸 수 있어요.</p>
     <details><summary>단축키와 세밀한 조작</summary>
       <p>1~5 답 선택　·　Space 재생과 정지　·　, . 한 프레임씩 이동</p>
       <p>G 모눈　·　F 크게 보기　·　0 전체 보기　·　방향키로 미세 이동</p>
@@ -557,10 +565,17 @@
     </details>
   </div>
 </dialog>
-<dialog id="shelf">
+<dialog id="shelf" aria-label="예제와 보관함">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2 id="shelfTitle">보관함</h2>
-  <div id="examples" hidden>
+  <div id="shelfTabs" role="group" aria-label="도판 종류" hidden>
+    <button id="sampleTab" aria-controls="samples">예제</button>
+    <button id="labImport" aria-controls="patterns">시험 문항</button>
+    <button id="savedTab" aria-controls="stored">내 보관함</button>
+  </div>
+  <div id="samples" hidden>
+    <div class="newSheet"><button id="plainLab"><i data-icon="plus"></i>빈 도판</button><button id="originalLab">기본 실험</button></div>
+    <div id="examples">
     <button id="collapseOpen" aria-haspopup="dialog">
       <svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <circle cx="60" cy="32" r="27" stroke-dasharray="3 3"/>
@@ -577,11 +592,18 @@
       </svg>
       <span>블랙홀 만화 · 9초</span>
     </button>
+    </div>
+    <button id="moonSample" hidden>달 표면　g = 1.62 m/s²</button>
   </div>
-  <button id="moonSample" hidden>달 표면　g = 1.62 m/s²</button>
-  <p id="shelfCaption"></p>
-  <form id="saveForm"><input id="drawingName" maxlength="24" placeholder="배치 이름" aria-label="배치 이름" autocomplete="off"><button class="solid">저장</button></form>
-  <div id="drawings"></div><p id="saveMessage" role="status"></p>
+  <div id="patterns" hidden>
+    <p>문제에 나온 그대로 시작합니다. 바꾼 조건은 시험지에 남지 않습니다.</p>
+    <div id="problemCopies"></div>
+  </div>
+  <div id="stored">
+    <p id="shelfCaption"></p>
+    <form id="saveForm"><input id="drawingName" maxlength="24" placeholder="배치 이름" aria-label="배치 이름" autocomplete="off"><button class="solid">저장</button></form>
+    <div id="drawings"></div><p id="saveMessage" role="status"></p>
+  </div>
 </dialog>
 <dialog id="collapseDialog" aria-labelledby="collapseTitle">
   <form method="dialog"><button data-icon="close" aria-label="블랙홀 형성 실험 닫기" autofocus></button></form>
@@ -696,13 +718,6 @@
     <button type="button" id="measureFile">측정값 저장</button>
     <button class="solid" type="button" id="partsConnect">실 연결</button>
   </div>
-</dialog>
-<dialog id="patterns" class="labPaper">
-  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
-  <h2>문항 불러오기</h2>
-  <p>문제에 나온 그대로 시작합니다. 바꾼 조건은 시험지에 남지 않습니다.</p>
-  <div id="problemCopies"></div>
-  <div class="newSheet"><button id="plainLab">빈 도판</button><button id="originalLab">기본 실험</button></div>
 </dialog>
 <dialog id="location" class="labPaper">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>

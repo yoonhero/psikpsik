@@ -2,9 +2,43 @@
 const Workspace = (() => {
   const workbench = $('#workbench'),
     panel = $('#menuPanel'),
-    menu = $('#menu');
+    menu = $('#menu'),
+    tray = $('#tray'),
+    toolbox = $('#toolbox'),
+    trayMore = $('#trayMore');
   let previousTrace = null;
+  // Both toolboxes reuse the same buttons and pointer handlers. The whole
+  // tray folds away for assembly. On small exam sheets only three tools fold.
+  const expanded = (button) => button.getAttribute('aria-expanded') === 'true';
+  function tools(assembly) {
+    hideTools();
+    tray.classList.toggle('drawer', assembly);
+    tray.hidden = assembly;
+  }
+  function hideTools() {
+    tray.classList.remove('lifting');
+    for (const button of [toolbox, trayMore]) {
+      if (!expanded(button)) continue;
+      if (tray.contains(document.activeElement)) button.focus({ preventScroll: true });
+      if (button === toolbox) tray.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+    }
+  }
+  for (const button of [toolbox, trayMore]) {
+    button.onclick = (e) => {
+      const open = !expanded(button);
+      close();
+      if (!open) return;
+      tray.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+      if (!e.detail) {
+        const target = $('#' + button.getAttribute('aria-controls'));
+        target.querySelector('button').focus({ preventScroll: true });
+      }
+    };
+  }
   function close() {
+    hideTools();
     panel.hidden = true;
     menu.setAttribute('aria-expanded', 'false');
     $('#rates').hidden = true;
@@ -169,15 +203,29 @@ const Workspace = (() => {
     if (!entries.length) $('#saveMessage').textContent = '';
     else if (!$('#saveMessage').textContent) $('#saveMessage').textContent = entries.length + '개 저장됨';
   }
-  function shelf() {
+  function sheetTab(active) {
+    for (const button of $('#shelfTabs').children) {
+      button.setAttribute('aria-pressed', button === active);
+      $('#' + button.getAttribute('aria-controls')).hidden = button !== active;
+    }
+    if (active === $('#labImport')) Lab.templates();
+    $('#shelf').scrollTop = 0;
+  }
+  for (const button of $('#shelfTabs').children) button.onclick = () => sheetTab(button);
+  function shelf(tab = $('#savedTab')) {
+    $('#shelfTitle').hidden = !!level.free;
+    $('#shelfTabs').hidden = !level.free;
+    $('#labImport').hidden = !!run.sim;
+    $('.newSheet').hidden = !!run.sim;
+    sheetTab(level.free ? tab : $('#savedTab'));
     openDialog('#shelf');
-    $('#shelfTitle').textContent = level.free ? '예제와 보관함' : '보관함';
-    $('#examples').hidden = !level.free;
     $('#collapseOpen').hidden = !level.free || !!run.inkSource;
     $('#inkDemo').hidden = !level.free || !!run.sim || !level.balls.length;
     $('#moonSample').hidden = !level.free || !Flight.unlocked;
     if (level.free && !$('#examples [data-example]')) {
-      for (const sample of practiceExamples()) {
+      const first = ['지레와 도르래', '움직도르래', '이중진자'];
+      const samples = practiceExamples();
+      for (const sample of samples.sort((a, b) => first.includes(b.name) - first.includes(a.name))) {
         const option = document.createElement('button');
         option.dataset.example = sample.name;
         option.innerHTML = `<svg viewBox="0 0 120 64" aria-hidden="true" fill="none" stroke="#171717" stroke-width="1.6">${sample.art}</svg><span>${sample.name}</span>`;
@@ -245,7 +293,8 @@ const Workspace = (() => {
   $('#prevFrame').onclick = () => stepFrame(-1);
   $('#nextFrame').onclick = () => stepFrame(1);
   $('#labTrace').onclick = $('#previousTrace').onclick = showTrace;
-  $('#labShelf').onclick = $('#showShelf').onclick = shelf;
+  $('#labShelf').onclick = () => shelf($('#sampleTab'));
+  $('#showShelf').onclick = () => shelf();
   $('#collapseOpen').onclick = () => CollapseLab.open();
   $('#inkDemo').onclick = () => {
     const demo = run.inkPreview();
@@ -356,7 +405,7 @@ const Workspace = (() => {
   document.addEventListener(
     'pointerdown',
     (e) => {
-      if (!e.target.closest('.paperMenu, #menu, #speed, #detail')) close();
+      if (!e.target.closest('.paperMenu, #menu, #speed, #detail, #partMore, #toolbox, #trayMore, #materials, #tray.drawer')) close();
     },
     true,
   );
@@ -392,8 +441,10 @@ const Workspace = (() => {
     if (Singularity.visible && ![' ', '.', ',', 'arrowleft', 'arrowright'].includes(k)) return;
     if (k === 'escape') {
       e.preventDefault();
-      if (!panel.hidden || !$('#rates').hidden || !$('#details').hidden) {
+      if ($('.paperMenu:not([hidden])') || expanded(toolbox) || expanded(trayMore)) {
+        const button = $('#detail[aria-expanded=true], #partMore[aria-expanded=true], #menu[aria-expanded=true]');
         close();
+        button?.focus({ preventScroll: true });
         return;
       }
       if (Editor.deselect()) return;
@@ -450,10 +501,11 @@ const Workspace = (() => {
     if (k === '?') openDialog('#help');
     if (phase === 'workbench' && /^[1-5]$/.test(k)) pick(+k - 1);
     if (k === ' ') {
+      if (e.target.closest('#tray,#toolRow,.paperMenu')) return;
       if (phase === 'film') {
         e.preventDefault();
         togglePause();
-      } else if (!e.target.closest('button') || e.target.closest('#choices,#submit,#labLine')) {
+      } else if (!e.target.closest('button') || e.target.closest('#choices,#submit,#labPlay')) {
         e.preventDefault();
         submit();
       }
@@ -482,6 +534,8 @@ const Workspace = (() => {
     if (!Editor.dragging) Editor.refresh();
   }).observe($('#diagram'));
   return {
+    tools,
+    hideTools,
     reset,
     close,
     loadEntry,

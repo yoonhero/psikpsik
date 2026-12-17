@@ -62,6 +62,7 @@ async function examTools({ page, click, text, phone }) {
     await click('#closeDetail');
   };
   const strip = async (dx, dy, length, amount, floor = false) => {
+    if (!floor && await page.isVisible('#trayMore')) await click('#trayMore');
     await click(floor ? '[data-tool=pad]' : '[data-tool=rough]');
     if (floor) await click('#toggle');
     const { x, y, scale } = await marble();

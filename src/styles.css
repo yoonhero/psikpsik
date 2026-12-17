@@ -192,6 +192,7 @@ h1 span {
 .coverFoot span {
   font-size: 16px;
 }
+.coverFoot button { min-height: 38px; }
 #instructions {
   justify-self: start;
 }
@@ -408,7 +409,7 @@ h1 span {
     display: inline-block;
   }
 }
-@media (orientation: landscape) and (max-height: 570px) {
+@media (orientation: landscape) and (max-height: 646px) {
   #cover { padding: 9px 18px; }
   #cover .coverInner {
     display: grid;

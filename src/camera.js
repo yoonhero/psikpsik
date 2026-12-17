@@ -50,7 +50,7 @@ class Camera {
     const dx = this.x + x * this.zoom, dy = this.y + y * this.zoom;
     this.board.setAttribute('transform', `translate(${dx} ${dy}) scale(${this.zoom})`);
     if (changed) this.onRebase?.();
-    $('#fit').hidden = this.auto && this.zoom === 1;
+    $('#fit').hidden = this.auto ? this.zoom === 1 : this.atHome && !this.framing;
     this.onMove?.();
   }
   cancelMove() {
@@ -131,14 +131,20 @@ class Camera {
       const a = home.x + this.zoom * x - 460,
         b = home.y + this.zoom * y - 192;
       const view = this.svg.viewBox.baseVal;
-      const half = view.width * 0.5;
+      // The initial lab close-up already fits the whole apparatus. Use the
+      // physical viewport including SVG letterboxing, and don't follow a
+      // counterweight while it is still safely inside this composition.
+      const aspect = this.svg.clientWidth / this.svg.clientHeight || view.width / 384;
+      const half = this.atHome ? Math.max(view.width / 2, 192 * aspect) : view.width / 2;
+      const height = this.atHome ? Math.max(192, half / aspect) : 192;
       const horizontal = Math.max(32, half - gap - 90 * ease((-y - 50) / 145));
-      const vertical = 192 - gap;
-      const far = ease((Math.max(Math.abs(a) / half, Math.abs(b) / 192) - 0.56) / 0.71);
+      const vertical = height - gap;
+      const edge = this.atHome ? 0.9 : 0.58;
+      const far = ease((Math.max(Math.abs(a) / half, Math.abs(b) / height) - (this.atHome ? 0.96 : 0.56)) / 0.71);
       const soft = (v, space) => {
         const d = Math.abs(v),
-          m = 0.58 * space,
-          n = 0.42 * space;
+          m = edge * space,
+          n = space - m;
         return Math.sign(v) * (d <= m ? d : m + n * Math.tanh((d - m) / n)) * (1 - far);
       };
       const tx = home.x + soft(a, horizontal) - a;

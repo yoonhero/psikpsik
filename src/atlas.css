@@ -29,6 +29,7 @@
   width: 1em;
   margin-top: 2px;
 }
+#mapCover, .mapFoot button { min-height: 36px; }
 #gradeCount {
   font: 500 15px var(--sans);
   justify-self: end;
@@ -264,16 +265,12 @@
   }
   #roads {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: clamp(65px, calc((100svh - 268px) / 5), 113px);
+    grid-auto-rows: clamp(65px, calc((100svh - 280px) / 5), 113px);
     row-gap: 0;
   }
   .questionNode { font-size: clamp(14px, 3.7vw, 18px); gap: 2px; }
   .questionNode .sketch { height: clamp(38px, calc(10svh - 19px), 70px); }
   .mapFoot { margin-top: 8px; padding-block: 5px; }
-  #workbench.compactDiagram:not(.focused) #plate {
-    aspect-ratio: 1.42;
-    max-height: 32svh;
-  }
 }
 @media (max-height: 610px) and (orientation: landscape) {
   #atlas { padding: 7px 14px; }
@@ -298,16 +295,6 @@
   .questionNode { font-size: 13px; padding-block: 2px; }
   #mapHint { font-size: 12px; min-height: 2.8em; }
   .mapFoot { margin-top: 3px; padding-block: 1px; }
-}
-@media (max-height: 650px) and (orientation: portrait) {
-  #workbench.compactDiagram:not(.focused) #plate {
-    max-height: 29svh;
-  }
-}
-@media (max-height: 625px) and (orientation: portrait) {
-  #workbench.compactDiagram:not(.focused) #plate {
-    max-height: 28svh;
-  }
 }
 @media (max-width: 360px) {
   #workbench #meter:not(.measured) {

@@ -19,6 +19,24 @@ test('a portrait close-up keeps the selected weight inside the narrower view', (
   }
 });
 const scale = 790 / 22;
+test('a tall lab drawing holds both counterweights during playback and after a distant seek', () => {
+  const c = camera();
+  Object.assign(c.svg, { clientWidth: 362, clientHeight: 540 });
+  c.centerAt(460, 192, 2);
+  c.atHome = true;
+  const start = [c.x, c.y, c.zoom];
+  const track = (x, y) => c.follow(284, 636, y, x, y, 17, true);
+  for (const x of [284, 636]) {
+    for (const y of [192, 302, 25, 435]) {
+      track(x, y);
+      assert.deepEqual([c.x, c.y, c.zoom], start);
+    }
+    track(9000, -3500);
+    assert.deepEqual([c.x + c.zoom * 9000, c.y - c.zoom * 3500], [460, 192]);
+    track(x, 230);
+    assert.deepEqual([c.x, c.y, c.zoom], start);
+  }
+});
 const R = scale * 0.43;
 function frame(c, x, y, track = true) {
   const u = 84 + scale * (6 + x),

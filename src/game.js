@@ -84,6 +84,7 @@ function edit(experiment, reset = true) {
   $('#diagram').setAttribute('aria-label', level.free ? '자유 실험 도판' : level.title + ' 운동 도판');
   $('.stem').hidden = !!level.free;
   $('#labHead').hidden = $('#labLine').hidden = !level.free;
+  Workspace.tools(!!level.free);
   $('#intoLab').hidden = !!level.free;
   $('#clear span').textContent = level.free ? '장치 지우기' : '모두 지우기';
   $('#answerLine').hidden = !!level.free;
@@ -163,6 +164,7 @@ function film(play = true) {
   $('#seek').max = run.durationTicks;
   $('#liveHead').hidden = false;
   $('#labLine').hidden = true;
+  Workspace.tools(false);
   $('#labParams').hidden = true;
   $('#answer span').textContent = level.free ? '배치로' : mine === null ? '답 고르기' : '내 답 ' + unit(mine);
   $('#answer').title = $('#answer').ariaLabel = level.free ? '배치 수정' :

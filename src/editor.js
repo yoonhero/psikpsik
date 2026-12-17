@@ -79,11 +79,19 @@ const Editor = (() => {
       stamping: !!clipboard,
     });
     svg.dataset.mode = clipboard ? 'copy' : armed || 'pointer';
+    $('#toolbox').classList.toggle('active', !!armed);
     const hand = $('#tray [data-tool=hand]');
     hand.disabled = !!level.free && !level.balls.length;
     if (level.free) $('#labPlay').disabled = !run.playable;
     $('#labQuick').hidden = !level.free || !!run.sim || level.moon || !!level.source || level.links.length ||
       level.wheels.length || level.pins.length || level.balls.length > 1 || Objects.list(run.world).length || !!run.kick;
+    if (!$('#labQuick').hidden) {
+      $('#emptyPaper').hidden = !level.balls.length && !level.h && !level.slope;
+      $('#firstHint').textContent = !level.balls.length
+        ? '아래에서 부품을 골라 원하는 곳에 놓으세요.'
+        : level.balls[0].fixed || level.balls[0].mount || !level.balls[0].v ? '공을 눌러 조건을 바꿔 보세요.'
+          : '빨간 화살표를 끌어 속도를 바꿔 보세요.';
+    }
     hand.classList.toggle('kickSet', !!run.kick);
     hand.title = run.kick ? '튕기기 삭제 (' + Flight.clock(run.kickSeconds) + ')' : toolList.kick.tip;
     hand.setAttribute('aria-label', run.kick ? '튕기기 삭제' : '튕기기');
@@ -178,6 +186,7 @@ const Editor = (() => {
   }
   function cancel() {
     if (!gesture) return;
+    if (gesture.type === 'tray') Workspace.hideTools();
     if (gesture.written) {
       run.restore(true);
       run.redo.length = 0;
@@ -1292,6 +1301,8 @@ const Editor = (() => {
       }
       return;
     }
+    // Let the player drop anywhere on the paper, including behind the drawer.
+    if (g.type === 'tray') tray.classList.add('lifting');
     if (!commit) svg.classList.add('dragging');
     if (g.type === 'shaft') {
       if (g.moved) DriveEditor.move(g.motor, p, e, commit);
@@ -1390,6 +1401,7 @@ const Editor = (() => {
       return;
     }
     dragTo(e, true);
+    if (g.type === 'tray') Workspace.hideTools();
     gesture = before = null;
     svg.classList.remove('dragging');
     Plate.clearGuide();
@@ -1500,10 +1512,11 @@ const Editor = (() => {
   // This also avoids a synthetic click on a newly revealed inspector.
   for (const surface of [tray, svg, $('#builders')]) {
     surface.addEventListener('touchstart', (e) => {
-      if (e.cancelable) e.preventDefault();
+      if (e.cancelable && !e.target.closest('#trayMore')) e.preventDefault();
     }, { passive: false });
   }
   function toolName(e) {
+    if (e.target.closest('button')?.disabled) return;
     const key = Object.keys(toolList).find(
       (k) => toolList[k].art === e.target.closest('button')?.dataset.tool,
     );
@@ -1524,8 +1537,9 @@ const Editor = (() => {
   };
   tray.onpointerup = tray.onpointercancel = tray.onlostpointercapture = release;
   tray.onclick = (e) => {
-    if (e.detail !== 0) return;
+    if (e.detail !== 0 || e.target.closest('#trayMore')) return;
     const name = toolName(e);
+    Workspace.hideTools();
     if (name) armed === name ? deselect() : arm(name);
   };
   return {

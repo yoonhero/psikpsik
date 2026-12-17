@@ -123,7 +123,6 @@ const Plate = (() => {
     camera.ox = camera.oy = 0;
     camera.tileSize = l.free ? 2048 * scale : 0;
     top = Y(l.h - Physics.radius);
-    $('#workbench').classList.toggle('compactDiagram', !!(l.pivot || l.wheel));
     viewport();
 
     svg.innerHTML = `<defs>
@@ -246,6 +245,7 @@ const Plate = (() => {
     const { x, y, z } = homePose();
     if (x !== 460 || y !== 192 || z !== 1) camera.centerAt(x, y, z);
     camera.atHome = true;
+    $('#fit').hidden = true;
   }
   function drawMatter(sheet = level, layout = world) {
     if (level.free && mode === 'edit') {

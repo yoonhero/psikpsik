@@ -50,8 +50,10 @@ async function controls({ page, phone, click }) {
     bars: run.world.lines, motors: run.world.motors, tool: Lab.tool,
   }));
   const number = async (name, v) => {
+    if (!await page.isVisible('#' + name)) await click('#partMore');
     await page.fill('#' + name, String(v));
     await page.press('#' + name, 'Enter');
+    if (await page.isVisible('#closePart')) await click('#closePart');
   };
   const seek = async (tick) => {
     await page.fill('#seek', String(tick));
@@ -59,7 +61,7 @@ async function controls({ page, phone, click }) {
     assert.equal(await page.evaluate(() => run.tick), tick);
   };
   const blank = async () => {
-    await click('#labImport');
+    await click('#labShelf');
     await click('#plainLab');
     if (await page.getAttribute('#grid', 'aria-pressed') !== 'true') await click('#grid');
   };
@@ -141,12 +143,14 @@ async function assemble(ctx) {
   await click('#redo');
   assert.deepEqual(await read(), moved);
   await click('#labShelf');
+  await click('#savedTab');
   await page.fill('#drawingName', '회전축과 실');
   await click('#saveForm button');
   assert.match(await text('#saveMessage'), /저장/);
   await page.reload();
   await click('#practice');
   await click('#labShelf');
+  await click('#savedTab');
   await click('#drawings button[title="불러오기"]');
   assert.deepEqual(await read(), moved);
   await click('#partsBook');
@@ -200,10 +204,14 @@ async function routeAndMount(ctx) {
   assert.equal(weighted.wheels[0].hub, 'A');
   assert.deepEqual(weighted.balls[0].mount, mounted.wheels[0].hub);
   assert.equal(await page.locator('[data-rim="w1"]').count(), 1);
+  await click('#partMore');
   await click('#partMate');
+  await click('#partMore');
   assert.equal(await page.inputValue('#loadRatio'), '75');
   await click('#partMate');
+  await click('#partMore');
   assert.equal(await page.inputValue('#radius'), '0.3');
+  await click('#closePart');
   await click('#undo');
   await drag('[data-build="ball"]', [2, 3.57]);
   assert.deepEqual(await read(), weighted);
@@ -242,6 +250,7 @@ async function routeAndMount(ctx) {
   await click('#viaChoices button:last-child');
   await click('#threadForm .solid');
   assert.deepEqual(await read(), routed);
+  await click('#partMore');
   await click('#partCopy');
   await drag([3, 4.57], [5.5, 1.57]);
   const copy = await read();
@@ -278,7 +287,8 @@ async function routeAndMount(ctx) {
 async function movingPulley(ctx) {
   const { click, page } = ctx;
   const { seek, read } = await controls(ctx);
-  await click('[data-sample="움직도르래"]');
+  await click('#labShelf');
+  await click('[data-example="움직도르래"]');
   const rig = await read();
   assert.equal(rig.wheels[0].hub, 'A');
   await click('#labPlay');
@@ -339,6 +349,7 @@ async function pendulum(ctx) {
   await click('#lineAxis');
   await tap(4, 2.57);
   assert.equal((await read()).bars[1].parent, undefined);
+  await click('#detail');
   await page.selectOption('#lineMode', 'joint');
   await tap(2, 5.57);
   const again = (await read()).bars[1];
@@ -368,6 +379,7 @@ async function pendulum(ctx) {
 async function copyPulley(ctx) {
   const { click, page } = ctx;
   const { read, tap, build, seek } = await controls(ctx);
+  await click('#labShelf');
   await click('#labImport');
   await click('#problemCopies [data-copy="3"]');
   const exam = await read();
@@ -535,4 +547,96 @@ async function precisePlacement(ctx) {
   await seek(240);
   near(await page.evaluate(() => delta(run.at('A'), Hinges.at(Physics.pose(run.world.lines[1], run.sim), 1))), 0, 1e-5);
 }
-module.exports = { assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance, precisePlacement };
+// Primary tools stay put through selection, fine edits and cancellation.
+async function workbenchFlow(ctx) {
+  const { page, click } = ctx;
+  const { build, tap, drag, read, seek } = await controls(ctx);
+  const rects = () => page.evaluate(() => [...document.querySelectorAll('#plate,#builders button,#toolbox,#labPlay')]
+    .map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return [x, y, width, height];
+    }));
+  const start = await rects();
+  const stable = async () => assert.deepEqual(await rects(), start);
+  const shown = (id) => page.isVisible(id);
+  assert.ok(!await shown('#tray'));
+  assert.ok(!await shown('#undo'));
+  await click('#toolbox');
+  assert.equal(await page.getAttribute('#toolbox', 'aria-expanded'), 'true');
+  assert.equal(await page.locator('#tray [data-tool]:visible').count(), 8);
+  assert.ok(!await shown('#tray [data-tool=motor]'));
+  await stable();
+  await page.keyboard.press('Escape');
+  assert.ok(!await shown('#tray'));
+  await click('#emptyPaper');
+  assert.ok(!await shown('#emptyPaper'));
+  await click('#toolbox');
+  await drag('[data-tool=fan]', [1, 3.57]);
+  assert.equal(await page.evaluate(() => run.world.fans.length), 1);
+  assert.ok(!await shown('#tray'));
+  assert.ok(await shown('#powerValue'));
+  await page.fill('#powerValue', '20');
+  await page.press('#powerValue', 'Enter');
+  assert.equal(await page.evaluate(() => run.world.fans[0].power), 20);
+  await stable();
+  await click('#detail');
+  assert.ok(await shown('#extras [data-action=copy]'));
+  await page.keyboard.press('Escape');
+  assert.ok(!await shown('#details'));
+  assert.ok(await shown('#remove'));
+  await click('#remove');
+  await build('rod');
+  await tap(-1, 3.57);
+  await tap(3, 3.57);
+  for (const id of ['#lineAxis', '#toggle', '#lineTie', '#detail', '#remove']) assert.ok(await shown(id), id);
+  assert.ok(!await shown('#powerValue'));
+  await stable();
+  await click('#detail');
+  await page.fill('#powerValue', '3');
+  await page.press('#powerValue', 'Enter');
+  await click('#closeDetail');
+  near((await read()).bars[0].mass, 3);
+  await click('#lineAxis');
+  await click('#lineTie');
+  await tap(3, 3.57);
+  await click('#toolbox');
+  await click('#toolbox');
+  // Looking at available tools must not lose an incomplete route.
+  assert.equal((await read()).tool, 'rope');
+  assert.ok(await shown('#partBack'));
+  await stable();
+  await click('#partBack');
+  await click('#partDone');
+  await click('#labShelf');
+  await click('[data-example="지레와 도르래"]');
+  await click('#labPlay');
+  await click('#pause');
+  for (const tick of [0, 240, 720, 240]) {
+    await seek(tick);
+    assert.ok(await page.evaluate(() => {
+      const box = $('#plate').getBoundingClientRect(), m = $('#board').getScreenCTM();
+      return ['A', 'B'].every((id) => {
+        const p = Plate.localPoint(run.at(id));
+        const ball = new DOMPoint(p.x, p.y).matrixTransform(m);
+        return ball.x > box.left + 7 && ball.x < box.right - 7 && ball.y > box.top + 7 && ball.y < box.bottom - 7;
+      });
+    }), 'both counterweights remain visible at tick ' + tick);
+  }
+  if (await shown('#trayMore')) {
+    await click('#trayMore');
+    assert.ok(await shown('[data-tool=sand]'));
+    await page.keyboard.press('Escape');
+    assert.ok(!await shown('[data-tool=sand]'));
+    await click('#trayMore');
+  }
+  await click('[data-tool=sand]');
+  assert.ok(await shown('#powerValue'));
+  await click('#doneTool');
+  await click('#answer');
+  assert.ok(!await shown('#tray'));
+  await click('#toolbox');
+  await click('[data-tool=pad]');
+  assert.equal(await page.inputValue('#lineMode'), 'fixed');
+}
+
+module.exports = { workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance, precisePlacement };

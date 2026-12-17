@@ -1,13 +1,70 @@
-/* Construction tools stay together on the lower edge of the drawing. */
-.lab:has(#labLine:not([hidden])) #tray [data-tool='motor'] { display: none; }
+/* The six assembly tools keep their positions when a part is selected. */
 #context:has(#partBar:not([hidden]), #inspector:not([hidden])) #labQuick { display: none; }
 #labQuick, #labQuick button { display: flex; align-items: center; gap: 6px; }
-#labQuick { gap: clamp(10px, 2vw, 24px); color: #555; font: 500 14px var(--sans); }
-#labQuick button { font: 600 14px var(--sans); color: var(--ink); padding-block: 7px; }
+#labQuick { gap: clamp(12px, 3vw, 28px); color: #555; font: 400 14px/1.45 var(--sans); word-break: keep-all; }
+#labQuick button { white-space: nowrap; font: 600 14px var(--sans); color: var(--ink); min-height: 40px; }
 #labQuick button:hover { color: var(--red); }
-#labQuick #emptyPaper { padding-right: 22px; border-right: 1px solid #bbb; }
 #labQuick svg { width: 16px; height: 16px; }
-#labLine #builders { gap: clamp(8px, 2.45vw, 34px); }
+#toolRow {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(43px, 1fr);
+  flex: 1;
+  max-width: 576px;
+  margin: auto;
+  align-items: center;
+}
+#labLine #builders {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+}
+#labLine #toolbox {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  height: 65px;
+  font-size: 14px;
+  position: relative;
+}
+#toolbox::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 62%;
+  border-left: 1px solid #aaa;
+}
+#toolbox:hover, #toolbox[aria-expanded=true], #toolbox.active { color: var(--red); }
+#labLine #toolbox i svg { width: 29px; height: 27px; }
+#workbench #tray.drawer {
+  position: absolute;
+  inset: auto 0 0;
+  grid-area: auto;
+  visibility: visible;
+  pointer-events: auto;
+  margin: auto;
+  width: min(100%, 590px);
+  height: auto;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  background: white;
+  border: 1px solid;
+  box-shadow: 2px 2px 0 #222;
+  z-index: 9;
+}
+#workbench #tray.drawer.lifting { opacity: 0; pointer-events: none; }
+#bench:has(#tray.drawer:not([hidden])) #context { visibility: hidden; }
+#workbench #tray.drawer [data-tool=motor] { display: none; }
+#workbench #tray.drawer button { width: 100%; height: 60px; gap: 4px; font-size: 13px; }
+#workbench #tray.drawer button svg { height: 27px; }
+#workbench #tray.drawer button span { display: block; max-width: 100%; }
+#workbench #tray.drawer button:hover { color: var(--red); }
+#workbench #tray.drawer button:hover svg { transform: translateY(-2px); }
+#workbench #tray.drawer button:focus-visible { outline: 2px solid var(--red); }
+#labShelf, #labTrace { min-height: 40px; white-space: nowrap; }
+#labHead .labActions button { min-height: 40px; white-space: nowrap; }
+#workbench .history button:disabled { visibility: hidden; }
 #partsBook {
   display: flex;
   align-items: center;
@@ -100,98 +157,149 @@
 #partsIndex .measurement small span { display: block; }
 #partsIndex button:hover small { text-decoration: underline; text-underline-offset: 3px; }
 #partsIndex button:focus-visible { outline: 2px solid var(--red); }
+/* One row for the part in hand. Numerical settings live in the same
+   popover as copy, reflection and the less common attachment commands. */
+.adjust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: 500 14px var(--sans);
+  min-height: 38px;
+  white-space: nowrap;
+  min-width: 40px;
+  padding-inline: 4px;
+}
+.adjust[aria-expanded=true] { color: var(--red); }
+.adjust i svg { width: 18px; height: 18px; }
+#partBar .partFields { display: grid; gap: 8px; margin: 6px 0 12px; }
+#partBar .partFields label { gap: 6px; font-size: 14px; }
+#partBar .partFields input { width: 112px; margin-left: auto; font: 17px var(--serif); }
+#partDetails p { font-weight: 400; margin: 5px 0 12px; overflow-wrap: anywhere; }
+.partOptions:not(:empty) { border-top: 1px solid #ccc; padding-top: 6px; margin: 0 -6px; }
+.partOptions button { font-size: 14px; }
+#partBar .detailHeader button { width: 36px; height: 38px; }
+#lineSettings:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #bbb;
+}
+#lineSettings #strength { flex: 1 0 100%; height: 38px; padding: 0; margin: 0; }
+#lineSettings #powerName { display: block; }
+#details #lineMode { font-size: 14px; text-align: left; }
+#workbench .adjustments input[type=number] { min-height: 34px; }
+#workbench #partBar,
+#workbench:has(#tray.drawer) #inspector { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; }
+#workbench #partBar > button, #workbench #inspector button { flex-shrink: 0; min-height: 36px; }
+#workbench #partBar > b { min-width: 0; }
+#workbench #partBar > span { line-height: 1.45; min-width: 0; }
+#workbench #partBar > label { flex-shrink: 0; }
+#workbench #partBar > label input { min-height: 34px; }
+#workbench #inspector #selectionName { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1100px) {
   #inspector:has(#lineAxis:not([hidden])) #hint { display: none; }
-  #labLine #builders { gap: clamp(7px, 1.5vw, 20px); }
   #partBar:has(#partMotor) { gap: 7px; }
-  #partBar:has(#partMotor) .wordButton { padding-inline: 5px; }
 }
-@media (max-width: 1000px) and (min-height: 571px), (max-width: 1000px) and (orientation: portrait) {
-  #context #labQuick { position: absolute; inset: 0 0 auto; height: 31px; justify-content: center; }
-  #bench:has(#labQuick:not([hidden])) #tray { align-self: end; height: 49px; }
-  #bench:has(#labQuick:not([hidden])) #tray button { height: 49px; gap: 2px; }
+@media (max-width: 1000px) {
+  #bench:has(#tray.drawer) #context { height: 56px; }
+  #labHead .labActions { gap: 14px; }
+  #labHead .labActions button { font-size: 14px; }
+  #inspector:has(#lineAxis:not([hidden])) { gap: 6px; }
+  #workbench .wordButton { padding: 6px; font-size: 13px; }
 }
-@media (max-height: 570px) and (orientation: landscape) {
-  #labQuick { gap: 10px; }
-  #labQuick button, #labQuick span { font-size: 12px; }
-}
-@media (max-width: 900px) {
-  #labHead .labActions { gap: 11px; }
-  #labHead .labActions button { white-space: nowrap; font-size: 14px; }
-  #labLine #builders { gap: 4px; }
-  #inspector:has(#lineAxis:not([hidden])) { gap: 5px; }
-  #inspector .wordButton { padding: 5px; font-size: 13px; }
-  #partBar:has(#partMotor) b { max-width: 100px; }
+@media (max-width: 745px), (max-height: 570px) and (orientation: landscape) {
+  #workbench #tray.drawer { gap: 0; padding: 4px; }
+  #labLine #toolbox { font-size: 12px; gap: 2px; }
+  #labLine #toolbox i svg { height: 24px; }
+  #labHead .labActions { gap: 12px; }
+  #labHead #watch select { max-width: 95px; }
+  #labQuick { font-size: 13px; }
+  #workbench #partBar, #workbench #inspector { gap: 6px; }
+  #workbench #partBar > button[data-icon], #workbench #inspector button[data-icon] { width: 36px; height: 36px; }
+  #workbench #partBar .wordButton, #workbench #inspector .wordButton { padding-inline: 6px; font-size: 13px; }
+  #workbench:has(#tray.drawer) #inspector #hint:not(:empty) { max-width: none; }
+  #workbench:has(#tray.drawer) #inspector:has(#strength:not([hidden])) #hint { display: none; }
+  #workbench:has(#tray.drawer) #strength { gap: 6px; padding: 0; margin: 0; }
+  #workbench #inspector:has(#lineAxis:not([hidden])) #hint { display: none; }
+  #workbench #inspector #objectActions { gap: 0; }
 }
 @media (max-width: 670px) and (orientation: portrait) {
-  #labLine #builders { gap: 0; }
-  #labLine #builders button { min-width: 0; width: 16.66%; }
-  #labHead .labActions { gap: 10px; }
-  #labHead .labActions button { font-size: 13px; }
-  #labHead #watch select { max-width: 92px; }
+  #toolRow { width: 100%; grid-column: 1/-1; grid-row: 1; border-block: 1px solid #ddd; border-bottom-color: #222; }
+  #labLine #toolbox { height: 56px; }
+  #workbench #partBar > span { font-size: 12px; }
+  #workbench #partBar:has(> span) > b { flex-shrink: 0; }
+  #labHead .labActions button { font-size: 14px; }
   #workbench #inspector:has(#lineAxis:not([hidden])),
-  #workbench #inspector:has(#motorOff:not([hidden])) {
-    grid-template-columns: auto auto 1fr auto auto auto;
-    gap: 0 5px;
-  }
+  #workbench #inspector:has(#motorOff:not([hidden])) { grid-template-columns: auto auto 1fr auto auto auto; gap: 0 5px; }
   #lineAxis, #motorOff { grid-area: 1/4; }
   #inspector:has(#lineAxis:not([hidden])) #toggle,
   #inspector:has(#motorOff:not([hidden])) #toggle { grid-area: 1/5; }
   #inspector:has(#lineAxis:not([hidden])) #objectActions,
   #inspector:has(#motorOff:not([hidden])) #objectActions { grid-area: 1/6; }
-  #inspector:has(#lineTie:not([hidden])) #strength { grid-area: 2/1/3/6; }
-  #lineTie { grid-area: 2/6; }
   #inspector:has(#motorOff:not([hidden])) #strength,
   #inspector:has(#lineTie[hidden]) #strength { grid-area: 2/1/3/-1; }
-  #workbench #partBar { max-width: 100%; gap: 2px 7px; }
-  #workbench #partBar span { line-height: 1.4; }
+}
+@media (max-width: 540px) {
+  #workbench #tray.drawer { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #labHead #labData { font-size: 12px; }
+  #labHead { gap: 4px; }
+  #workbench #inspector:has(#lineAxis:not([hidden])) .adjust i,
+  #workbench #partBar:has(#partMotor) .adjust i { display: none; }
+  #workbench:has(#tray.drawer) #inspector #powerName { display: none; }
+  #workbench:has(#tray.drawer) #inspector #power { min-width: 28px; }
 }
 @media (max-width: 475px) {
-  #labQuick span { display: none; }
-  #labQuick button { font-size: 13px; }
-  #labQuick #emptyPaper { padding-right: 10px; }
-  #labHead .labActions { gap: 9px; }
-  #labHead #labData { font-size: 11px; }
-  #labHead { gap: 4px; }
-  #workbench #inspector:has(#lineAxis:not([hidden])) .wordButton,
-  #workbench #inspector:has(#motorOff:not([hidden])) .wordButton {
-    padding: 6px 5px;
-    font-size: 12px;
-  }
-  #workbench #inspector:has(#lineAxis:not([hidden])) #mirror,
-  #workbench #inspector:has(#motorOff:not([hidden])) #remove { display: none; }
   #threadSheet, #partsSheet { padding: 20px 14px; font-size: 14px; }
   .cordEnd select { width: min(35vw, 132px); }
   #threadForm label { gap: 4px; }
   #threadForm input { width: 51px; }
   #partsIndex small { font-size: 13px; }
 }
-@media (max-width: 380px) {
-  #workbench #inspector:has(#lineAxis:not([hidden])) #duplicate { display: none; }
-  #labHead .labActions { gap: 7px; }
-  #labHead .labActions button { font-size: 12px; }
-  #workbench #partBar { gap: 1px 4px; }
-  #workbench #partBar .wordButton { padding: 6px 4px; font-size: 12px; }
+@media (max-width: 400px) {
+  #labHead .labActions { gap: 10px; }
+  #workbench #partBar, #workbench #inspector { gap: 4px; }
+  #workbench #partBar .wordButton, #workbench #inspector .wordButton { padding-inline: 5px; font-size: 12px; }
+  #workbench #inspector:has(#motorOff:not([hidden])) .adjust i, #workbench #partBar .adjust i { display: none; }
+  #workbench #partBar > span { letter-spacing: -.02em; }
+  #workbench #partBar > b { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  #labHead .labActions button { font-size: 13px; }
+  #workbench .adjust i { display: none; }
+  #workbench #partBar:has(#partMotor) > b,
+  #workbench #partBar:has(#partPair) > b,
+  #workbench #inspector:has(#lineTie:not([hidden])) #selectionName { display: none; }
+  #workbench #partBar > button[data-icon], #workbench #inspector button[data-icon] { width: 32px; }
+  #workbench #partBar:has(#partRoute) > b { max-width: 68px; }
+  #workbench #partBar > span { max-width: none; }
+  #labQuick { font-size: 12px; }
+  #labQuick button { font-size: 13px; }
 }
 @media (max-height: 570px) and (orientation: landscape) {
-  #workbench .wordButton, #workbench #partBar .wordButton { font-size: 11px; padding: 4px; }
-  #workbench #inspector:has(#lineAxis:not([hidden])) #duplicate,
-  #workbench #inspector:has(#motorOff:not([hidden])) #remove { display: none; }
-  #workbench #partBar:has(#partMotor) b { display: none; }
-  #labLine #builders { gap: 4px; }
+  #labLine #toolbox { height: 49px; }
+  #workbench #tray.drawer button { height: 51px; font-size: 12px; }
+  #workbench #tray.drawer button svg { height: 23px; }
+  #labHead .labActions button { min-height: 32px; font-size: 13px; }
+  #workbench #partBar > span { font-size: 12px; }
+  #workbench #inspector #hint:not(:empty) { font-size: 12px; }
+  #labQuick { font-size: 12px; }
 }
 
 #historyPlot { margin: 8px 0 6px; border-block: 1px solid #999; }
 .plotHead, .plotReadout { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .plotHead { padding: 6px 0; }
-#historyPlot select { padding-left: 0; font-size: 14px; }
+#historyPlot select { padding-left: 0; font-size: 14px; min-height: 36px; }
 #measureQuantity { color: var(--red); max-width: 100%; }
 #measureCompare { flex-shrink: 0; max-width: 42%; }
 #measurePlot { width: 100%; display: block; touch-action: none; cursor: crosshair; user-select: none; }
 #measurePlot:focus:not(:focus-visible) { outline: none; }
 #measurePlot:focus-visible { outline: 1px solid var(--red); }
 .lab button, .labPaper button { -webkit-tap-highlight-color: transparent; }
-.lab button:not(:disabled):active, .labPaper button:not(:disabled):active { opacity: .72; }
+.lab button:not(:disabled):active, .labPaper button:not(:disabled):active { opacity: .72; transform: none; }
 #measurePlot text { font: 15px var(--serif); fill: #333; }
 .plotReadout { padding: 4px 0 8px; font: 500 15px var(--sans); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 #plotFirst { color: var(--red); }
