@@ -6,6 +6,34 @@ const PaperView = (() => {
     dlg = $('#location'),
     drop = $('#dropType'),
     note = $('#coordinateNote');
+  const { x, y, x2, y2 } = form.elements;
+  const span = () => level.free && !run.sim && (drop.value === 'rod' || drop.value === 'rope');
+  const precise = (v) => +v.toFixed(7);
+  let useEnd, endSet;
+  function selectPoint(second) {
+    useEnd = second;
+    for (const button of form.querySelectorAll('.endMark'))
+      button.setAttribute('aria-pressed', !!button.closest('#spanEnd') === second);
+  }
+  function endpoints() {
+    if (!span()) return;
+    if (!endSet) {
+      x2.value = precise(+x.value + 2.4);
+      y2.value = y.value;
+    }
+    const length = Math.hypot(x2.value - x.value, y2.value - y.value);
+    $('#spanNote').textContent = '두 점 사이 ' + precise(length) + ' m · 아래 이름을 누르면 선택한 점이 맞춰집니다.';
+  }
+  for (const el of [x, y, x2, y2]) {
+    const second = el === x2 || el === y2;
+    el.onfocus = () => selectPoint(second);
+    el.oninput = () => {
+      if (second) endSet = true;
+      endpoints();
+    };
+  }
+  for (const button of form.querySelectorAll('.endMark'))
+    button.onclick = () => selectPoint(!!button.closest('#spanEnd'));
   function center() {
     return Plate.worldPoint({ x: (460 - cam.x) / cam.zoom, y: (192 - cam.y) / cam.zoom });
   }
@@ -68,10 +96,19 @@ const PaperView = (() => {
     form.elements.y.min = allowBelow ? -limit : 0;
     $('#coordName').textContent = level.plan || run.sim?.sky ? '세로' : '높이';
     for (const opt of drop.options)
-      if (['ball', 'pin', 'pulley'].includes(opt.value))
-        opt.hidden = opt.disabled = !(level.free && !run.sim) || (opt.value === 'pulley' && level.plan);
-    drop.value = Lab.tool ?? Editor.armed ?? '';
+      if (['ball', 'pin', 'pulley', 'rope'].includes(opt.value))
+        opt.hidden = opt.disabled = !(level.free && !run.sim);
+    drop.querySelector('[value="rod"]').textContent = level.free && !run.sim ? '막대' : '자유 막대';
+    drop.value = Lab.tool === 'motor' ? 'motors' : Lab.tool ?? Editor.armed ?? '';
     if (drop.selectedIndex < 0 || drop.selectedOptions[0].disabled) drop.value = '';
+    endSet = false;
+    if (span() && Lab.start) {
+      x.value = precise(Lab.start.x);
+      y.value = precise(Lab.start.y + offset);
+    }
+    x2.min = x.min;
+    y2.min = y.min;
+    x2.max = y2.max = limit;
     drop.onchange();
     const places = $('#places');
     places.replaceChildren();
@@ -80,8 +117,14 @@ const PaperView = (() => {
       button.type = 'button';
       button.textContent = name;
       button.onclick = () => {
-        form.elements.x.value = round(p.x);
-        form.elements.y.value = round(p.y + offset);
+        const second = span() && useEnd;
+        (second ? x2 : x).value = precise(p.x);
+        (second ? y2 : y).value = precise(p.y + offset);
+        if (span()) {
+          if (second) endSet = true;
+          endpoints();
+          selectPoint(true);
+        }
         if (drop.value) return;
         if (ball && level.free && run.sim) {
           dlg.close();
@@ -96,26 +139,39 @@ const PaperView = (() => {
       add('달 위 2 m', { x: m.x, y: m.y + Orbit.lunar + 2 });
     }
     for (const p of run.points()) add('공 ' + p.id, p, true);
-    for (const [i, p] of (level.pins ?? []).entries()) add('회전축 ' + (i + 1), p);
+    for (const p of level.pins ?? []) add('고정점 O' + p.id.slice(1), p);
+    for (const w of Rigging.wheels(level, run.world, run.sim, run.points())) add('도르래 P' + w.id.slice(1), w);
     for (const j of level.links ?? []) {
       const ends = j.a + '–' + j.b;
       if (j.axis != null) add('회전축 ' + ends, Assembly.between(...Assembly.ends(level, j), j.axis));
       if (j.kind === 'pulley') add('도르래 ' + ends, Assembly.wheel(level, j));
     }
     for (const m of run.world.motors) {
-      const p = Motors.bearing(Assembly.design(level), run.world, m.target);
+      const p = Motors.bearing(Assembly.design(level), run.world, m.target, run.sim);
       if (p) add('모터 ' + m.id, p);
     }
     for (const { item, key } of Objects.list(run.world)) {
       if (Objects.keys.includes(key)) {
         const o = key === 'lines' ? Physics.pose(item, run.sim) : item;
-        add(controlsFor(key, item).name + ' ' + item.id, Objects.bounds([{ item: o, key }]));
+        const name = controlsFor(key, item).name + ' ' + item.id;
+        add(name, Objects.bounds([{ item: o, key }]));
+        if (level.free && !run.sim && key === 'lines' && !o.bend) {
+          const [a, b] = Objects.ends(o);
+          add(name + ' 시작', a);
+          if (o.pivot != null) add(name + ' 축', Hinges.at(o, o.pivot));
+          add(name + ' 끝', b);
+        }
       }
     }
     dlg.showModal();
-    form.elements.x.select();
+    (span() && Lab.start ? x2 : x).select();
   }
   drop.onchange = () => {
+    dlg.querySelector('h2').textContent = span() ? (drop.value === 'rod' ? '막대' : '실') + '의 양 끝' : '좌표로 이동';
+    $('#spanStart .endMark').hidden = $('#spanNote').hidden = $('#spanEnd').hidden = x2.disabled = y2.disabled = !span();
+    $('#secondY').textContent = level.plan ? '세로' : '높이';
+    selectPoint(span() && !!Lab.start && drop.value === Lab.tool);
+    endpoints();
     form.querySelector('.solid').textContent = drop.value ? '여기에 놓기' : '이동';
     $('#coordName').textContent =
       level.plan || run.sim?.sky ? '세로' : drop.value === 'ball' ? '중심 높이' : '높이';
@@ -128,7 +184,8 @@ const PaperView = (() => {
     const p = { x, y: y - (level.plan ? 0 : Physics.radius) };
     const k = drop.value;
     if (k) {
-      const ok = ['ball', 'pin', 'pulley'].includes(k) ? Lab.place(k, p, null, true) : Editor.placeAt(k, p);
+      const ok = span() ? Lab.placeSpan(k, p, { x: +x2.value, y: y2.value - (level.plan ? 0 : Physics.radius) })
+        : ['ball', 'pin', 'pulley'].includes(k) ? Lab.place(k, p, null, true) : Editor.placeAt(k, p);
       if (!ok) {
         $('#placeError').textContent = $('#notice').textContent;
         $('#notice').hidden = true;

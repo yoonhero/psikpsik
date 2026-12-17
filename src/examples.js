@@ -57,6 +57,19 @@ function practiceExamples() {
   Assembly.connect(twin, 'rope', a, b);
   const icon = (x, y) =>
     `<circle cx="${x}" cy="${y}" r="5.5" fill="#333"/><circle cx="${x - 2}" cy="${y - 2}" r="1.4" stroke="none" fill="white"/>`;
+  const lever = Assembly.terrestrial({ h: 0, balls: [], earthX: 4.5 });
+  const beam = { ...rotor(4.5, 3.57, 3), mass: 2 };
+  for (const side of [-1, 1]) {
+    const bob = Assembly.addBall(lever, 4.5 + 5 * side, 3.07, side < 0 ? 2 : 3);
+    const wheel = Assembly.addWheel(lever, 4.5 + 4 * side, 6.57, 1);
+    Assembly.connect(lever, 'rope', bob, { rod: 1, t: side < 0 ? 0 : 1 }, [wheel]);
+  }
+  const hoist = Assembly.terrestrial({ h: 0, balls: [], earthX: 3 });
+  const load = Assembly.addBall(hoist, 3, 2.57, 3);
+  const moving = Assembly.addWheel(hoist, load.x, load.y, 1);
+  moving.hub = load.id;
+  const fixed = Assembly.addWheel(hoist, 5, 6.57, 1);
+  Assembly.connect(hoist, 'rope', Assembly.pin(hoist, 2, 6.57), Assembly.addBall(hoist, 6, 2.57, 2), [moving, fixed]);
   return [
     orbit,
     pinball,
@@ -124,6 +137,30 @@ function practiceExamples() {
         sand: [{ points: [[1, 0.4], [2.5, 0.4]], size: 1.25, strength: 0.6, fixed: false }],
         lines: [line(12, -0.3, 12, 3)],
       },
+    ),
+    preset(
+      '지레와 도르래',
+      '<path d="M9 48V16a10 10 0 0 1 20 0v22h62V16a10 10 0 0 1 20 0v32"/>' +
+        '<circle cx="19" cy="16" r="8"/><circle cx="101" cy="16" r="8"/><path d="M29 41h62"/>' +
+        '<circle cx="60" cy="39" r="4" fill="white"/>' + icon(9, 48) + icon(111, 48),
+      lever, { lines: [beam] },
+    ),
+    preset(
+      '움직도르래',
+      '<path d="M25 8h14m-7 0v33a11 11 0 0 0 22 0V18a11 11 0 0 1 22 0v28"/>' +
+        '<circle cx="43" cy="41" r="9"/><circle cx="65" cy="18" r="9"/>' + icon(43, 41) + icon(76, 46),
+      hoist,
+    ),
+    preset(
+      '이중진자',
+      '<path d="M17 20h48l32 28" stroke-width="5" stroke="#777"/>' +
+        '<circle cx="17" cy="20" r="6" fill="white"/><circle cx="65" cy="20" r="5" fill="white"/>' +
+        '<path d="M100 53q-26 12-55 3" stroke-dasharray="3 3"/>',
+      Assembly.terrestrial({ h: 0, balls: [] }),
+      { lines: [
+        { ...line(2, 6.57, 5, 6.57), kind: 'rod', mass: 1, pivot: 0 },
+        { ...line(5, 6.57, 7, 5.07), kind: 'rod', mass: 1, pivot: 0, parent: 1, seat: 1 },
+      ] },
     ),
   ];
 }

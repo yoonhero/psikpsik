@@ -7,11 +7,14 @@ const src = (file) => read('src', file);
 const asset = (file) => read('assets', file);
 const image = (name) =>
   'data:image/png;base64,' + readFileSync(join(__dirname, 'src', name + '.png')).toString('base64');
-const css = ['styles', 'bench', 'student', 'atlas', 'lab', 'sky', 'collapse', 'duel', 'photo-club'];
+const css = ['styles', 'bench', 'student', 'atlas', 'lab', 'assembly', 'sky', 'collapse', 'duel', 'photo-club'];
 const js = [
   'icons',
   'questions',
   'assembly',
+  'rigging',
+  'hinges',
+  'tension',
   'motors',
   'mechanics',
   'orbit',
@@ -21,6 +24,7 @@ const js = [
   'granular',
   'physics',
   'timeline',
+  'measures',
   'objects',
   'tools',
   'rigs',
@@ -43,6 +47,9 @@ const js = [
   'timing',
   'workspace',
   'lab',
+  'connections',
+  'history-plot',
+  'parts',
   'navigator',
   'celestial-art',
   'horizon',

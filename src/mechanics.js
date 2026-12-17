@@ -99,7 +99,10 @@ const Mechanics = (() => {
           p.y = x.y;
           p.vx = v.x;
           p.vy = v.y;
-          if (links.length) p.omega = body.getAngularVelocity();
+          if (links.length) {
+            p.omega = body.getAngularVelocity();
+            if (q.free) p.frameTurn = body.getAngle();
+          }
         }
         const item = {
           id: b.id,
@@ -164,19 +167,6 @@ const Mechanics = (() => {
     for (const j of l.links) {
       const a = byId.get(j.a),
         b = byId.get(j.b);
-      if (j.kind === 'rope' && a.body !== b.body && !(a.body.isStatic() && b.body.isStatic())) {
-        const length = delta(...Assembly.ends(l, j)) + j.slack;
-        engine.createJoint(
-          new planck.RopeJoint({
-            bodyA: a.body,
-            bodyB: b.body,
-            localAnchorA: a.offset,
-            localAnchorB: b.offset,
-            maxLength: length,
-            collideConnected: true,
-          }),
-        );
-      }
       if (j.kind === 'pulley') {
         const w = Assembly.wheel(l, j),
           gap = Math.sqrt((w.r + radius) ** 2 - w.r ** 2);

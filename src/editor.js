@@ -82,6 +82,8 @@ const Editor = (() => {
     const hand = $('#tray [data-tool=hand]');
     hand.disabled = !!level.free && !level.balls.length;
     if (level.free) $('#labPlay').disabled = !run.playable;
+    $('#labQuick').hidden = !level.free || !!run.sim || level.moon || !!level.source || level.links.length ||
+      level.wheels.length || level.pins.length || level.balls.length > 1 || Objects.list(run.world).length || !!run.kick;
     hand.classList.toggle('kickSet', !!run.kick);
     hand.title = run.kick ? '튕기기 삭제 (' + Flight.clock(run.kickSeconds) + ')' : toolList.kick.tip;
     hand.setAttribute('aria-label', run.kick ? '튕기기 삭제' : '튕기기');
@@ -210,6 +212,46 @@ const Editor = (() => {
     run.world[key] = cells;
   }
   function placementIssue(group, old = []) {
+    let checkedLayout = false;
+    if (level.free) {
+      const parts = group.filter((e) => e.key === 'lines');
+      const attached = (o) => o.id != null &&
+        (Assembly.attached(level, o.id).length || level.wheels.some((w) => w.hub?.rod === o.id) ||
+          o.parent != null || Hinges.joined(run.world.lines, o.id) || Hinges.loaded(level, o.id));
+      for (const { item } of parts)
+        if (item.bend && attached(item))
+          return '이 판에 달린 물체나 연결축을 먼저 옮기세요.';
+      if (!run.sim && parts.some(({ item }) => attached(item))) {
+        const layout = { ...run.world };
+        for (const key of ['lines', 'springs']) {
+          const byID = new Map(layout[key].map((o) => [o.id, o]));
+          for (const v of group) if (v.key === key) byID.set(v.item.id, v.item);
+          layout[key] = [...byID.values()];
+        }
+        const issue = Physics.layoutError(Hinges.preview(level, layout), layout);
+        if (issue) return issue;
+        // A wheel carried by a moving family is no longer at its old
+        // position. Use the complete candidate above for overlap checks.
+        checkedLayout = true;
+      }
+      if (run.sim && parts.length) {
+        const edits = new Map();
+        for (const { item } of parts) {
+          if (!attached(item)) continue;
+          const original = run.world.lines.find((o) => o.id === item.id);
+          if (!original) continue;
+          const moved = ['x1', 'y1', 'x2', 'y2'].some((key) => Math.abs(original[key] - item[key]) > 1e-7);
+          if (moved && Hinges.loaded(level, item.id))
+            return '추를 단 막대의 위치와 길이는 배치 화면에서 바꿀 수 있습니다.';
+          if (Hinges.joined(run.world.lines, item.id) && (moved || item.seat !== original.seat ||
+              (item.parent != null && item.pivot !== original.pivot)))
+            return '연결된 막대의 위치와 길이는 배치 화면에서 바꿀 수 있습니다.';
+          if (moved) edits.set(item.id, item);
+        }
+        const issue = edits.size && Rigging.liveIssue(run, edits);
+        if (issue) return issue;
+      }
+    }
     for (let i = 0; i < group.length; i++) {
       const { key: k, item: o } = group[i];
       if (!keys.includes(k)) continue;
@@ -217,7 +259,7 @@ const Editor = (() => {
         return '끝점을 더 멀리 잡아 주세요.';
       if (Objects.points(group[i]).some((p) => Math.abs(p.y - outsideGround(p.x, p.y)) > 0.001))
         return '지면 아래에 놓을 수 없습니다.';
-      if (!Objects.valid(k, o, run.sim ? old[i]?.item : null, run))
+      if (!checkedLayout && !Objects.valid(k, o, run.sim ? old[i]?.item : null, run))
         return level.wheel
           ? '추나 도르래와 겹칩니다.'
           : level.pivot
@@ -225,7 +267,7 @@ const Editor = (() => {
             : '공과 겹치거나 공을 가로지릅니다.';
     }
     if (
-      group.some((e) => Objects.solid(e.key)) &&
+      !checkedLayout && group.some((e) => Objects.solid(e.key)) &&
       (group.some((e) => e.item.kind === 'rod') || run.world.lines.some((o) => o.kind === 'rod'))
     ) {
       const remaining = (k) => run.world[k].filter((o) => !group.some((e) => e.item.id === o.id));
@@ -257,9 +299,22 @@ const Editor = (() => {
     }
     changed(used.size === 1 ? group[0].key : undefined);
   }
+  function family(group) {
+    if (run.sim || !level.free) return group;
+    const ids = new Set(group.map((v) => v.item.id));
+    const expanded = group.slice();
+    for (const g of group) if (g.key === 'lines')
+      for (const id of Hinges.family(run.world.lines, g.item.id)) {
+        if (ids.has(id)) continue;
+        expanded.push({ key: 'lines', item: run.world.lines.find((o) => o.id === id) });
+        ids.add(id);
+      }
+    return expanded;
+  }
+  const align = (group) => run.sim ? group : Hinges.edit(run.world.lines, group);
   function move(group, dx, dy, flip = false) {
-    group = group.map(pose);
-    const next = Objects.transform(group, dx, dy, flip);
+    group = family(group).map(pose);
+    const next = align(Objects.transform(group, dx, dy, flip));
     const issue = placementIssue(next, group);
     if (issue) {
       notice(issue, true);
@@ -329,11 +384,18 @@ const Editor = (() => {
         if (k === 'motors') set('spin', -o.spin);
         break;
       case 'shaft':
-        if (s && k === 'motors') select([o.target]);
+        if (s && k === 'motors') typeof o.target === 'number' ? select([o.target]) : Lab.choose(o.target);
         break;
       case 'lineMode': {
         if (k !== 'lines' || !o) break;
         const mode = role;
+        if (s && (mode === 'joint' || o.parent != null)) {
+          if (run.sim) {
+            notice('연결축은 배치 화면에서 바꿀 수 있습니다.');
+            controls();
+          } else Lab.support(o, mode);
+          break;
+        }
         if (mode === Objects.lineMode(o)) break;
         const next = Objects.withLineMode(s ? Physics.pose(o, run.sim) : o, mode);
         if (armed && next) {
@@ -344,7 +406,6 @@ const Editor = (() => {
           break;
         }
         const issue = !next ? '휘어진 판은 먼저 펴세요.'
-          : Motors.mounted(level, run.world, o.id) ? '모터를 먼저 분리해 주세요.'
           : placementIssue([{ key: k, item: next }]);
         if (issue) {
           notice(issue, true);
@@ -355,6 +416,16 @@ const Editor = (() => {
         apply([{ key: k, item: next }]);
         break;
       }
+      case 'keepLength':
+        if (s && k === 'lines' && o.kind === 'rod') {
+          begin();
+          apply([{ key: k, item: { ...o, keepLength: !o.keepLength } }]);
+          notice(o.keepLength ? '끝을 끌어 길이도 바꿉니다.' : '끝을 끌면 길이는 그대로 두고 회전합니다.');
+        }
+        break;
+      case 'copyGroup':
+        if (level.free && !run.sim && s) Lab.copyGroup(o.id);
+        break;
       case 'again':
         if (s?.key === 'lines') {
           const { e, mu, kind, mass, pivot } = s.item;
@@ -387,7 +458,7 @@ const Editor = (() => {
       case 'copy': {
         if (!group.length || group.some((e) => !keys.includes(e.key))) return false;
         clipboard = structuredClone(
-          group.map((v) => {
+          family(group).map((v) => {
             const o = pose(v);
             const m = run.world.motors.find((m) => m.target === v.item.id);
             if (m) o.drive = m;
@@ -431,7 +502,7 @@ const Editor = (() => {
           apply([{ key: k, item: { ...o, enabled: !o.enabled } }]);
         }
         if (k === 'lines' && s) {
-          if (o.kind === 'rod') DriveEditor.install(o.id, o.pivot ?? 0.5, defaults.motors);
+          if (o.kind === 'rod' || (level.free && !o.bend)) DriveEditor.install(o.id, o.pivot ?? o.lastPivot ?? 0.5, defaults.motors);
           else if (o.bend) set('bend', 0);
         } else if (k === 'lines') arm('pads');
         else if (k === 'pads') command('line');
@@ -461,7 +532,7 @@ const Editor = (() => {
   function set(field, value) {
     const k = key();
     let o = subject();
-    const geometry = ['length', 'angle', 'x', 'y', 'pivot', 'bend'].includes(field);
+    const geometry = ['length', 'angle', 'x', 'y', 'pivot', 'seat', 'bend'].includes(field);
     if (geometry && k === 'lines' && o?.kind === 'rod') o = Physics.pose(o, run.sim);
     if (!o || !Number.isFinite(value)) return;
     const v = round(value);
@@ -495,6 +566,9 @@ const Editor = (() => {
             field === 'y' ? v - (level.plan ? 0 : Physics.radius) - a.y : 0,
           )[0].item,
         );
+      } else if (level.free && o.kind === 'rod') {
+        const angle = field === 'angle' ? v * Math.PI / 180 : Math.atan2(b.y - a.y, b.x - a.x);
+        Object.assign(next, Hinges.shape(o, angle, field === 'length' ? v : delta(a, b)));
       } else {
         const point = atAngle(
           a,
@@ -507,7 +581,7 @@ const Editor = (() => {
     } else {
       if (field === 'power' && o.power) next.lastPower = o.power;
       next[field] =
-        field === 'pivot'
+        field === 'pivot' || field === 'seat'
           ? v / 100
           : field === 'y'
             ? round(v - (level.plan ? 0 : Physics.radius))
@@ -518,9 +592,8 @@ const Editor = (() => {
     }
     // Entering a coordinate relocates the drawing directly. A continuous
     // pointer drag still checks the entire swept region against every ball.
-    const issue =
-      geometry &&
-      placementIssue([{ key: k, item: next }], field === 'x' || field === 'y' ? [] : [{ key: k, item: o }]);
+    const updates = align([{ key: k, item: next }]);
+    const issue = geometry && placementIssue(updates, field === 'x' || field === 'y' ? [] : [{ key: k, item: o }]);
     if (issue) {
       notice(issue, true);
       controls();
@@ -528,7 +601,7 @@ const Editor = (() => {
     }
     if (o[field] === next[field] && !geometry) return;
     if (!input) begin();
-    apply([{ key: k, item: next }]);
+    apply(updates);
   }
   function raw(e) {
     return pin(Plate.pos(e));
@@ -623,6 +696,11 @@ const Editor = (() => {
         return [{ key: k, item: o }];
       }
       if (role === 'pin') {
+        if (o.parent != null) {
+          const parent = run.world.lines.find((q) => q.id === o.parent);
+          o.seat = Motors.ratio(...Objects.ends(parent), p);
+          return [{ key: k, item: o }];
+        }
         const dx = o.x2 - o.x1,
           dy = o.y2 - o.y1;
         const t = ((p.x - o.x1) * dx + (p.y - o.y1) * dy) / (dx * dx + dy * dy);
@@ -633,6 +711,11 @@ const Editor = (() => {
         i = first ? 1 : 2;
       const other = Objects.ends(o)[first ? 1 : 0],
         old = Objects.ends(o)[first ? 0 : 1];
+      if (level.free && o.kind === 'rod') {
+        const pin = o.pivot != null ? Hinges.at(o, o.pivot) : other;
+        p = snap(straight(pin, p, e), e, k, o.id);
+        return [{ key: k, item: Hinges.tip(o, p, first) }];
+      }
       p = snap(straight(other, p, e), e, k, o.id);
       o['x' + i] = p.x;
       o['y' + i] = p.y;
@@ -663,11 +746,17 @@ const Editor = (() => {
   function pasted(p, e) {
     const b = Objects.bounds(clipboard),
       a = snap(p, e, 'copy');
-    return Objects.transform(clipboard, a.x - b.x, a.y - b.y).map(({ key, item, drive }, i) => ({
-      key,
-      drive,
-      item: { ...item, id: run.nextId + i },
-    }));
+    const ids = new Map(clipboard.map((g, i) => [g.item.id, run.nextId + i]));
+    const result = Objects.transform(clipboard, a.x - b.x, a.y - b.y);
+    for (const g of result) {
+      const o = g.item;
+      o.id = ids.get(o.id);
+      if (o.parent != null) {
+        if (ids.has(o.parent)) o.parent = ids.get(o.parent);
+        else g.item = Hinges.release(o);
+      }
+    }
+    return Hinges.edit([], result);
   }
   function gestureObjects(g, p, e) {
     switch (g.type) {
@@ -701,7 +790,7 @@ const Editor = (() => {
       if (commit) deselectAfter();
       return;
     }
-    const group = gestureObjects(g, p, e);
+    const group = align(gestureObjects(g, p, e));
     if (g.chain && delta(...Objects.ends(group[0].item)) < 0.14) {
       if (commit) deselectAfter();
       return;
@@ -725,6 +814,10 @@ const Editor = (() => {
         apply(group);
       } else {
         Plate.ghost(group, !valid);
+        if (level.free && !run.sim && !add && group.some((g) => g.key === 'lines')) {
+          const lines = run.world.lines.map((o) => group.find((g) => g.item.id === o.id)?.item ?? o);
+          Plate.drawMatter(level, { ...run.world, lines });
+        }
         if (!add)
           for (const { item } of group) {
             const original = svg.querySelector('[data-id="' + item.id + '"]');
@@ -735,7 +828,7 @@ const Editor = (() => {
         g.role === 'bend'
           ? '굽힘 ' + (group[0].item.bend || 0) + '°'
           : g.role === 'pin'
-            ? '축 위치 ' + Math.round(group[0].item.pivot * 100) + '%'
+            ? '축 위치 ' + Math.round((group[0].item.seat ?? group[0].item.pivot) * 100) + '%'
             : g.type === 'move' || g.type === 'paste'
               ? group.length > 1
                 ? group.length + '개'
@@ -1158,7 +1251,7 @@ const Editor = (() => {
         return;
       }
       if (!ids.has(id)) select([id]);
-      const group = structuredClone(chosen().map(pose));
+      const group = structuredClone((role ? chosen() : family(chosen())).map(pose));
       if (Objects.stripKey(entry.key)) {
         gestureStart(e, 'strip', { group, role, key: entry.key });
         return;
@@ -1355,6 +1448,7 @@ const Editor = (() => {
   svg.onpointerleave = () => {
     if (!gesture) {
       Plate.clearGuide();
+      if (['joint', 'unhook', 'reroute'].includes(Lab.tool)) Plate.drawMatter();
       pointer = null;
     }
   };
@@ -1383,7 +1477,7 @@ const Editor = (() => {
     { passive: false },
   );
   function placeAt(k, p) {
-    if (k === 'motors') return DriveEditor.draw(p, null, defaults.motors, true);
+    if (k === 'motors') return DriveEditor.draw(p, null, defaults.motors, true, { coordinates: true, altKey: true });
     const rod = k === 'rod';
     if (rod) k = 'lines';
     const group = [create(k, p, null, { altKey: true }, run.nextId)];
@@ -1404,7 +1498,7 @@ const Editor = (() => {
   // the touch at the start: after a fast drag touchend may no longer be
   // cancelable, and the browser may swallow the next tap as a fling stop.
   // This also avoids a synthetic click on a newly revealed inspector.
-  for (const surface of [tray, svg]) {
+  for (const surface of [tray, svg, $('#builders')]) {
     surface.addEventListener('touchstart', (e) => {
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
@@ -1418,6 +1512,8 @@ const Editor = (() => {
   tray.onpointerdown = (e) => {
     const name = toolName(e);
     if (!name || gesture || e.button !== 0) return;
+    if (level.free && !run.sim && name === 'lines' && armed !== 'lines')
+      defaults.lines = Objects.withLineMode(defaults.lines, 'fixed');
     if (Sky.visible && !(name === 'kick' && run.kick)) Sky.detail();
     e.preventDefault();
     tray.setPointerCapture(e.pointerId);

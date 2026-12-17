@@ -1,0 +1,209 @@
+/* Construction tools stay together on the lower edge of the drawing. */
+.lab:has(#labLine:not([hidden])) #tray [data-tool='motor'] { display: none; }
+#context:has(#partBar:not([hidden]), #inspector:not([hidden])) #labQuick { display: none; }
+#labQuick, #labQuick button { display: flex; align-items: center; gap: 6px; }
+#labQuick { gap: clamp(10px, 2vw, 24px); color: #555; font: 500 14px var(--sans); }
+#labQuick button { font: 600 14px var(--sans); color: var(--ink); padding-block: 7px; }
+#labQuick button:hover { color: var(--red); }
+#labQuick #emptyPaper { padding-right: 22px; border-right: 1px solid #bbb; }
+#labQuick svg { width: 16px; height: 16px; }
+#labLine #builders { gap: clamp(8px, 2.45vw, 34px); }
+#partsBook {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 16px var(--sans);
+  padding: 8px 0;
+}
+#partsBook svg { width: 18px; height: 18px; }
+#partsBook:hover,
+#partBar #partRepeat[aria-pressed=true],
+#viaChoices [aria-pressed=true],
+#partsIndex button:hover {
+  color: var(--red);
+  border-color: currentColor;
+}
+#partBar .wordButton, #inspector .wordButton { white-space: nowrap; }
+#partBar b { overflow: hidden; text-overflow: ellipsis; }
+#location .where:has(.endMark:not([hidden])) { gap: 6px; margin: 12px 0; }
+#location .endMark {
+  flex-shrink: 0;
+  min-width: 40px;
+  padding: 6px 2px;
+  font: 700 14px var(--sans);
+}
+#location .endMark[aria-pressed=true] { color: var(--red); border-bottom: 2px solid; }
+#location #spanNote { margin: 6px 0; font: 500 13px/1.5 var(--sans); color: #555; word-break: keep-all; }
+@media (max-width: 360px) {
+  #location .where:has(.endMark:not([hidden])) input { width: 16vw !important; }
+  #location .where:has(.endMark:not([hidden])) label { font-size: 12px; }
+}
+#partBar span { overflow-wrap: anywhere; word-break: keep-all; }
+#partBar #partBack { flex-shrink: 0; }
+#inspector:has(#lineAxis:not([hidden])) { gap: 9px; }
+#plate #diagram [data-knot] { cursor: crosshair; }
+#diagram [data-copy-guide], #diagram [data-copy-guide] * { pointer-events: none !important; }
+#threadSheet, #partsSheet {
+  width: min(520px, 94vw);
+  font: 500 15px/1.45 var(--sans);
+}
+#threadForm input {
+  width: 65px;
+  font: 17px var(--serif);
+  color: var(--ink);
+  border-bottom: 1px solid #555;
+  text-align: center;
+  border-radius: 0;
+  padding: 5px 0;
+}
+#threadForm input::-webkit-inner-spin-button { appearance: none; }
+#threadForm label, .cordEnd, .lengthRow, .connectionFoot, #viaChoices, #viaOrder {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#threadForm label { white-space: nowrap; }
+.cordEnd, .lengthRow { justify-content: space-between; padding: 12px 0; }
+#threadForm .lengthRow { gap: 6px; flex-wrap: wrap; }
+#threadForm #lengthNote { margin-top: 8px; }
+#threadForm #tieMode { padding-left: 0; font-size: inherit; }
+.cordEnd select { width: 155px; }
+#threadVia, .lengthRow { border-block: 1px solid #aaa; }
+#threadVia { padding: 13px 0; }
+#threadForm p, #partsIndex p {
+  font: 400 14px/1.6 var(--sans);
+  margin: 0 0 8px;
+  word-break: keep-all;
+  color: #555;
+}
+#viaChoices, #viaOrder { flex-wrap: wrap; }
+#viaOrder:not(:empty) { margin-top: 12px; }
+#viaOrder label { gap: 5px; font-size: 14px; }
+#viaOrder select { font-size: 13px; }
+#threadForm #threadError { color: var(--red); margin: 8px 0; }
+.connectionFoot { margin-top: 16px; justify-content: space-between; }
+.connectionFoot button { font: 600 15px var(--sans); padding: 11px 16px; }
+.connectionFoot button:not(.solid) { padding-left: 0; }
+#partsIndex { border-bottom: 1px solid #333; font-variant-numeric: tabular-nums; }
+#partsIndex button, #partsIndex .measurement {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border-top: 1px solid #bbb;
+  padding: 11px 0;
+}
+#partsIndex b { flex-shrink: 0; font-weight: 700; }
+#partsIndex small { text-align: right; font-size: 14px; word-break: keep-all; }
+#partsIndex .measurement small span { display: block; }
+#partsIndex button:hover small { text-decoration: underline; text-underline-offset: 3px; }
+#partsIndex button:focus-visible { outline: 2px solid var(--red); }
+@media (max-width: 1100px) {
+  #inspector:has(#lineAxis:not([hidden])) #hint { display: none; }
+  #labLine #builders { gap: clamp(7px, 1.5vw, 20px); }
+  #partBar:has(#partMotor) { gap: 7px; }
+  #partBar:has(#partMotor) .wordButton { padding-inline: 5px; }
+}
+@media (max-width: 1000px) and (min-height: 571px), (max-width: 1000px) and (orientation: portrait) {
+  #context #labQuick { position: absolute; inset: 0 0 auto; height: 31px; justify-content: center; }
+  #bench:has(#labQuick:not([hidden])) #tray { align-self: end; height: 49px; }
+  #bench:has(#labQuick:not([hidden])) #tray button { height: 49px; gap: 2px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #labQuick { gap: 10px; }
+  #labQuick button, #labQuick span { font-size: 12px; }
+}
+@media (max-width: 900px) {
+  #labHead .labActions { gap: 11px; }
+  #labHead .labActions button { white-space: nowrap; font-size: 14px; }
+  #labLine #builders { gap: 4px; }
+  #inspector:has(#lineAxis:not([hidden])) { gap: 5px; }
+  #inspector .wordButton { padding: 5px; font-size: 13px; }
+  #partBar:has(#partMotor) b { max-width: 100px; }
+}
+@media (max-width: 670px) and (orientation: portrait) {
+  #labLine #builders { gap: 0; }
+  #labLine #builders button { min-width: 0; width: 16.66%; }
+  #labHead .labActions { gap: 10px; }
+  #labHead .labActions button { font-size: 13px; }
+  #labHead #watch select { max-width: 92px; }
+  #workbench #inspector:has(#lineAxis:not([hidden])),
+  #workbench #inspector:has(#motorOff:not([hidden])) {
+    grid-template-columns: auto auto 1fr auto auto auto;
+    gap: 0 5px;
+  }
+  #lineAxis, #motorOff { grid-area: 1/4; }
+  #inspector:has(#lineAxis:not([hidden])) #toggle,
+  #inspector:has(#motorOff:not([hidden])) #toggle { grid-area: 1/5; }
+  #inspector:has(#lineAxis:not([hidden])) #objectActions,
+  #inspector:has(#motorOff:not([hidden])) #objectActions { grid-area: 1/6; }
+  #inspector:has(#lineTie:not([hidden])) #strength { grid-area: 2/1/3/6; }
+  #lineTie { grid-area: 2/6; }
+  #inspector:has(#motorOff:not([hidden])) #strength,
+  #inspector:has(#lineTie[hidden]) #strength { grid-area: 2/1/3/-1; }
+  #workbench #partBar { max-width: 100%; gap: 2px 7px; }
+  #workbench #partBar span { line-height: 1.4; }
+}
+@media (max-width: 475px) {
+  #labQuick span { display: none; }
+  #labQuick button { font-size: 13px; }
+  #labQuick #emptyPaper { padding-right: 10px; }
+  #labHead .labActions { gap: 9px; }
+  #labHead #labData { font-size: 11px; }
+  #labHead { gap: 4px; }
+  #workbench #inspector:has(#lineAxis:not([hidden])) .wordButton,
+  #workbench #inspector:has(#motorOff:not([hidden])) .wordButton {
+    padding: 6px 5px;
+    font-size: 12px;
+  }
+  #workbench #inspector:has(#lineAxis:not([hidden])) #mirror,
+  #workbench #inspector:has(#motorOff:not([hidden])) #remove { display: none; }
+  #threadSheet, #partsSheet { padding: 20px 14px; font-size: 14px; }
+  .cordEnd select { width: min(35vw, 132px); }
+  #threadForm label { gap: 4px; }
+  #threadForm input { width: 51px; }
+  #partsIndex small { font-size: 13px; }
+}
+@media (max-width: 380px) {
+  #workbench #inspector:has(#lineAxis:not([hidden])) #duplicate { display: none; }
+  #labHead .labActions { gap: 7px; }
+  #labHead .labActions button { font-size: 12px; }
+  #workbench #partBar { gap: 1px 4px; }
+  #workbench #partBar .wordButton { padding: 6px 4px; font-size: 12px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #workbench .wordButton, #workbench #partBar .wordButton { font-size: 11px; padding: 4px; }
+  #workbench #inspector:has(#lineAxis:not([hidden])) #duplicate,
+  #workbench #inspector:has(#motorOff:not([hidden])) #remove { display: none; }
+  #workbench #partBar:has(#partMotor) b { display: none; }
+  #labLine #builders { gap: 4px; }
+}
+
+#historyPlot { margin: 8px 0 6px; border-block: 1px solid #999; }
+.plotHead, .plotReadout { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plotHead { padding: 6px 0; }
+#historyPlot select { padding-left: 0; font-size: 14px; }
+#measureQuantity { color: var(--red); max-width: 100%; }
+#measureCompare { flex-shrink: 0; max-width: 42%; }
+#measurePlot { width: 100%; display: block; touch-action: none; cursor: crosshair; user-select: none; }
+#measurePlot:focus:not(:focus-visible) { outline: none; }
+#measurePlot:focus-visible { outline: 1px solid var(--red); }
+.lab button, .labPaper button { -webkit-tap-highlight-color: transparent; }
+.lab button:not(:disabled):active, .labPaper button:not(:disabled):active { opacity: .72; }
+#measurePlot text { font: 15px var(--serif); fill: #333; }
+.plotReadout { padding: 4px 0 8px; font: 500 15px var(--sans); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+#plotFirst { color: var(--red); }
+#plotNow { color: #333; }
+#plotFirst::before, #plotSecond::before {
+  content: ''; display: inline-block; width: 16px; border-top: 2px solid currentColor;
+  margin-right: 6px; vertical-align: middle;
+}
+#plotSecond::before { border-top-style: dashed; }
+@media (max-width: 490px) {
+  #historyPlot select, .plotReadout { font-size: 13px; }
+  #measurePlot text { font-size: 16px; }
+  .plotReadout { gap: 4px; }
+  #plotFirst::before, #plotSecond::before { width: 10px; margin-right: 4px; }
+}

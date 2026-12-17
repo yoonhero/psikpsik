@@ -172,6 +172,7 @@ const Inspector = (() => {
     }
     if (key === 'lines' && o.kind === 'rod') {
       if (o.pivot != null) add('pivot', '축 위치', o.pivot * 100, 0, 100, 1, '%');
+      if (o.parent != null) add('seat', Connections.name(o.parent) + '에 연결', o.seat * 100, 0, 100, 1, '%');
       add('e', '반발', o.e, 0, 1, 0.01, '');
     }
     if (Objects.solid(key)) add('mu', '마찰', o.mu ?? 0, 0, 1.5, 0.01, '');
@@ -187,7 +188,7 @@ const Inspector = (() => {
       add('from', '시작', o.a / 10, Math.max(-limit, lo / 10), Math.min(limit, hi / 10 - 0.1), 0.1, 'm');
       add('length', '길이', (o.b - o.a) / 10, 0.1, Math.min(500, (hi - lo) / 10), 0.1, 'm');
     }
-    if (placed && ['fans', 'magnets', 'springs', 'lines'].includes(key)) {
+    if (placed && o.parent == null && ['fans', 'magnets', 'springs', 'lines'].includes(key)) {
       const a = key === 'lines' ? { x: o.x1, y: o.y1 } : o;
       const globe = Orbit.system(level, Physics.radius);
       const limit = globe ? Orbit.maxCoordinate : 1e6;
@@ -208,9 +209,12 @@ const Inspector = (() => {
     const extra = [];
     if (key === 'motors') {
       extra.push(['reverse', '방향 반전', 'mirror']);
-      if (placed && typeof o.target === 'number') extra.push(['shaft', '막대 선택', 'edit']);
+      if (placed && (typeof o.target === 'number' || (level.free && !run.sim))) extra.push(['shaft', '막대 선택', 'edit']);
     }
     if (key === 'lines' && o?.kind === 'rod' && count === 1) {
+      if (level.free && !run.sim) extra.push(['keepLength', o.keepLength ? '길이 고정 풀기' : '끌 때 길이 고정', 'edit']);
+      if (level.free && !run.sim && Rigging.cluster(level, run.world, o.id).size > 1)
+        extra.push(['copyGroup', '연결된 장치 함께 복제', 'copy']);
       extra.push(['again', '같은 막대 그리기', 'plus']);
       extra.push(['flip', '좌우 반전', 'mirror']);
       return extra;
@@ -228,21 +232,31 @@ const Inspector = (() => {
   function update({ key, o, placed, count, tip, stamping }) {
     const group = count > 1;
     const cfg = controlsFor(key, o);
-    const id = [key, o?.id, count, cfg?.field, o?.pivot != null].join(':');
+    const id = [key, o?.id, count, cfg?.field, o?.pivot != null, o?.parent, o?.keepLength, !!run.sim].join(':');
     if (id !== detailID) {
       close();
       detailID = id;
     }
     history();
-    for (const button of tray.children)
-      button.setAttribute('aria-pressed', !!cfg && button.dataset.tool === cfg.art);
+    for (const button of tray.children) {
+      const sheet = level.free && !run.sim && button.dataset.tool === 'pad';
+      if (button.dataset.tool === 'pad') {
+        button.querySelector('span').textContent = sheet ? '고무판' : toolList.lines.name;
+        button.title = sheet ? '고무판 그리기' : toolList.lines.tip;
+      }
+      button.setAttribute('aria-pressed', !!cfg && button.dataset.tool === cfg.art && !(sheet && o?.kind === 'rod'));
+    }
     $('#inspector').hidden = !key && !group && !stamping;
     if ($('#inspector').hidden) return;
     const mode = $('#lineMode');
     mode.hidden = key !== 'lines' || group || stamping;
     $('#selectionName').hidden = !mode.hidden;
     if (!mode.hidden) {
-      mode.value = Objects.lineMode(o);
+      const joint = mode.querySelector('[value=joint]');
+      joint.hidden = o.parent == null && (!placed || !level.free || !!run.sim ||
+        !run.world.lines.some((p) => p.id !== o.id && p.kind === 'rod'));
+      mode.value = o.parent != null ? 'joint' : Objects.lineMode(o);
+      joint.textContent = o.parent != null ? '연결 막대' : '막대에 연결';
       mode.title = o.bend ? '휘어진 판은 먼저 펴세요.' : '판과 막대의 고정 방식';
       for (const option of mode.options)
         option.disabled = !!o.bend && option.value !== 'fixed';
@@ -288,13 +302,25 @@ const Inspector = (() => {
     else if (key === 'fans' && placed) caption = o.power ? '끄기' : '켜기';
     else if (key === 'lines') {
       if (!placed && level.n === 2 && !level.plan && o.kind !== 'rod') caption = '지면 코팅';
-      else if (placed && o?.kind === 'rod')
-        caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '모터 연결';
+      else if (placed && (o?.kind === 'rod' || (level.free && !o.bend)))
+        caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '모터 달기';
       else if (o?.bend) caption = '펴기';
     } else if (key === 'pads' && !placed) caption = '판 그리기';
     toggle.hidden = stamping || group || !caption;
     toggle.textContent = caption;
     toggle.title = title || caption;
+    const line = placed && !mode.hidden && !o.bend && (level.free || o.kind === 'rod');
+    const axle = $('#lineAxis');
+    axle.hidden = !line;
+    if (line) {
+      const drive = run.world.motors.some((m) => m.target === o.id);
+      axle.textContent = drive ? '축도 떼기' : o.pivot == null ? '축 달기' : '축 풀기';
+      axle.title = drive ? '모터와 회전축 함께 떼기' : o.pivot == null ? '회전축을 달고 끌어서 이동' : '회전축 풀기';
+      if (o.parent != null) axle.textContent = axle.title = '연결 풀기';
+      if (o.pivot == null) toggle.title = '축과 모터를 함께 달기';
+    }
+    $('#lineTie').hidden = !line || !level.free || !!run.sim;
+    $('#motorOff').hidden = !placed || group || stamping || key !== 'motors';
     const canCopy = placed && (group || Objects.keys.includes(key)) && !stamping;
     $('#duplicate').hidden = $('#mirror').hidden = !canCopy;
     $('#remove').hidden = !placed || stamping;
@@ -384,6 +410,9 @@ const Inspector = (() => {
     Editor.controls();
   };
   $('#lineMode').onchange = (e) => Editor.command('lineMode', e.target.value);
+  $('#lineAxis').onclick = () => Editor.command('lineMode', Editor.selected.pivot == null ? 'pivot' : 'free');
+  $('#lineTie').onclick = () => Lab.tieFrom(Editor.selected);
+  $('#motorOff').onclick = () => DriveEditor.detach(Editor.selected);
   $('#toggle').onclick = () => Editor.command('toggle');
   $('#doneTool').onclick = () => Editor.deselect();
   $('#duplicate').onclick = () => Editor.command('copy');

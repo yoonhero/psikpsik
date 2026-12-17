@@ -142,8 +142,10 @@ function submit() {
     run = Experiment.replay(level, run.retainedPaper);
     return film();
   }
-  if (!Physics.clearance(level, run.world.lines, run.world.springs)) {
-    Editor.notice('출발할 때 막대가 다른 물체와 겹칩니다.', true);
+  const issue = level.free ? Physics.layoutError(level, run.world)
+    : !Physics.clearance(level, run.world.lines, run.world.springs) && '출발할 때 막대가 다른 물체와 겹칩니다.';
+  if (issue) {
+    Editor.notice(issue, true);
     return;
   }
   if (!run.playable) return;
@@ -189,6 +191,10 @@ function revise(world, { keep = false, fromHere = false } = {}) {
     next.kick = run.kick;
     for (const k of ['lines', 'springs']) next.world[k] = next.world[k].filter((o) => !next.blocked(k, o));
     Motors.prune(Assembly.design(level), next.world);
+    if (level.free) {
+      Rigging.prune(level, next.world);
+      next.restoreDrawingHistory(run);
+    }
   }
   const points = (s) => run.coordinates(s);
   const path = run.trace;
@@ -385,6 +391,14 @@ function updateTransport() {
   if (measurement && !s.done)
     reading =
       (watching ? decimal(measurement.speed) + ' rad/s · ' : '') + decimal(measurement.torque) + ' N·m';
+  if (level.free && !s.done && Lab.probe && !(selected && measurement)) {
+    const [main, extra] = Parts.gauge(Lab.probe, s);
+    textValue($('#meter'), main);
+    reading = extra;
+  } else if (level.free && !s.done && watching && !measurement && !source) {
+    const j = level.links.find((j) => j.kind === 'rope' && (j.a === watching.id || j.b === watching.id));
+    if (j && s.cords?.[j.id]) reading = Parts.tension(s.cords[j.id]);
+  }
   textValue($('#reading'), reading);
   if (s.sky && (s.sky.ink || s.sky.id === watching?.id || s.done)) {
     const [speed, info] = Sky.read(s);

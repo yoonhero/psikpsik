@@ -95,10 +95,11 @@ const Workspace = (() => {
     const before = run.snapshot();
     const layout = structuredClone(entry.world);
     const conflict = level.free
-      ? !Physics.canStart(entry.level, layout)
-      : ['lines', 'springs'].some((k) => layout[k].some((o) => run.blocked(k, o)));
+      ? Physics.layoutError(entry.level, layout)
+      : ['lines', 'springs'].some((k) => layout[k].some((o) => run.blocked(k, o))) &&
+        '공과 겹칩니다. 다른 시점에서 불러오세요.';
     if (conflict) {
-      Editor.notice('공과 겹칩니다. 다른 시점에서 불러오세요.', true);
+      Editor.notice(conflict, true);
       return;
     }
     if (run.sim) {
@@ -146,7 +147,8 @@ const Workspace = (() => {
       use.textContent = entry.name;
       use.title = '불러오기';
       total.textContent = level.free
-        ? '공 ' + entry.level.balls.length + ' · 연결 ' + entry.level.links.length
+        ? '공 ' + entry.level.balls.length + ' · 연결 ' + entry.level.links.length +
+          (entry.level.wheels?.length ? ' · 도르래 ' + entry.level.wheels.length : '')
         : Objects.list(entry.world).length + (entry.kick ? 1 : 0) + '개';
       use.onclick = () => loadEntry(entry);
       icon(erase, 'trash', '저장한 배치 삭제');
@@ -191,6 +193,7 @@ const Workspace = (() => {
         // Old drawings with the flat-ground option off included the Moon.
         if (entry.level?.free) {
           const l = entry.level;
+          l.wheels ??= [];
           if (l.flat == null || l.plan || l.moon || !l.g) l.flat = true;
           l.withMoon ??= !l.flat;
           l.earthX ??= l.balls[0]?.x ?? 0;
@@ -213,8 +216,9 @@ const Workspace = (() => {
     const field = $('#drawingName');
     const world = structuredClone(run.world);
 
-    if (!Physics.canStart(level, world) || !Physics.clearance(level, world.lines, world.springs)) {
-      $('#saveMessage').textContent = '출발할 때 공이나 막대와 겹치는 장치를 옮긴 뒤 저장해 주세요.';
+    const reason = Physics.layoutError(Assembly.design(level), world);
+    if (reason) {
+      $('#saveMessage').textContent = reason;
       return;
     }
     entries.unshift({
@@ -432,6 +436,7 @@ const Workspace = (() => {
     if (e.repeat) return;
     if (k === 'delete' || k === 'backspace') {
       e.preventDefault();
+      if (Lab.tool && (Lab.start || Lab.route.length)) return Lab.rewind();
       Editor.command('remove');
       return;
     }
@@ -479,6 +484,7 @@ const Workspace = (() => {
   return {
     reset,
     close,
+    loadEntry,
     leave,
     returnLink,
     history,

@@ -153,7 +153,7 @@ const Plate = (() => {
       force.id = 'fieldForceB';
       svg.querySelector('#fieldForce').after(force);
     }
-    const ink = { svg, X, Y, scale, R, ground, line, label, move, dot, mode, handle };
+    const ink = { svg, X, Y, scale, R, ground, line, label, move, dot, mode, handle, stringPath };
     renderApparatus = level.free ? drawLab(level, ink) : drawApparatus(level, ink);
     const plane = svg.querySelector('#plane');
     function placePlane() {
@@ -200,7 +200,10 @@ const Plate = (() => {
     if (level.free && (width <= 670 || height > width * 0.56)) {
       const rigs = Objects.keys.flatMap((key) => world[key].map((item) => ({ key, item })));
       if (rigs.length) {
-        const local = [...level.balls, ...level.pins].filter((p) => !origin || delta(origin, p) < 22);
+        const wheels = Assembly.wheels(level, world);
+        const local = [...level.balls, ...level.pins, ...wheels].filter((p) => !origin || delta(origin, p) < 22);
+        for (const w of wheels)
+          if (local.includes(w)) local.push({ x: w.x, y: w.y + 1.5 * w.r });
         const b = Objects.bounds([...rigs, ...local.map((item) => ({ key: 'node', item }))]);
         const unit = svg.getScreenCTM().a * scale;
         const z = Math.min(2.1, width / ((b.x2 - b.x1 + 3) * unit), height / ((b.y2 - b.y1 + 3.6) * unit));
@@ -217,11 +220,8 @@ const Plate = (() => {
         const ramp = Mechanics.slope(level, Physics.radius);
         points.push(ramp, { x: ramp.end, y: 0 });
       }
-      for (const j of level.links)
-        if (j.kind === 'pulley') {
-          const w = Assembly.wheel(level, j);
-          if (delta(origin, w) < 22) points.push({ x: w.x, y: w.y + 1.5 * w.r }, { x: w.x, y: 0 });
-        }
+      for (const w of Assembly.wheels(level, world))
+        if (delta(origin, w) < 22) points.push({ x: w.x, y: w.y + 1.5 * w.r }, { x: w.x, y: 0 });
       const xs = points.map((p) => p.x),
         ys = points.map((p) => p.y);
       const left = Math.min(...xs),
@@ -247,25 +247,52 @@ const Plate = (() => {
     if (x !== 460 || y !== 192 || z !== 1) camera.centerAt(x, y, z);
     camera.atHome = true;
   }
-  function drawMatter(sheet = level) {
+  function drawMatter(sheet = level, layout = world) {
     if (level.free && mode === 'edit') {
-      renderApparatus(null, sheet);
+      sheet = Hinges.preview(sheet, layout);
+      renderApparatus(null, sheet, layout);
       cast(sheet.balls, null, sheet);
       if (world.fans.length) for (const update of moving) update(null, sheet);
     }
   }
-  function buildGuide(kind, p, a) {
+  function stringPath(path, wheels, slack = 0) {
+    const { spans, active, turns } = path;
+    const xy = (p) => X(p.x) + ' ' + Y(p.y);
+    const free = spans.reduce((n, s) => n + s.length, 0);
+    let d = 'M' + xy(spans[0].a);
+    for (const [i, span] of spans.entries()) {
+      if (i) {
+        const index = active[i - 1], w = wheels[index], r = w.r * scale;
+        if (turns[index] > 0)
+          d += 'A' + r + ' ' + r + ' 0 ' + +(turns[index] > Math.PI) + ' ' + +(w.side < 0) + ' ' + xy(span.a);
+      }
+      // Sag is illustrative for a massless slack rope. Under load the ink
+      // runs along precisely the straight tangents used by the solver.
+      const extra = free ? slack * span.length / free : slack;
+      if (extra * scale > 0.04) {
+        const bend = scale * Math.sqrt(extra * (2 * span.length + extra));
+        const mid = Assembly.between(span.a, span.b, 0.5);
+        const dx = Math.abs(span.u) < 0.16 ? Math.min(36, bend * 0.68) : 0;
+        d += 'Q' + (X(mid.x) + dx) + ' ' + (Y(mid.y) + bend * 0.89) + ' ' + xy(span.b);
+      } else d += 'L' + xy(span.b);
+    }
+    return d;
+  }
+  function buildGuide(kind, p, a, via = []) {
     let art = '';
     if (p) {
       const x = X(p.x),
         y = Y(p.y);
-      if (a)
-        art += line(
-          `M${X(a.x)} ${Y(a.y)}L${x} ${y}`,
-          kind === 'rod' ? 3 : 1.6,
-          'style="stroke:var(--red)" stroke-dasharray="6 4"',
-        );
-      const r = kind === 'ball' ? R : kind === 'pin' ? 9 : kind === 'pulley' && !p.id ? 1.5 * scale : R + 5;
+      if (a) {
+        let thread = 'M' + [a, ...via, p].map((q) => X(q.x) + ' ' + Y(q.y)).join('L');
+        if (via.length && delta(a, via[0]) > via[0].r && delta(p, via.at(-1)) > via.at(-1).r) {
+          const wheels = Rigging.orient(a, p, via);
+          thread = stringPath(Rigging.path(a, p, wheels), wheels);
+        }
+        art += line(thread, kind === 'rod' ? 3 : 2, 'style="stroke:var(--red)" stroke-dasharray="6 4"');
+      }
+      const r = p.r ? p.r * scale + 4 : kind === 'ball' ? R : kind === 'pulley' && !p.id ? 0.75 * scale :
+        p.m ? R + 5 : 9;
       art += move(
         x,
         y,
@@ -279,6 +306,14 @@ const Plate = (() => {
       x = X(p.x),
       y = Y(p.y);
     return x > left + R && x < right - R && y > top + R && y < bottom - R;
+  }
+  function alignment(lines) {
+    const root = svg.querySelector('#guides');
+    root.querySelector('[data-align]')?.remove();
+    if (!lines.length) return;
+    const art = lines.map(({ a, b }) => line('M' + X(a.x) + ' ' + Y(a.y) + 'L' + X(b.x) + ' ' + Y(b.y),
+      1.5, 'stroke-dasharray="3 4" style="stroke:var(--red)"')).join('');
+    root.insertAdjacentHTML('afterbegin', '<g data-align pointer-events="none">' + art + '</g>');
   }
   function paperPoint(p) {
     return { x: paperX(p.x), y: paperY(p.y) };
@@ -547,8 +582,10 @@ const Plate = (() => {
     if (d.kind === 'rod' && d.pivot != null) {
       const x = a + (c - a) * d.pivot,
         y = b + (e - b) * d.pivot;
-      const pin =
-        '<circle r="9" fill="white" stroke="#161616" stroke-width="1.7"/><circle r="3.7" fill="#161616"/>';
+      const pin = d.parent != null
+        ? '<title>두 막대 사이의 연결축</title><circle r="11" fill="white" stroke="#161616" stroke-width="1.9"/>' +
+          '<circle r="6.6" fill="none" stroke="#161616" stroke-width="1.4"/><circle r="2.5" fill="#161616"/>'
+        : '<circle r="9" fill="white" stroke="#161616" stroke-width="1.7"/><circle r="3.7" fill="#161616"/>';
       art += move(x, y, pin);
       if (selected)
         art += `<g data-handle="pin" transform="translate(${x} ${y})"><title>막대 위에서 축 이동</title><circle r="18" fill="transparent"/><circle r="14.5" fill="none" stroke="var(--red)" stroke-width="2"/></g>`;
@@ -647,7 +684,12 @@ const Plate = (() => {
       node.setAttribute('display', p ? 'inline' : 'none');
       if (!p) return;
       node.setAttribute('transform', `translate(${X(p.x)} ${Y(p.y)})`);
+      const arm = world.lines.find((o) => o.id === m.target && o.parent != null);
       moving.push((state) => {
+        if (arm) {
+          const hub = Hinges.at(Physics.pose(arm, state), arm.pivot);
+          node.setAttribute('transform', `translate(${X(hub.x)} ${Y(hub.y)})`);
+        }
         const turn = state?.motors[m.id]?.turn ?? 0;
         spindle.setAttribute('transform', `rotate(${fmt((-turn * 180) / Math.PI)})`);
       });
@@ -1102,6 +1144,28 @@ const Plate = (() => {
       : '';
     svg.querySelector('#lastPath').setAttribute('d', d);
   }
+  function copyGuide(parts, dx, dy, invalid) {
+    const root = svg.querySelector('#ghost');
+    let group = root.querySelector('[data-copy-guide]');
+    if (!group) {
+      group = document.createElementNS(svg.namespaceURI, 'g');
+      group.setAttribute('data-copy-guide', '');
+      const source = '#rigging > [data-part], #devices > [data-id], #board > [data-ball]';
+      for (const node of svg.querySelectorAll(source)) {
+        const id = node.dataset.part ?? +node.dataset.id;
+        if (!parts.has(id)) continue;
+        const copy = node.cloneNode(true);
+        for (const item of [copy, ...copy.querySelectorAll('*')]) {
+          item.removeAttribute('id');
+          for (const key of Object.keys(item.dataset)) delete item.dataset[key];
+        }
+        group.append(copy);
+      }
+      root.replaceChildren(group);
+    }
+    group.setAttribute('transform', 'translate(' + dx * scale + ' ' + -dy * scale + ')');
+    group.setAttribute('opacity', invalid ? '0.45' : '1');
+  }
   function ghost(items = [], invalid = false) {
     const root = svg.querySelector('#ghost');
     if (!items.length) {
@@ -1194,7 +1258,17 @@ const Plate = (() => {
     out.style.left = clamp(x - out.offsetWidth / 2, 4, b.width - out.offsetWidth - 4) + 'px';
     out.style.top = clamp(y < dy ? y + 24 : y - dy, 4, b.height - 32) + 'px';
   }
+  const shifting = new Set();
+  function shiftDevices(ids, dx, dy) {
+    for (const node of svg.querySelectorAll('#devices > [data-id]')) {
+      if (!ids.has(+node.dataset.id)) continue;
+      shifting.add(node);
+      node.style.transform = 'translate(' + dx * scale + 'px,' + -dy * scale + 'px)';
+    }
+  }
   function clearGuide() {
+    for (const node of shifting) node.style.removeProperty('transform');
+    shifting.clear();
     ghost();
     guide();
     note();
@@ -1226,7 +1300,10 @@ const Plate = (() => {
     homePose,
     fieldVector,
     drawMatter,
+    shiftDevices,
+    copyGuide,
     buildGuide,
+    alignment,
     visible,
     paperPoint,
     localPoint,

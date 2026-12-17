@@ -133,7 +133,12 @@ const Granular = (() => {
       const screens = Occlusion.screens(level, world, state, points);
       for (const b of screens.balls) {
         b.item = set.byId.get(b.owner);
-        if (b.item && !b.item.body.isStatic()) b.body = b.item.body;
+        // The wheel is massless. Its carrier receives the normal impulse
+        // at the actual contact point, including the lever arm to the hub.
+        const id = b.owner?.rod;
+        const body = typeof id === 'number' ? devices.lines.get(id)?.base
+          : id ? rods.get(Assembly.get(level, id)) : b.item?.body;
+        if (body && !body.isStatic()) b.body = body;
       }
       for (const e of screens.edges) {
         const o = e.owner;

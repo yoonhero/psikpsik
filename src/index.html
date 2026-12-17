@@ -59,8 +59,9 @@
       <div id="labHead" hidden>
         <div><h2>자유 실험</h2><span id="labData"></span></div>
         <div class="labActions">
+        <button id="partsBook" aria-haspopup="dialog"><i data-icon="list"></i><span>조립 목록</span></button>
         <button id="labImport"><i data-icon="map"></i><span>문항 불러오기</span></button>
-        <label id="watch" hidden>관찰 <select id="watchBall" aria-label="관찰할 공"></select></label>
+        <label id="watch" hidden>관찰 <select id="watchBall" aria-label="관찰할 물체나 실"></select></label>
         <button id="labParams"><i data-icon="controls"></i> 실험 조건</button></div>
       </div>
       <div id="bench">
@@ -104,6 +105,12 @@
           </div>
         </div>
         <div id="context">
+          <div id="labQuick" hidden>
+            <button type="button" id="emptyPaper"><i data-icon="plus"></i>빈 도판</button>
+            <span>조립 예제</span>
+            <button type="button" data-sample="지레와 도르래">지레와 도르래</button>
+            <button type="button" data-sample="움직도르래">움직도르래</button>
+          </div>
           <div id="partBar" hidden></div>
           <div id="inspector" hidden>
             <button id="doneTool" title="선택 해제 (Esc)" aria-label="선택 해제" data-icon="back"></button>
@@ -112,6 +119,7 @@
               <option value="fixed">고정 고무판</option>
               <option value="free">자유 막대</option>
               <option value="pivot">회전 막대</option>
+              <option value="joint">막대에 연결</option>
             </select>
             <span id="hint"></span>
             <div id="strength">
@@ -119,7 +127,10 @@
               <input type="range" id="power">
               <label id="amount"><input type="number" id="powerValue" inputmode="decimal" aria-label="세기 입력"><span id="powerUnit"></span></label>
             </div>
+            <button id="lineAxis" class="wordButton" hidden>축 달기</button>
             <button id="toggle" class="wordButton"></button>
+            <button id="lineTie" class="wordButton" hidden>실 묶기</button>
+            <button id="motorOff" class="wordButton" hidden>모터 떼기</button>
             <div id="objectActions">
               <button id="detail" data-icon="controls" aria-label="세부 조정" title="세부 조정" aria-expanded="false"></button>
               <button id="duplicate" data-icon="copy" aria-label="복제" title="복제 (⌘/Ctrl D)"></button>
@@ -517,13 +528,16 @@
   <h2>응시 요령</h2>
   <p id="rulesExam"><b>시험 시작</b>에서 아무 문제나 고르세요. 보기에 표시하거나, 답을 직접 쓰거나, 먼저 실험해도 됩니다. 시험지 위에 원하는 장치를 그리고 재생 도중에도 바꿔 보세요. 정석이는 지문대로 풉니다. 실측값에 더 가까운 쪽이 이기고, 둘 다 맞혀도 통과입니다.<br><br>실험이 끝나면 <b>정석이 반응 보기</b>를 눌러 보세요. 대답은 채점에 영향을 주지 않아요. 문제 번호를 누르면 다른 문제를 고를 수 있습니다. 정해진 도구로 푸는 조건 퍼즐과 사진부, 11번 출제는 <b>별책 부록</b>에 있습니다.</p>
   <div id="rulesLab" hidden>
-    <p><b>문항 불러오기</b>에서 시험지 그림이나 빈 도판을 고르세요. 공을 누르면 질량과 속력을 바꿀 수 있고, 빨간 화살표 끝을 끌면 방향과 속력이 함께 바뀝니다.</p>
+    <p><b>빈 도판</b>에서 시작하거나 <b>지레와 도르래</b>를 열어 보세요. <b>조립 목록</b>에서 겹친 부품도 고를 수 있습니다. 같은 도구를 여러 번 쓰려면 <b>연속</b>을 켜세요.</p>
+    <p><b>막대</b>로 빈 곳 두 점을 잇고 <b>회전축</b>으로 돌릴 지점을 찍으세요. 막대 위에서 새 막대를 그리면 그 지점에 연결축이 생깁니다. <b>모터</b>를 축에 끌어 놓고 목표 속도와 최대 토크를 바꿔 보세요.</p>
+    <p><b>공</b>을 막대 위에 놓으면 추로 붙습니다. 막대를 돌릴 때 축은 제자리에 머뭅니다. <b>세부 조정 → 끌 때 길이 고정</b>을 켜면 끝을 끌어 각도만 바꿀 수 있습니다.</p>
+    <p><b>도르래</b>를 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실</b>을 고르고 공 → 도르래 → 막대 순으로 누르세요. 도르래 여러 개를 거쳐도 됩니다. 빈 곳에 끝을 묶으면 고정점이 생깁니다.</p>
+    <p>실을 끌면 연결된 장치가 함께 움직입니다. 실을 누른 뒤 빨간 매듭을 끌어 다시 묶거나 도르래에 거세요. <b>연결 편집</b>에서 위치와 길이를 숫자로 정할 수 있습니다. <b>측정표</b>에서는 그래프를 끌어 시간을 옮기고 측정값을 저장할 수 있습니다.</p>
+    <p><b>공</b>의 빨간 화살표 끝을 끌면 출발 방향과 속력이 바뀝니다. 공끼리 <b>막대</b>로 이으면 양 끝의 공에만 질량이 있는 연결봉이 됩니다. 고무판과 막대는 선택 후 고정 방식을 바꿀 수 있습니다. 휘어진 판은 먼저 펴세요.</p>
     <p><b>실험 조건 → 중력 모형</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
     <p><b>보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다.</p>
     <p><b>보관함 → 블랙홀 형성</b>에서 별이나 빛이 수축하는 과정을 살펴보세요. <b>크기 비교</b>를 누르면 도판의 공과 지구에 대해 각각 얼마나 작은 반지름이 필요한지 확인할 수 있습니다. 9초짜리 만화는 따로 재생합니다.</p>
-    <p><b>판·막대</b>를 고르면 고정 고무판, 자유 막대, 회전 막대 중에서 선택할 수 있습니다. 그린 뒤에도 바꿀 수 있습니다. 회전축을 끌어서 옮겨 보세요. 휘어진 판은 먼저 펴세요.</p>
-    <p><b>실 · 연결봉</b>으로 공끼리 이으세요. 연결봉은 질량 없이 두 끝 사이의 거리를 유지합니다. 공에서 빈 곳까지 끌면 그곳이 고정점이 됩니다. <b>도르래</b>로 두 공을 잇거나 빈 곳을 누르면 됩니다.</p>
-    <p>빈 곳을 끌어 이동합니다. <b>L</b>로 좌표를 입력하고 놓을 장치를 고르세요. 모눈 아래에 표시된 좌표를 눌러도 됩니다. 재생 중에는 관찰할 공을 고르거나, 화면을 끌어 한곳에 고정하세요. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
+    <p>빈 곳을 끌어 이동하거나 좌표창(<b>L</b>)을 여세요. 막대와 실은 양 끝 좌표를 직접 쓰거나 기존 부품의 이름을 눌러 이을 수 있습니다. 재생 중에는 <b>관찰</b>에서 공이나 막대, 실을 고르세요. 실에 표시되는 화살표는 양쪽을 당기는 방향입니다. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
   </div>
   <div class="helpGrid" id="helpTools"></div>
   <div class="helpNote">
@@ -627,6 +641,62 @@
     <p>고전 일반 상대론에서 자전과 전하가 없는 구대칭 해를 사용합니다. 실제 별의 물질 특성, 질량 방출, 양자 효과, 비대칭 충돌이나 병합의 결과는 다루지 않습니다.</p>
   </details>
 </dialog>
+<dialog id="threadSheet" class="labPaper">
+  <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
+  <h2>실 연결</h2>
+  <form id="threadForm">
+    <div class="cordEnd">
+      <label>시작 <select id="tieA" required></select></label>
+      <label>위치 <input id="tieAtA" type="number" required min="0" max="100" step="any" inputmode="decimal">%</label>
+    </div>
+    <div id="threadVia">
+      <p>지나는 도르래를 순서대로 누르세요.</p>
+      <div id="viaChoices"></div>
+      <div id="viaOrder"></div>
+    </div>
+    <div class="cordEnd">
+      <label>끝 <select id="tieB" required></select></label>
+      <label>위치 <input id="tieAtB" type="number" required min="0" max="100" step="any" inputmode="decimal">%</label>
+    </div>
+    <p id="threadNote">막대를 처음 그은 쪽이 0%, 반대쪽 끝이 100%입니다.</p>
+    <div class="lengthRow">
+      <label>
+        <select id="tieMode" aria-label="배치 변경 시 유지할 길이">
+          <option value="slack">여유 길이</option>
+          <option value="fixed">전체 길이 고정</option>
+        </select>
+        <input aria-label="입력 길이" id="tieSlack" type="number" required min="0" step="any" inputmode="decimal"> m
+      </label>
+      <output id="threadLength"></output>
+    </div>
+    <p id="lengthNote"></p>
+    <p id="threadError" role="status"></p>
+    <div class="connectionFoot">
+      <button type="button" id="threadCancel">취소</button>
+      <button type="submit" class="solid">실 묶기</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="partsSheet" class="labPaper">
+  <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
+  <h2>조립 목록</h2>
+  <section id="historyPlot" hidden>
+    <div class="plotHead">
+      <select id="measureQuantity" aria-label="그래프에 표시할 물리량"></select>
+      <select id="measureCompare" aria-label="같은 물리량 비교"></select>
+    </div>
+    <svg id="measurePlot" viewBox="0 0 420 130" tabindex="0" role="slider" aria-valuemin="0"
+      aria-label="그래프에서 실험 시점 이동"></svg>
+    <div class="plotReadout">
+      <output id="plotNow"></output><b id="plotFirst"></b><b id="plotSecond"></b>
+    </div>
+  </section>
+  <div id="partsIndex"></div>
+  <div class="connectionFoot">
+    <button type="button" id="measureFile">측정값 저장</button>
+    <button class="solid" type="button" id="partsConnect">실 연결</button>
+  </div>
+</dialog>
 <dialog id="patterns" class="labPaper">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2>문항 불러오기</h2>
@@ -638,17 +708,24 @@
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2>좌표로 이동</h2>
   <form id="locationForm">
-    <div class="where">
+    <div class="where" id="spanStart">
+      <button type="button" class="endMark" hidden>첫 점</button>
       <label>가로 <i>x</i> <input name="x" min="-1000000" max="1000000" type="number" step="any" required> m</label>
       <label><span id="coordName">높이</span> <i>y</i> <input name="y" max="1000000" type="number" step="any" required> m</label>
     </div>
+    <div class="where" id="spanEnd" hidden>
+      <button type="button" class="endMark">끝점</button>
+      <label>가로 <i>x</i> <input name="x2" aria-label="끝점 가로" type="number" step="any" required disabled> m</label>
+      <label><span id="secondY">높이</span> <i>y</i> <input name="y2" aria-label="끝점 세로" type="number" step="any" required disabled> m</label>
+    </div>
+    <p id="spanNote" hidden></p>
     <div id="places"></div>
     <p id="placeError" role="status"></p>
     <div class="whereGo"><select id="dropType" aria-label="배치할 장치">
       <option value="">이동만</option>
       <option value="ball">공 추가</option><option value="pin">회전축</option><option value="pulley">도르래</option>
       <option value="fans">선풍기</option><option value="springs">용수철</option>
-      <option value="lines">고정 고무판</option><option value="rod">자유 막대</option><option value="motors">모터</option><option value="magnets">자석</option>
+      <option value="lines">고정 고무판</option><option value="rod">자유 막대</option><option value="rope">실</option><option value="motors">모터</option><option value="magnets">자석</option>
     </select><button class="solid" type="submit">이동</button></div>
   </form>
 </dialog>

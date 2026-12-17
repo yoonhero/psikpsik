@@ -4,6 +4,7 @@ class Experiment {
   static inkDuration = 9;
   constructor(level) {
     this.level = level;
+    if (level.free && level.links) level.wheels ??= [];
     // Only painted cells occupy storage, including on the far side of the ledge.
     this.world = {
       paint: {},
@@ -100,8 +101,8 @@ class Experiment {
   blocked(key, rig) {
     const points = this.points();
     return (
-      points.some((point) => Physics.overlaps(this.level, key, rig, point)) ||
-      Physics.apparatusOverlap(this.level, key, rig, points)
+      points.some((point) => Physics.overlapsBody(this.level, key, rig, point)) ||
+      Physics.apparatusOverlap(this.level, key, rig, points, this.world, this.sim)
     );
   }
   bodyAt(p, gap) {
@@ -259,6 +260,11 @@ class Experiment {
   }
   start() {
     this.design = structuredClone(this.world);
+    // Playing is a way to check the drawing, not a destructive edit. Film
+    // edits have a different history format from construction edits.
+    if (this.level.free && !this.sim) this.drawingHistory = {
+      undo: this.undo, redo: this.redo, level: structuredClone(this.level), kick: structuredClone(this.kick),
+    };
     this.undo = [];
     this.redo = [];
     this.pending = null;
@@ -267,6 +273,15 @@ class Experiment {
     if (this.inkSource) this.solver.sky = { id: this.solver.id, entered: 0, ink: true };
     this.cursor = 0;
     this.capture();
+  }
+  restoreDrawingHistory(trial) {
+    const old = trial.drawingHistory;
+    if (!old) return;
+    this.undo = old.undo.slice();
+    this.redo = old.redo.slice();
+    if (trial.log.length || JSON.stringify(trial.kick) !== JSON.stringify(old.kick) ||
+        this.world.lines.length !== trial.design.lines.length || this.world.springs.length !== trial.design.springs.length)
+      this.remember({ world: trial.design, level: old.level, kick: old.kick });
   }
   // Store just the inputs for a completed paper, never its solver, undo
   // history or per-tick poses (which can contain thousands of grains).
@@ -376,21 +391,36 @@ class Experiment {
     }
     this.sim.rotors = keep;
   }
+  remapReadings() {
+    const values = {};
+    for (const m of this.world.motors) {
+      const value = this.sim.motors[m.id];
+      if (value) values[m.id] = m.enabled ? value : { ...value, torque: 0 };
+    }
+    this.sim.motors = values;
+    if (!this.sim.cords) return;
+    // Removing a support takes effect on the edit frame itself, including
+    // when the same frame is reconstructed from a saved input log.
+    const cords = { ...this.sim.cords };
+    for (const j of this.level.links) {
+      if (!cords[j.id]) continue;
+      if (!Rigging.point(this.level, this.world, j.a) || !Rigging.point(this.level, this.world, j.b) ||
+          Rigging.via(this.level, this.world, j).some((w) => !w)) delete cords[j.id];
+    }
+    this.sim.cords = cords;
+  }
   change(key) {
-    if (!this.sim) return;
+    if (this.level.free && (!key || key === 'lines')) Hinges.prune(this.world);
+    if (!this.sim) {
+      if (this.level.free && this.level.links && (!key || key === 'lines')) Rigging.prune(this.level, this.world);
+      return;
+    }
     this.trim();
     this.poses[this.tick] = this.sim = { ...this.sim };
     const prior = this.log[this.cursor - 1]?.world ?? this.design;
     if (!key || key === 'springs') this.remapSprings(prior.springs);
     if (!key || key === 'lines') this.remapRotors(prior.lines);
-    if (!key || key === 'motors') {
-      const values = {};
-      for (const m of this.world.motors) {
-        const value = this.sim.motors[m.id];
-        if (value) values[m.id] = m.enabled ? value : { ...value, torque: 0 };
-      }
-      this.sim.motors = values;
-    }
+    if (!key || key === 'motors' || key === 'lines') this.remapReadings();
     if (this.log[this.cursor - 1]?.tick === this.tick) this.cursor--;
     this.log.length = this.cursor;
     const world = key ? { ...prior, [key]: structuredClone(this.world[key]) } : structuredClone(this.world);
@@ -479,6 +509,7 @@ class Experiment {
       this.loadWorld();
       this.remapSprings(prev);
       this.remapRotors(oldLines);
+      this.remapReadings();
       this.sim.cursor = this.cursor;
     }
   }

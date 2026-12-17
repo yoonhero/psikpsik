@@ -23,6 +23,7 @@ const Assembly = (() => {
       peak: null,
       balls: [ball('A', -6, 4, 1, 6)],
       pins: [],
+      wheels: [],
       links: [],
       ...options,
     };
@@ -67,9 +68,10 @@ const Assembly = (() => {
   }
   const design = (q) => (q.balls ? q : fromQuestion(q));
   const node = (l, id) => l.balls.find((b) => b.id === id) ?? l.pins.find((p) => p.id === id);
-  const get = (l, id) => node(l, id) ?? l.links.find((j) => j.id === id);
+  const get = (l, id) => node(l, id) ?? l.links.find((j) => j.id === id) ?? l.wheels?.find((w) => w.id === id);
   const isPin = (p) => p.id.startsWith('p');
-  const attached = (l, id) => l.links.filter((j) => j.a === id || j.b === id);
+  const attached = (l, id) => l.links.filter((j) => j.a === id || j.b === id ||
+    j.a?.rod === id || j.b?.rod === id || j.via?.some((w) => w.id === id));
   const ends = (l, j) => [node(l, j.a), node(l, j.b)];
   function fresh(l, type) {
     if (type === 'ball') {
@@ -85,7 +87,7 @@ const Assembly = (() => {
       } while (node(l, id));
       return id;
     }
-    const prefix = type === 'pin' ? 'p' : 'j';
+    const prefix = type === 'pin' ? 'p' : type === 'wheel' ? 'w' : 'j';
     let n = 1;
     while (get(l, prefix + n)) n++;
     return prefix + n;
@@ -101,20 +103,50 @@ const Assembly = (() => {
     l.pins.push(p);
     return p;
   }
-  function connect(l, kind, a, b) {
-    const j = { id: fresh(l, 'link'), kind, a: a.id, b: b.id };
-    if (kind === 'rope') j.slack = 0;
+  function addWheel(l, x, y, r = 0.75) {
+    const w = { id: fresh(l, 'wheel'), kind: 'wheel', x, y, r };
+    (l.wheels ??= []).push(w);
+    return w;
+  }
+  // Original exam pulleys include two vertical guides. Keep them on the
+  // original problem, but release both guides if the player joins another
+  // mechanism to either mass. Preserve the wheel and the original link ID.
+  function unguide(l, j) {
+    const { x, y, r } = wheel(l, j);
+    const w = addWheel(l, x, y, r);
+    delete j.height;
+    Object.assign(j, { kind: 'rope', via: [{ id: w.id }], slack: 0 });
+    return w;
+  }
+  function freeGuides(l) {
+    for (const j of l.links)
+      if (j.kind === 'pulley' && ends(l, j).some((p) => p &&
+        (p.fixed || p.mount || attached(l, p.id).length > 1 || l.wheels?.some((w) => w.hub === p.id))))
+        unguide(l, j);
+  }
+  function connect(l, kind, a, b, via = []) {
+    const j = { id: fresh(l, 'link'), kind, a: Rigging.ref(a), b: Rigging.ref(b) };
+    if (kind === 'rope') {
+      j.slack = 0;
+      if (via.length) j.via = via.map(({ id, side }) => side ? { id, side } : { id });
+    }
     if (kind === 'pulley') {
       const r = Math.abs(a.x - b.x) / 2;
       j.height = round(Math.max(a.y, b.y) + Math.max(3, Math.sqrt(0.86 * r + 0.43 ** 2) + 1));
     }
     l.links.push(j);
+    freeGuides(l);
     return j;
   }
   function remove(l, id) {
     l.balls = l.balls.filter((b) => b.id !== id);
     l.pins = l.pins.filter((p) => p.id !== id);
-    l.links = l.links.filter((j) => j.id !== id && j.a !== id && j.b !== id);
+    const deleted = new Set([id, ...attached(l, id).map((j) => j.id)]);
+    for (const w of l.wheels ?? [])
+      if (deleted.has(w.hub?.rod ?? w.hub)) deleted.add(w.id);
+    if (l.wheels) l.wheels = l.wheels.filter((w) => !deleted.has(w.id));
+    l.links = l.links.filter((j) => !deleted.has(j.id) && !deleted.has(j.a?.rod) && !deleted.has(j.b?.rod));
+    l.links = l.links.filter((j) => !j.via?.some((w) => deleted.has(w.id)));
     if (l.observe === id) l.observe = l.balls[0]?.id;
     for (const b of l.balls) if (b.drive && !attached(l, b.id).some((j) => j.kind === 'rod')) b.drive = 0;
   }
@@ -122,6 +154,9 @@ const Assembly = (() => {
   function wheel(l, j) {
     const [a, b] = ends(l, j);
     return { x: (a.x + b.x) / 2, y: j.height, r: Math.abs(a.x - b.x) / 2 };
+  }
+  function wheels(l, world = {}) {
+    return [...Rigging.wheels(l, world), ...l.links.filter((j) => j.kind === 'pulley').map((j) => wheel(l, j))];
   }
   function bar(a, b, width = 0.12) {
     const mid = between(a, b, 0.5),
@@ -170,10 +205,25 @@ const Assembly = (() => {
     return result;
   }
   // Return a specific reason before constructing an impossible joint.
-  function issue(l) {
-    const pairs = new Set(),
-      guided = new Set();
+  function issue(l, world = {}) {
+    const pairs = new Set();
+    for (const b of l.balls) {
+      if (!b.mount) continue;
+      const { rod, t } = b.mount;
+      const support = world.lines?.find((o) => o.id === rod && !o.bend);
+      if (!support || !Number.isFinite(t) || t < 0 || t > 1 || delta(b, Hinges.at(support, t)) > 1e-6)
+        return '공 ' + b.id + '를 달 막대와 위치를 확인하세요.';
+    }
+    for (const w of l.wheels ?? []) {
+      if (!(w.r > 0) || ![w.r, w.x, w.y].every(Number.isFinite)) return '도르래의 위치와 반지름을 확인하세요.';
+      if (w.hub && !Rigging.point(l, world, w.hub)) return '도르래 중심을 연결할 물체를 확인하세요.';
+    }
     for (const j of l.links) {
+      if (j.kind === 'rope') {
+        const reason = Rigging.issue(l, world, j, pairs);
+        if (reason) return reason;
+        continue;
+      }
       const [a, b] = ends(l, j);
       if (!a || !b || a === b) return '서로 다른 두 점을 이으세요.';
       if (isPin(a) && isPin(b)) return '한쪽 끝은 공에 연결하세요.';
@@ -184,11 +234,6 @@ const Assembly = (() => {
       if (j.kind === 'pulley') {
         if (l.plan) return '도르래는 옆에서 보는 실험에서 쓸 수 있습니다.';
         if (isPin(a) || isPin(b) || a.fixed || b.fixed) return '움직일 수 있는 두 공을 고르세요.';
-        for (const p of [a, b]) {
-          if (guided.has(p.id) || attached(l, p.id).some((link) => link.kind === 'rod'))
-            return '도르래의 추는 다른 도르래나 막대와 함께 쓸 수 없습니다.';
-          guided.add(p.id);
-        }
         const w = wheel(l, j);
         if (w.r < 0.48) return '두 추의 가로 간격을 넓혀 주세요.';
         if (Math.max(a.y, b.y) > w.y - Math.sqrt((w.r + Physics.radius) ** 2 - w.r ** 2) + 1e-6)
@@ -209,12 +254,17 @@ const Assembly = (() => {
     isPin,
     attached,
     ends,
+    fresh,
     addBall,
     pin,
+    addWheel,
+    unguide,
+    freeGuides,
     connect,
     remove,
     between,
     wheel,
+    wheels,
     bar,
     groups,
     issue,

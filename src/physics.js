@@ -304,8 +304,17 @@ const Physics = (() => {
     );
   }
 
-  function apparatusOverlap(level, key, rig, points) {
+  function overlapsBody(level, key, rig, p) {
+    if (key === 'lines' && rig.id != null && level.balls?.find((b) => b.id === p.id)?.mount?.rod === rig.id)
+      return false;
+    return overlaps(level, key, rig, p);
+  }
+  function apparatusOverlap(level, key, rig, points, world = {}, state) {
     const l = Assembly.design(level);
+    const onBar = (id) => key === 'lines' && rig.id != null && id != null &&
+      (id.rod === rig.id || Assembly.node(l, id)?.mount?.rod === rig.id);
+    if (Rigging.wheels(l, world, state, points).some((w) =>
+      !onBar(w.hub) && overlaps(level, key, rig, w, w.r))) return true;
     const zero = new Transform();
     const at = (id) => points?.find((p) => p.id === id) ?? Assembly.node(l, id);
     return l.links.some((j) => {
@@ -313,7 +322,7 @@ const Physics = (() => {
         const w = Assembly.wheel(l, j);
         return overlaps(level, key, rig, w, w.r);
       }
-      if (j.kind !== 'rod') return false;
+      if (j.kind !== 'rod' || onBar(j.a) || onBar(j.b)) return false;
       const bar = Assembly.bar(at(j.a), at(j.b), j.width).shape();
       const hits = (part, xf) => testOverlap(bar, 0, part, 0, zero, xf);
       if (key === 'lines') return boardEdges(rig, rubberRadius - 0.001).some((edge) => hits(edge, zero));
@@ -341,7 +350,7 @@ const Physics = (() => {
       half = length / 2;
     const center = motion ? new Vec2(motion.x, motion.y) : new Vec2((x1 + x2) / 2, (y1 + y2) / 2);
     const base = engine.createDynamicBody({ position: center, angle: angle + (motion?.turn ?? 0) });
-    const pin = pivot == null ? null : base.getWorldPoint(new Vec2((pivot - 0.5) * length, 0));
+    const pin = pivot == null || rig.parent != null ? null : base.getWorldPoint(new Vec2((pivot - 0.5) * length, 0));
     // One smooth capsule against the ball. The polygon and caps contact only other apparatus.
     const left = new Vec2(-half, 0),
       right = new Vec2(half, 0);
@@ -368,7 +377,8 @@ const Physics = (() => {
     const joint = pin
       ? engine.createJoint(new RevoluteJoint({ collideConnected: true }, anchor, base, pin))
       : null;
-    return { base, weight, joint, angle, half, x1, y1, x2, y2, pivot, mass, kind: 'rod' };
+    return { base, weight, joint, angle, half, x1, y1, x2, y2, pivot, mass,
+      parent: rig.parent, seat: rig.seat, kind: 'rod' };
   }
 
   function pose(rig, state) {
@@ -397,7 +407,7 @@ const Physics = (() => {
     const factor = a.mass / b.mass;
     const motion = { x: rot.x, y: rot.y, turn: original ? rot.turn : 0,
       vx: rot.vx * factor, vy: rot.vy * factor, speed: rot.speed * factor };
-    if (b.pivot == null || a.pivot === b.pivot) return motion;
+    if (b.pivot == null || b.parent != null || a.pivot === b.pivot) return motion;
     // The pin impulse has zero moment about the new pin. Preserve L there,
     // then enforce zero velocity at the pin (inelastic capture).
     const dx = current.x2 - current.x1, dy = current.y2 - current.y1;
@@ -429,7 +439,9 @@ const Physics = (() => {
         return false;
       if (satellite && overlaps(satellite)) return false;
       if (table && overlaps(table)) return false;
-      if (caps.some((vs, j) => j !== i && vs.some((v) => overlaps(v)))) return false;
+      // Adjacent arms share the pin in parallel planes. Non-neighbours
+      // still collide, and every arm contacts the floor and other devices.
+      if (caps.some((vs, j) => j !== i && !Hinges.relative(o, lines[j]) && vs.some((v) => overlaps(v)))) return false;
       for (const r of springs) {
         const xf = new Transform(new Vec2(r.x, r.y), (r.angle * Math.PI) / 180);
         const { length } = r;
@@ -493,20 +505,25 @@ const Physics = (() => {
   }
 
   function layoutError(l, world) {
-    const issue = Assembly.issue(l);
+    const issue = Assembly.issue(l, world) || Hinges.issue(world.lines ?? []);
     if (issue) return issue;
     const globe = Orbit.system(l, radius);
     const moon = globe && Orbit.moon(globe, 0);
     const earth = globe && new Circle(new Vec2(globe.cx, globe.cy), Orbit.earth);
     const floor = l.slope ? Mechanics.slope(l, radius) : null;
     const obstacle = l.h ? new Box(4, l.h / 2, new Vec2(-4, l.h / 2 - radius)) : floor?.shape();
-    const wheels = l.links.filter((j) => j.kind === 'pulley').map((j) => Assembly.wheel(l, j));
+    const wheels = Assembly.wheels(l, world);
     const zero = new Transform();
     const bars = l.links
       .filter((j) => j.kind === 'rod')
       .map((j) => ({ j, shape: Assembly.bar(...Assembly.ends(l, j), j.width).shape() }));
     const touches = (p, r, shape) =>
       testOverlap(new Circle(new Vec2(p.x, p.y), r - 0.001), 0, shape, 0, zero, zero);
+    if (!l.plan) {
+      const buried = (p) => globe ? Math.hypot(p.x - globe.cx, p.y - globe.cy) < Orbit.earth - EPS : p.y < -radius - EPS;
+      if (l.pins.some(buried)) return '고정점을 지면 위에 놓으세요.';
+      if (world.lines?.some((o) => Objects.ends(o).some(buried))) return '판과 막대를 지면 위에 놓으세요.';
+    }
     for (const [i, p] of l.balls.entries()) {
       if (globe ? Math.hypot(p.x - globe.cx, p.y - globe.cy) < Orbit.earth + radius - EPS : !l.plan && p.y < -EPS)
         return '공을 지면 위에 놓으세요.';
@@ -515,18 +532,19 @@ const Physics = (() => {
         return '공이 탁자와 겹칩니다.';
       if (floor && touches(p, radius, floor.shape())) return '공이 빗면 안에 있습니다.';
       for (let k = 0; k < i; k++) if (delta(p, l.balls[k]) < 2 * radius - EPS) return '공끼리 겹칩니다.';
-      if (wheels.some((w) => delta(w, p) < w.r + radius - EPS)) return '공이 도르래에 닿습니다.';
+      if (wheels.some((w) => w.hub !== p.id && delta(w, p) < w.r + radius - EPS)) return '공이 도르래에 닿습니다.';
       if (bars.some(({ j, shape }) => j.a !== p.id && j.b !== p.id && touches(p, radius, shape)))
         return '막대가 다른 공을 통과합니다.';
     }
     for (const [i, w] of wheels.entries()) {
       const buried = globe
         ? Math.hypot(w.x - globe.cx, w.y - globe.cy) < Orbit.earth + w.r - EPS
-        : w.y - w.r < -radius;
+        : !l.plan && w.y - w.r < -radius;
       if (buried || (obstacle && touches(w, w.r, obstacle))) return '도르래가 지형과 겹칩니다.';
       if (moon && delta(moon, w) < Orbit.lunar + w.r - EPS) return '도르래가 달과 겹칩니다.';
       for (let k = 0; k < i; k++) if (delta(w, wheels[k]) < w.r + wheels[k].r) return '도르래끼리 겹칩니다.';
-      if (bars.some(({ shape }) => touches(w, w.r, shape))) return '도르래가 막대와 겹칩니다.';
+      if (bars.some(({ j, shape }) => w.hub?.rod !== j.id && j.a !== w.hub && j.b !== w.hub && touches(w, w.r, shape)))
+        return '도르래가 막대와 겹칩니다.';
     }
     for (const { shape, j } of bars) {
       if (moon && touches(moon, Orbit.lunar, shape)) return '연결봉이 달을 가로지릅니다.';
@@ -548,7 +566,7 @@ const Physics = (() => {
     }
     for (const key of ['lines', 'springs'])
       for (const o of world[key] ?? []) {
-        if (l.balls.some((p) => overlaps(l, key, o, p)) || apparatusOverlap(l, key, o))
+        if (l.balls.some((p) => overlapsBody(l, key, o, p)) || apparatusOverlap(l, key, o, null, world))
           return '공이나 연결 장치와 겹칩니다.';
       }
     if (!clearance(l, world.lines ?? [], world.springs ?? [])) return '막대가 다른 물체와 겹칩니다.';
@@ -577,11 +595,8 @@ const Physics = (() => {
     const slope = level.slope ? Mechanics.slope(level, radius) : null;
     if (h) solid(terrain, new Box(4, h / 2, new Vec2(-4, h / 2 - radius)), 'table');
     if (slope) solid(terrain, slope.shape(), 'incline');
-    for (const j of l.links)
-      if (j.kind === 'pulley') {
-        const w = Assembly.wheel(l, j);
-        solid(terrain, new Circle(new Vec2(w.x, w.y), w.r), 'wheel');
-      }
+    for (const w of Assembly.wheels(l, world))
+      if (!w.hub) solid(terrain, new Circle(new Vec2(w.x, w.y), w.r), 'wheel');
     // Grow one continuous edge before anything reaches its end. Adjacent floor
     // pieces would otherwise create artificial landings at every seam.
     let floor = null, satellite = null, halfGround = 0;
@@ -689,7 +704,7 @@ const Physics = (() => {
     const progress = new Map();
     function approaching() {
       for (const { p } of set.subjects) {
-        if (Math.hypot(p.vx, p.vy) < 0.01 || Assembly.attached(l, p.id).length) continue;
+        if (Math.hypot(p.vx, p.vy) < 0.01 || Assembly.attached(l, p.id).length || Assembly.node(l, p.id).mount) continue;
         const source = Assembly.node(l, p.id);
         const travelled = delta(source, p);
         if (travelled < (progress.get(p.id) ?? 0) + 0.1) continue;
@@ -698,6 +713,7 @@ const Physics = (() => {
           delta(source, q) > Math.max(span, travelled) &&
           (q.x - p.x) * (p.vx - (q.vx ?? 0)) + (q.y - p.y) * (p.vy - (q.vy ?? 0)) > 0.5;
         if (set.subjects.some((other) => other.p !== p && ahead(other.p))) return true;
+        if (l.wheels?.some((w) => !w.hub && ahead(w))) return true;
         for (const key of Objects.keys)
           for (const item of world[key] ?? []) {
             if (Objects.points({ key, item }).some(ahead)) return true;
@@ -709,10 +725,11 @@ const Physics = (() => {
       return false;
     }
     const devices = { lines: new Map(), springs: new Map() };
+    const cords = Tension.create(engine, terrain, l, world, set, devices, s);
     const sand = Granular.create(l, world, s, set, devices);
     sand.sync();
     const geometry = {
-      lines: ['kind', 'x1', 'y1', 'x2', 'y2', 'bend', 'pivot'],
+      lines: ['kind', 'x1', 'y1', 'x2', 'y2', 'bend', 'pivot', 'parent', 'seat'],
       springs: ['x', 'y', 'angle', 'length'],
     };
 
@@ -758,8 +775,41 @@ const Physics = (() => {
     }
 
     function destroy(device) {
+      cords?.drop(device.base);
       if (device.plate) engine.destroyBody(device.plate);
       engine.destroyBody(device.base);
+    }
+    // Link after all bodies have been built. A live edit can replace the
+    // supporting body, which also destroys its old joint inside Planck.
+    const loads = l.balls.filter((b) => b.mount).map((b) => ({ mount: b.mount, item: set.byId.get(b.id) }));
+    const seat = (parent, t) => parent.kind === 'rod'
+      ? new Vec2((2 * t - 1) * parent.half, 0)
+      : Hinges.at(parent, t);
+    function joinBars() {
+      for (const child of devices.lines.values()) {
+        if (child.parent == null) continue;
+        const parent = devices.lines.get(child.parent);
+        if (!parent || child.support === parent.base) continue;
+        child.support = parent.base;
+        const a = seat(parent, child.seat);
+        const b = new Vec2((2 * child.pivot - 1) * child.half, 0);
+        child.joint = engine.createJoint(new RevoluteJoint({
+          localAnchorA: a, localAnchorB: b, collideConnected: false,
+          referenceAngle: child.angle - (parent.angle ?? 0),
+        }, parent.base, child.base));
+      }
+      for (const load of loads) {
+        const { mount, item } = load;
+        const parent = devices.lines.get(mount.rod);
+        if (!parent || load.support === parent.base) continue;
+        load.support = parent.base;
+        if (parent.base.isStatic() && item.body.isStatic()) continue;
+        // Constrain only the centre. The point mass adds m*r² about
+        // the fulcrum and remains available as a moving rope endpoint.
+        engine.createJoint(new RevoluteJoint({
+          localAnchorA: seat(parent, mount.t), localAnchorB: item.offset, collideConnected: false,
+        }, parent.base, item.body));
+      }
     }
 
     function stop(reason) {
@@ -808,6 +858,11 @@ const Physics = (() => {
         // prescribed surface properties on the moving rectangular fixture.
         const a = contact.getFixtureA(),
           b = contact.getFixtureB();
+        if (a.getUserData() === 'wheel' || b.getUserData() === 'wheel') {
+          contact.setRestitution(0);
+          contact.setFriction(0);
+          return;
+        }
         const support = a.getUserData() === 'support' ? a : b;
         const bar = support.getBody().getUserData();
         const face = support === a ? b : a;
@@ -1160,7 +1215,9 @@ const Physics = (() => {
       if (s.done) return;
       s.impacts.length = 0;
       sync('lines', segment);
+      joinBars();
       sync('springs', spring);
+      cords?.sync();
       for (const { p } of set.subjects) p.sandFx = p.sandFy = 0;
       sand.sync();
       nozzles = world.fans?.filter((f) => f.power).map(Air.nozzle) ?? [];
@@ -1264,6 +1321,7 @@ const Physics = (() => {
         }
         orbit?.gravity(s.t, stepSize, true, swinging);
         engine.step(stepSize, 12, 6);
+        cords?.collect();
         orbit?.gravity(s.t + stepSize, stepSize, false, swinging);
         world.springs?.forEach((rig, j) => {
           const device = devices.springs.get(rig.id ?? rig);
@@ -1304,6 +1362,7 @@ const Physics = (() => {
         }
       }
       if (sand.count) sand.snapshot();
+      cords?.read(dt);
       readRotors();
       tick++;
       measureFlight();
@@ -1337,6 +1396,7 @@ const Physics = (() => {
     sandFraction,
     magnetScale: Magnet.factor,
     overlaps,
+    overlapsBody,
     apparatusOverlap,
     rail,
     pose,

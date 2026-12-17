@@ -1,8 +1,6 @@
 // A motor is a removable drive on a revolute joint. The joint belongs to
 // the rod. Numeric targets name loose rods; string targets name frame links.
 const Motors = (() => {
-  const bar = (id, a, b) =>
-    Objects.withLineMode({ id, x1: a.x, y1: a.y, x2: b.x, y2: b.y, e: 0.55 }, 'free');
   const drive = (id, target, spin = 120, torque = 24) => ({ id, target, spin, torque, enabled: true });
   function ratio(a, b, p) {
     const dx = b.x - a.x,
@@ -13,11 +11,11 @@ const Motors = (() => {
   function frames(l) {
     return Assembly.groups(l).filter((g) => g.links.length);
   }
-  function bearing(l, w, target) {
+  function bearing(l, w, target, state) {
     if (typeof target === 'number') {
       const o = w.lines.find((o) => o.id === target && o.kind === 'rod');
       if (!o || o.pivot == null) return null;
-      return Assembly.between(...Objects.ends(o), o.pivot);
+      return Hinges.at(Physics.pose(o, state), o.pivot);
     }
     const g = frames(l).find((g) => g.links.some((j) => j.id === target));
     return g && !g.fixed ? g.pivot : null;
@@ -32,6 +30,7 @@ const Motors = (() => {
     return w.motors.find((m) => ids.includes(m.target));
   }
   function prune(l, w) {
+    Hinges.prune(w);
     const occupied = new Set();
     const groups = frames(l);
     w.motors = w.motors.filter((m) => {
@@ -59,5 +58,5 @@ const Motors = (() => {
       torque: joint.isMotorEnabled() ? joint.getMotorTorque(1 / step) : 0,
     };
   }
-  return { bar, drive, ratio, frames, bearing, mounted, prune, configure, read };
+  return { bar: Hinges.bar, drive, ratio, frames, bearing, mounted, prune, configure, read };
 })();

@@ -1,0 +1,136 @@
+// The same index works as a selection aid on a crowded drawing and a
+// measurement sheet at any point on the film.
+const Parts = (() => {
+  const sheet = $('#partsSheet'), index = $('#partsIndex');
+  const A = Assembly, C = Connections;
+  const tension = (c) => c.slack > 0.0001 && !c.tension ? '느슨함 · 0 N' : '장력 ' + decimal(c.tension) + ' N';
+  const angle = (p) => decimal(p.angle * 180 / Math.PI) + '°';
+  const speed = (p) => decimal(p.speed) + ' rad/s';
+  const coord = (p) => '(' + decimal(p.x) + ', ' + decimal(Measures.height(level, p)) + ') m';
+  function gauge(id, s) {
+    const j = id.startsWith('r') ? +id.slice(1) : A.get(level, id);
+    if (j?.kind === 'rope') {
+      const c = s.cords?.[id];
+      return c ? [decimal(c.tension) + ' N', c.slack > 0.0001 ? '여유 ' + decimal(c.slack) + ' m' : '장력 · ' + decimal(c.length) + ' m']
+        : ['—', s.t ? '실 분리됨' : '장력 측정 전'];
+    }
+    const p = Measures.spin(run, s, j);
+    return p ? [speed(p), '각도 ' + angle(p)] : ['—', '막대 분리됨'];
+  }
+  function row(name, details, id, point) {
+    const button = document.createElement(id == null ? 'div' : 'button');
+    const title = document.createElement('b');
+    title.textContent = name;
+    const label = document.createElement('small');
+    for (const text of details) {
+      const span = document.createElement('span');
+      span.textContent = text;
+      label.append(span);
+    }
+    button.append(title, label);
+    if (id == null) button.className = 'measurement';
+    else {
+      button.type = 'button';
+      button.dataset.pick = id;
+      button.onclick = () => {
+        sheet.close();
+        if (typeof id === 'number') Editor.select([id]);
+        else Lab.choose(id);
+        if (point && !Plate.visible(point)) PaperView.go(point);
+      };
+    }
+    index.append(button);
+  }
+  function note(text) {
+    const p = document.createElement('p');
+    p.textContent = text;
+    index.append(p);
+  }
+  function editList() {
+    note('목록에서 부품을 고르면 도판에서 위치와 연결을 바꿀 수 있습니다.');
+    for (const b of level.balls)
+      row('공 ' + b.id, [b.m + ' kg · ' + coord(b) + (b.mount ? ' · ' + C.label(b.mount) : b.fixed ? ' · 고정' : '')], b.id, b);
+    for (const o of run.world.lines) {
+      const ends = Objects.ends(o);
+      const mount = o.parent != null ? C.label({ rod: o.parent, t: o.seat }) + '에 연결'
+        : o.kind !== 'rod' ? '고정' : o.pivot == null ? '자유' : '축 ' + round(o.pivot * 100) + '%';
+      row(C.name(o.id), [decimal(delta(...ends)) + ' m · ' + mount], o.id, A.between(...ends, 0.5));
+    }
+    for (const p of level.pins) row(C.label(p), [coord(p)], p.id, p);
+    for (const w of Rigging.wheels(level, run.world)) {
+      const owner = !w.hub ? '고정' : w.hub.rod ? C.label(w.hub) : '공 ' + w.hub;
+      row(C.label(w), [owner + ' · r ' + decimal(w.r) + ' m · ' + coord(w)], w.id, w);
+    }
+    for (const j of level.links) {
+      const p = Rigging.point(level, run.world, j.a);
+      if (j.kind === 'rope') row(C.name(j.id), [C.caption(j)], j.id, p);
+      else if (j.kind === 'rod')
+        row(C.name(j.id), [decimal(delta(...A.ends(level, j))) + ' m' + (j.axis != null ? ' · 축 ' + round(j.axis * 100) + '%' : '')], j.id, p);
+      else row('고정 도르래', [j.a + '–' + j.b + ' · 수직 가이드'], j.id, A.wheel(level, j));
+    }
+    for (const m of run.world.motors)
+      row('모터 ' + m.id, [C.name(m.target) + ' · ' + (m.enabled ? m.spin + '°/s' : '꺼짐')], m.id, Motors.bearing(level, run.world, m.target));
+    for (const { item, key } of Objects.list(run.world)) {
+      if (key === 'lines' || Objects.stripKey(key)) continue;
+      const p = Objects.bounds([{ item, key }]);
+      row(config(key).name + ' ' + item.id, [coord(p)], item.id, p);
+    }
+    if (!index.querySelector('button')) note('아래 조립 도구로 공과 막대를 먼저 놓아 보세요.');
+  }
+  function measures(s) {
+    index.replaceChildren();
+    const time = 't = ' + s.t.toFixed(4) + ' s';
+    note($('#historyPlot').hidden ? time : '그래프를 누르거나 끌어서 시간을 옮겨 보세요.');
+    for (const j of level.links) {
+      if (j.kind !== 'rope') continue;
+      const c = s.cords?.[j.id];
+      const details = [C.caption(j)];
+      if (c) details.push(tension(c) + ' · 여유 ' + decimal(c.slack) + ' m');
+      else details.push(s.t ? '분리됨' : '측정 전');
+      row(C.name(j.id), details);
+    }
+    const bar = (id, name) => {
+      const p = Measures.spin(run, s, id);
+      if (p) row(name, [angle(p) + ' · ' + speed(p)]);
+    };
+    for (const o of run.world.lines) if (o.kind === 'rod') bar(o.id, C.name(o.id));
+    for (const j of level.links) if (j.kind === 'rod') bar(j, C.name(j.id));
+    for (const p of run.points(s))
+      row('공 ' + p.id, [coord(p), 'v = (' + decimal(p.vx) + ', ' + decimal(p.vy) + ') m/s']);
+    for (const m of run.world.motors) {
+      const p = s.motors[m.id];
+      row('모터 ' + m.id, [p ? decimal(p.torque) + ' N·m · ' + speed(p) : '측정 전']);
+    }
+    note('저장 범위는 시작부터 이 시점까지입니다. 각도는 수평 오른쪽에서 반시계 방향으로 잽니다.');
+  }
+  function open() {
+    if (run.sim && !paused) pauseAtCurrent();
+    index.replaceChildren();
+    sheet.querySelector('h2').textContent = run.sim ? '측정표' : '조립 목록';
+    $('#measureFile').hidden = !run.sim;
+    $('#partsConnect').hidden = !!run.sim;
+    $('#historyPlot').hidden = true;
+    if (run.sim) {
+      HistoryPlot.open(measures);
+      measures(run.sim);
+    }
+    else editList();
+    sheet.showModal();
+    sheet.scrollTop = 0;
+  }
+  $('#partsBook').onclick = open;
+  $('#partsConnect').onclick = () => {
+    sheet.close();
+    Connections.open(null, Lab.start, Lab.route);
+  };
+  $('#measureFile').textContent = '측정값 저장 (.csv)';
+  $('#measureFile').onclick = () => {
+    const file = new Blob([Measures.csv(run)], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'psikpsik-' + run.tick + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  return { gauge, tension };
+})();

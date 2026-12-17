@@ -61,6 +61,7 @@ const Occlusion = (() => {
       }
     }
     const pos = (id) => points.find((p) => p.id === id) ?? Assembly.node(l, id);
+    for (const wheel of Rigging.wheels(l, w, s, points)) balls.push({ ...wheel, owner: wheel.hub });
     for (const j of l.links) {
       if (j.kind === 'rod') {
         const a = pos(j.a),

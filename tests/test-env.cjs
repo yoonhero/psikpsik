@@ -7,6 +7,9 @@ const code = [
   'dialogue',
   'classmate',
   'assembly',
+  'rigging',
+  'hinges',
+  'tension',
   'motors',
   'mechanics',
   'orbit',
@@ -16,6 +19,7 @@ const code = [
   'granular',
   'physics',
   'timeline',
+  'measures',
   'puzzles',
   'puzzle-script',
   'evidence',
@@ -44,6 +48,9 @@ const {
   questions,
   Mechanics,
   Assembly,
+  Rigging,
+  Hinges,
+  Measures,
   Orbit,
   Collapse,
   Motors,
@@ -56,7 +63,7 @@ const {
 } = Function(
   'planck',
   code +
-    '\nreturn {Classmate,practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Orbit,Collapse,Motors,Objects,Printing,Air,Occlusion,Magnet,Routes,Puzzles,Notebook,Margin,Prediction,Evidence,PhotoCases,SecondTry}',
+    '\nreturn {Classmate,practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Rigging,Hinges,Measures,Orbit,Collapse,Motors,Objects,Printing,Air,Occlusion,Magnet,Routes,Puzzles,Notebook,Margin,Prediction,Evidence,PhotoCases,SecondTry}',
 )(planck);
 const q = { m: 1, v: 8, h: 5, n: 1, span: 14, kind: 'range', unit: 'm', answers: [4, 6, 8, 10, 12] };
 const spring = { id: 1, x: 7, y: -0.43, angle: 90, length: 2, k: 240 };
@@ -81,6 +88,9 @@ module.exports = {
   questions,
   Mechanics,
   Assembly,
+  Rigging,
+  Hinges,
+  Measures,
   Orbit,
   Collapse,
   Motors,

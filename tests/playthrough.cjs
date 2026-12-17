@@ -6,6 +6,7 @@ const { join } = require('node:path');
 const { chromium } = require('playwright');
 const { completeExam, devicesOnly } = require('./complete-exam.cjs');
 const { openPaths, allChoices } = require('./open-paths.cjs');
+const assemblies = require('./lab-assembly.cjs');
 
 const html = readFileSync(join(__dirname, '../dist/index.html'));
 const url = 'https://exam.invalid/';
@@ -15,8 +16,7 @@ const answers = {
   8: { distance: 4, stiffness: 0 }, 9: { position: 6, strength: 5 }, 10: { extra: 3, when: 4 },
 };
 
-async function play(browser, width, height, scenario) {
-  const phone = width < 680;
+async function play(browser, width, height, scenario, phone = width < 680) {
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce',
   });
@@ -352,11 +352,15 @@ async function playthrough({ page, width, phone, click, text }) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
   try {
-    const scenarios = process.argv.includes('--choices') ? [devicesOnly, allChoices] : [openPaths, completeExam, playthrough];
+    const scenarios = process.argv.includes('--assembly') ? Object.values(assemblies) :
+      process.argv.includes('--choices') ? [devicesOnly, allChoices] : [openPaths, completeExam, playthrough];
     for (const scenario of scenarios) {
       if (scenario === allChoices) await play(browser, 360, 760, scenario);
       else await play(browser, 390, 844, scenario);
       await play(browser, 1280, 800, scenario);
+      if (process.argv.includes('--assembly')) {
+        for (const [w, h] of [[320, 568], [844, 390], [768, 1024]]) await play(browser, w, h, scenario, true);
+      }
     }
   } finally {
     await browser.close();

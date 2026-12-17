@@ -81,6 +81,7 @@ const Coast = (() => {
   // A board placed outside the usual observation radius may still catch a ball.
   function obstacles(level, world, box) {
     if (level.h) box(-8, 0, -Physics.radius, level.h - Physics.radius);
+    for (const w of Rigging.wheels(level, world)) box(w.x, w.x, w.y, w.y, w.r);
     if (level.slope) {
       const ramp = Mechanics.slope(level, Physics.radius);
       box(ramp.x, ramp.end, -Physics.radius, ramp.y);
@@ -131,7 +132,8 @@ const Coast = (() => {
 
   function clear(s, r, level, world, set) {
     // Freely moving boards and grains can leave their drawn footprints.
-    if (world.lines?.some((o) => o.kind === 'rod' && o.pivot == null) ||
+    if (world.lines?.some((o) => o.kind === 'rod' && (o.pivot == null || o.parent != null)) ||
+        level.wheels?.some((w) => w.hub) ||
         world.sand?.some((o) => !o.fixed && o.strength)) return false;
     let outer = Orbit.earth;
     obstacles(level, world, (x0, x1, y0, y1, padding = 0) => {
@@ -244,7 +246,7 @@ const Coast = (() => {
   }
 
   function step(orbit, state, level, world, set, devices, nozzles) {
-    if (level.links.length || world.lines?.some((o) => o.kind === 'rod') ||
+    if (level.links.length || level.wheels?.some((w) => w.hub) || world.lines?.some((o) => o.kind === 'rod') ||
         world.sand?.some((o) => !o.fixed && o.strength)) return false;
     for (const { joint } of devices.springs.values())
       if (joint.getJointSpeed() || joint.getJointTranslation()) return false;
