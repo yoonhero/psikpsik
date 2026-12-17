@@ -17,8 +17,9 @@ async function check(dir) {
     await page.route('**/*', (route) => {
       const url = route.request().url();
       if (!files.has(url)) {
-        if (!url.startsWith(home) ||
-          !/^(photos\/photo-\d+|media\/P[12]-[1-9A]-[0-9A-Z]+\/P[12]-[1-9A]-[0-9A-Z]+)-(question|answer)\.png$/.test(url.slice(home.length))) {
+        const name = url.slice(home.length);
+        if (!url.startsWith(home) || !/^lab\/scene-\d+\.png$/.test(name) &&
+          !/^(photos\/photo-\d+|media\/P[12]-[1-9A]-[0-9A-Z]+\/P[12]-[1-9A]-[0-9A-Z]+)-(question|answer)\.png$/.test(name)) {
           errors.push(url);
           return route.abort();
         }
@@ -47,8 +48,38 @@ async function check(dir) {
     const size = await cards.count();
     assert.ok(size >= 10);
     assert.equal(await page.locator('.photos article').count(), 3);
-    assert.equal(count('.png'), 2 * size + 6);
+    const lab = await page.isVisible('#lab');
+    assert.equal(count('.png'), 2 * size + 6 + (lab ? 7 : 0));
     if (count('.mp4')) assert.ok(count('.mp4') >= size + 10);
+    if (lab) {
+      const slugs = ['coupled', 'gears', 'suspension', 'pendulums', 'pulleys'];
+      for (const slug of slugs) {
+        await page.locator('#lab a[href="game.html#lab=' + slug + '"]').click();
+        await page.locator('#labPlay').waitFor();
+        const same = await page.evaluate((id) => {
+          const sample = practiceExamples().find((entry) => entry.slug === id);
+          return !run.sim && run.playable && run.nextId === sample.nextId &&
+            JSON.stringify(level) === JSON.stringify(sample.level) &&
+            JSON.stringify(run.world) === JSON.stringify(sample.world);
+        }, slug);
+        assert(same, slug);
+        await page.locator('#menu').click();
+        await page.locator('#home').click();
+        assert.equal(page.url(), home + 'game.html');
+        await open();
+      }
+      if (count('.mp4')) {
+        assert(paths.has('lab/machines.mp4'));
+        const csv = fs.readFileSync(join(dir, 'lab', 'positions.csv'), 'utf8').trim().split('\n');
+        assert.equal(csv.length, 183);
+        for (const line of csv.slice(1)) {
+          const [t, x, y, u, v, gap, springs] = line.split(',').map(Number);
+          assert(Math.abs(Math.hypot(x - u, y - v) - gap) < 1e-10);
+          if (!springs) assert(gap < 1e-5);
+          if (springs && t === 3) assert.equal(gap.toFixed(2), '2.51');
+        }
+      }
+    }
     for (let i = 0; i < size; i++) {
       const row = cards.nth(i);
       const answer = await row.locator('details > p > b').textContent();

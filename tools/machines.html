@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>시험지를 망쳐라! · 자유 실험</title>
+<link rel="stylesheet" href="/fonts.css">
+<style>
+  :root { --red: #b72418; --blue: #2158a2; --ink: #1e1d1a; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 540px; height: 960px; overflow: hidden;
+    color: var(--ink); font: 500 17px ExamSans, sans-serif;
+    background: #fcfbf7;
+  }
+  header, footer, #caption, #meter { display: flex; align-items: center; justify-content: space-between; }
+  header { margin: 0 36px; height: 95px; padding-top: 29px; border-bottom: 2px solid; }
+  header b { font: 700 22px ExamSerif; letter-spacing: .19em; }
+  header span { color: var(--red); font: 28px Writing; transform: rotate(-3deg); }
+  h1 { position: relative; margin: 22px 33px 0; font: 700 32px/1.35 ExamSerif; letter-spacing: -.045em; }
+  h1 i { position: relative; margin-right: 15px; font: inherit; }
+  #circle { position: absolute; left: -14px; top: -8px; width: 64px; transform: rotate(-13deg); }
+  #sub { margin: 7px 36px 0; letter-spacing: -.02em; font-size: 19px; }
+  #scope { position: absolute; left: 16px; top: 205px; width: 508px; height: 490px; overflow: hidden; mix-blend-mode: multiply; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #other { position: absolute; top: 0; left: 0; visibility: hidden; }
+  #notes { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #notes text { font: 800 17px ExamSans; paint-order: stroke; stroke: white; stroke-width: 4px; }
+  #caption { position: absolute; top: 711px; left: 36px; right: 36px; height: 38px; border-bottom: 1px solid; }
+  #name { font: 800 16px ExamSans; }
+  #time { font: 700 17px ExamSerif; font-variant-numeric: tabular-nums; }
+  #meter { position: absolute; top: 750px; left: 36px; right: 36px; height: 63px; font: 700 23px ExamSerif; white-space: nowrap; }
+  #meter b { color: var(--red); font: 800 22px ExamSans; }
+  #meter em { color: var(--blue); font: 800 22px ExamSans; }
+  #answer { position: absolute; top: 820px; left: 36px; right: 36px; color: var(--red); font: 31px Writing; text-align: center; transform: rotate(-1.6deg); }
+  footer { position: absolute; left: 36px; right: 36px; bottom: 40px; font-size: 15px; height: 33px; border-top: 1px solid #999489; color: #55544c; }
+  #progress { width: 136px; display: flex; gap: 6px; }
+  #progress i { flex: 1; height: 4px; background: #d5d2c7; }
+  #progress .done { background: var(--ink); }
+  #progress .on { background: var(--red); }
+</style>
+<header><b>물리학 실험</b><span>시험지를 망쳐라!</span></header>
+<h1><i>11.<svg id="circle" viewBox="0 0 64 58" fill="none" stroke="var(--red)" stroke-width="2.4" stroke-linecap="round">
+  <path d="M45 9C24 -2-1 21 5 40C11 61 55 52 59 25C62 5 38 4 27 10"/>
+</svg></i><span id="title"></span></h1>
+<div id="sub"></div>
+<div id="scope">
+  <iframe id="main" src="/game" title="실험"></iframe>
+  <iframe id="other" src="/game" title="비교 실험"></iframe>
+  <svg id="notes" viewBox="0 0 508 490"></svg>
+</div>
+<div id="caption"><span id="name"></span><span id="time"></span></div>
+<div id="meter"></div>
+<div id="answer"></div>
+<footer><span>자유 실험　/　예제·보관함</span><span id="progress"></span></footer>
+</html>

@@ -2,10 +2,8 @@
 // profile. Advance the game's own film by frame number, not wall time.
 const fs = require('node:fs');
 const { resolve, join } = require('node:path');
-const { spawn, execFileSync } = require('node:child_process');
-const { Readable } = require('node:stream');
-const { pipeline } = require('node:stream/promises');
-const { once } = require('node:events');
+const { execFileSync } = require('node:child_process');
+const { video } = require('./video.cjs');
 const { writeLibrary } = require('./reel-index.cjs');
 const { photoCards } = require('./photo-cards.cjs');
 
@@ -24,36 +22,8 @@ async function snapshot(page, t, still = false) {
   return Buffer.from(bytes, 'base64');
 }
 
-async function video(page, output, duration) {
-  const frames = Math.ceil(duration * fps - 1e-8);
-  const encoder = spawn('ffmpeg', [
-    '-v', 'error', '-nostdin', '-n', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png',
-    '-threads', '2', '-i', 'pipe:0', '-an', '-filter_threads', '1',
-    '-vf', 'scale=in_range=full:out_range=limited:out_color_matrix=bt709:flags=accurate_rnd,format=yuv420p',
-    '-c:v', 'libx264', '-crf', '15', '-preset', 'veryfast', '-threads', '2', '-profile:v', 'high',
-    '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-    '-g', String(fps * 2), '-movflags', '+faststart', output,
-  ], { stdio: ['pipe', 'ignore', 'inherit'] });
-  async function* source() {
-    for (let i = 0; i < frames; i++) yield await snapshot(page, i / fps);
-  }
-  try {
-    const [[code]] = await Promise.all([
-      once(encoder, 'close'),
-      pipeline(Readable.from(source(), { highWaterMark: 1 }), encoder.stdin),
-    ]);
-    if (code !== 0) throw new Error('FFmpeg failed with code ' + code);
-  } finally {
-    if (encoder.exitCode === null) encoder.kill();
-  }
-  const metadata = JSON.parse(execFileSync('ffprobe', [
-    '-v', 'error', '-show_streams', '-of', 'json', output,
-  ], { encoding: 'utf8' }));
-  const v = metadata.streams[0];
-  if (metadata.streams.length !== 1 || v.codec_name !== 'h264' || v.pix_fmt !== 'yuv420p' ||
-    v.avg_frame_rate !== fps + '/1' || +v.nb_frames !== frames || v.width !== 1080 || v.height !== 1920)
-    throw new Error('Unexpected video format or frame count in ' + output);
-  return +(frames / fps).toFixed(2);
+function renderVideo(page, output, duration) {
+  return video(output, fps, Math.ceil(duration * fps - 1e-8), (i) => snapshot(page, i / fps));
 }
 
 // Run inside the built game so the question, its foil, physics, grading
@@ -96,14 +66,14 @@ async function render(page, code, dir, stills) {
   const name = (suffix) => join(folder, id + '-' + suffix);
   const length = () => page.locator('#movieSeek').evaluate((el) => +el.max);
   if (!stills && row.comparison) {
-    row.compare = await video(page, name('compare.mp4'), await length());
+    row.compare = await renderVideo(page, name('compare.mp4'), await length());
     console.log(id, 'compare', row.compare, 's');
   }
   await page.locator('#movieQuiz').click();
   const duration = await length();
   fs.writeFileSync(name('question.png'), await snapshot(page, 0, true));
   fs.writeFileSync(name('answer.png'), await snapshot(page, duration, true));
-  if (!stills) row.quiz = await video(page, name('quiz.mp4'), duration);
+  if (!stills) row.quiz = await renderVideo(page, name('quiz.mp4'), duration);
   console.log(id, stills ? 'PNG' : 'quiz ' + row.quiz + ' s', row.answer);
   await page.locator('#studio form button').click();
   return row;
@@ -111,9 +81,10 @@ async function render(page, code, dir, stills) {
 
 async function main(args) {
   const stills = args.includes('--stills');
-  const [target, ...requests] = args.filter((a) => a !== '--stills');
+  const machines = args.includes('--lab');
+  const [target, ...requests] = args.filter((a) => a !== '--stills' && a !== '--lab');
   if (!target || !requests.length || target.startsWith('--')) {
-    console.log('node tools/render-reels.cjs OUT [--stills] (--campaign | P2-6-33 [P2-9-65 ...])');
+    console.log('node tools/render-reels.cjs OUT [--stills] [--lab] (--campaign | P2-6-33 [P2-9-65 ...])');
     if (target !== '--help') process.exitCode = 1;
     return;
   }
@@ -159,6 +130,11 @@ async function main(args) {
       rows.push(await render(page, code, dir, stills));
       if (errors.length) throw errors[0];
       writeLibrary(dir, rows, photos);
+    }
+    if (machines) {
+      await page.close();
+      const lab = await require('./render-machines.cjs').render(join(dir, 'lab'), stills);
+      writeLibrary(dir, rows, photos, lab);
     }
     console.log(join(dir, 'index.html'));
   } finally {

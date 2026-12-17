@@ -34,6 +34,13 @@ summary{cursor:pointer;font-size:15px}
 details b{color:#a92720}
 .follow{margin-top:13px;border-left:2px solid #a92720;padding-left:13px}
 body>footer{margin:25px 0}
+#lab{margin-top:32px;border-block:2px solid;grid-template-columns:145px minmax(0,1fr);gap:28px}
+#lab+main{margin-top:0;border-top:0}
+#lab .launch{color:#a92720;font-weight:700}
+#lab .videos{max-width:450px}
+#lab summary{margin-bottom:8px}
+#lab nav a{display:inline-flex;align-items:center;min-height:32px}
+@media(max-width:640px){#lab{grid-template-columns:minmax(0,1fr);gap:0}#lab>a{display:none}}
 @media(max-width:960px){main,.photos{grid-template-columns:1fr}article{grid-template-columns:min(31%,185px) 1fr}}
 @media(max-width:480px){article{gap:14px;padding-block:23px}h2{font-size:19px}.tools a{font-size:14px;padding:9px 11px}nav{gap:5px 12px}header{font-size:13px}.videos span{font-size:15px}}
 `;
@@ -72,7 +79,28 @@ function photoCard(q) {
 </article>`;
 }
 
-function writeLibrary(dir, rows, photos = []) {
+function machineCard({ examples, count, seconds }) {
+  const cover = 'lab/scene-1.png';
+  const links = examples.map(({ slug, name }) =>
+    `<a class="${slug === 'coupled' ? 'launch' : ''}" href="game.html#lab=${slug}">${name} ↗</a>`);
+  const images = Array.from({ length: count }, (_, i) =>
+    `<a href="lab/scene-${i + 1}.png">장면 ${i + 1}</a>`);
+  return `<article id="lab">
+    <a href="${cover}"><img width="1080" height="1920" src="${cover}" alt="모터와 추 AC가 표시된 실험 도판"></a>
+    <section><span class="no">자유 실험　·　연결 실험실</span>
+      <h2>모터를 켠 실험과 끈 실험, 3초 뒤 추 AC의 두 위치는 얼마나 떨어질까?</h2>
+      <p>아래에서 장치를 열어 보세요. 용수철을 빼거나 모터의 방향을 바꾸고 다시 돌릴 수 있습니다.</p>
+      ${seconds ? `<div class="videos"><a href="lab/machines.mp4"><span>▶　모터와 추</span>${seconds}초</a></div>` : ''}
+      <nav aria-label="실험 도판 열기">${links.reverse().join('')}</nav>
+      <details><summary>장면별 PNG와 실험 결과</summary>
+        <nav>${images.join('')}${seconds ? '<a href="lab/positions.csv">좌표 CSV</a>' : ''}</nav>
+        <p>장치 사이 용수철 여섯 개를 빼면 두 위치가 겹칩니다. 다시 이으면 <b>약 2.51 m</b> 차이가 납니다.</p>
+      </details>
+    </section>
+  </article>`;
+}
+
+function writeLibrary(dir, rows, photos = [], lab) {
   const films = rows.some((q) => q.quiz);
   const intro = films ? '5지선다 영상에는 보기와 풀이가 차례로 나옵니다. 반전 비교에서는 조건을 달리한 두 실험을 이어서 봅니다.' :
     '문제와 정답을 따로 저장해 두었습니다. 먼저 문제 그림을 보고 답을 예상해 보세요.';
@@ -86,11 +114,12 @@ function writeLibrary(dir, rows, photos = []) {
 <p class="intro">${intro} 직접 풀기를 열고 ‘이 배치로 자유 실험’을 누르면 영상 속 장치를 바꿔 볼 수 있어요. 표지의 시험 시작에서는 답도 직접 쓸 수 있습니다.</p>
 <div class="tools"><a href="game.html">게임 시작 →</a><a href="episodes.csv">문제 목록 CSV</a>
 ${photos.length ? '<a href="#club">사진부 3문항 ↓</a>' : ''}</div>
+${lab ? machineCard(lab) : ''}
 <main>${rows.map(episode).join('\n')}</main>
 ${photos.length ? '<h2 class="bonus" id="club">방과 후 사진부</h2><p>표지의 별책 부록에서 바로 열 수 있어요. 사진을 보고 순서, 시간, 운동량을 추리해 보세요.</p><div class="photos">' +
     photos.map(photoCard).join('\n') + '</div>' : ''}
 <footer>${films ? 'MP4 · 무음 · H.264 · 30 fps　/　' : ''}PNG · 1080 × 1920<br>
-정답은 실험값을 소수 둘째 자리까지 반올림한 값입니다. 중력 가속도는 10 m/s²이며 자석은 실험실 모형을 사용합니다.</footer>
+모의고사 정답은 실험값을 소수 둘째 자리까지 반올림한 값입니다. 모의고사의 중력 가속도는 10 m/s²이며 자석은 실험실 모형을 사용합니다.</footer>
 </body></html>`;
   const fields = ['번호', '제목', '문제', '조건', '설정', '보기', '정답', '해설', '문제 코드', '비교 시간(초)', '문제 시간(초)',
     '꼬리 문제 목표', '꼬리 문제 힌트', '풀이 예시', '바꾼 문제 코드', '영상 첫 질문'];
