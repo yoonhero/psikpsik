@@ -178,14 +178,12 @@
   font: 500 15px var(--sans);
 }
 #partsCount { font-size: 13px; font-variant-numeric: tabular-nums; }
-#partsSheet:has(#partsSearch:not([hidden])) .connectionFoot {
-  position: sticky;
-  bottom: 0;
-  border-top: 1px solid #ccc;
-  background: white;
-  padding-top: 6px;
-}
+#partsSheet[open] { display: flex; flex-direction: column; }
+#partsSheet h2, #partsSheet .connectionFoot { flex: none; }
+#partsBody { overflow: auto; overscroll-behavior: contain; }
+#partsSheet .connectionFoot { border-top: 1px solid #aaa; padding-top: 6px; margin-top: 0; }
 #partsSheet:has(#measureFile:not([hidden])) .connectionFoot { padding-top: 0; }
+#partsSheet .connectionFoot:not(:has(button:not([hidden]))) { display: none; }
 #partsIndex [data-plot] b::after { content: ' ↗'; font-weight: 400; }
 #partsIndex [aria-current=true] b { color: var(--red); }
 #partsIndex button, #partsIndex .measurement {
@@ -362,7 +360,7 @@
   #labQuick { font-size: 12px; }
 }
 
-#historyPlot { margin: 8px 0 6px; border-block: 1px solid #999; }
+#historyPlot { margin-bottom: 6px; border-block: 1px solid #999; }
 .plotHead, .plotReadout { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .plotHead { padding: 6px 0; }
 #historyPlot select { padding-left: 0; font-size: 14px; min-height: 36px; }
@@ -376,14 +374,51 @@
 #measurePlot text { font: 15px var(--serif); fill: #333; }
 .plotReadout { padding: 4px 0 8px; font: 500 15px var(--sans); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 #plotFirst { color: var(--red); }
-#plotNow { color: #333; }
+#plotNow {
+  color: #333; font: inherit; font-variant-numeric: tabular-nums;
+  border: 0; border-bottom: 1px solid #999; padding: 5px 0;
+  background: transparent; width: 7.2ch; min-height: 36px; appearance: textfield;
+}
+#plotNow::-webkit-inner-spin-button { appearance: none; }
+#plotReference {
+  display: block; color: #245582; padding: 2px 0 8px;
+  font: 500 14px/1.4 var(--sans); word-break: keep-all;
+}
+#keepReading { color: #245582; padding-inline: 0; }
+#partsSheet #measureFile { padding-right: 0; }
+#partsSheet:has(#keepReading:not([hidden])) .connectionFoot button { font-size: 14px; }
 #plotFirst::before, #plotSecond::before {
   content: ''; display: inline-block; width: 16px; border-top: 2px solid currentColor;
   margin-right: 6px; vertical-align: middle;
 }
 #plotSecond::before { border-top-style: dashed; }
-@media (max-width: 490px) {
+#historyPlot.baseline #plotSecond, #historyPlot.baseline #measureCompare { color: #245582; }
+@media (min-width: 670px), (min-width: 540px) and (max-height: 440px) {
+  #partsSheet:has(#historyPlot:not([hidden])) { width: min(890px, 94vw); }
+  #partsBody:has(#historyPlot:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 22px;
+  }
+  #partsBody:has(#historyPlot:not([hidden])) #partsList, #historyPlot {
+    overflow-y: auto;
+  }
+  #historyPlot { border-bottom: 0; margin-bottom: 0; }
+  #partsSearch { margin-top: 0; }
+}
+@media (max-height: 570px) {
+  #partsSheet[open] { max-height: 94dvh; padding: 10px 16px 4px; }
+  #partsSheet h2 { font-size: 20px; margin-bottom: 8px; }
+  #partsSheet form[method='dialog'] { top: 3px; right: 9px; }
+  .plotHead { padding: 2px 0; }
+  .plotReadout { padding: 0 0 4px; }
+  #measurePlot { max-width: 80dvh; margin: 0 auto; }
+}
+@media (max-width: 490px), (min-width: 540px) and (max-width: 890px) {
   #historyPlot select, .plotReadout { font-size: 13px; }
+  #plotReference { font-size: 13px; }
+  #partsSheet:has(#historyPlot:not([hidden])) #partsList small { font-size: 13px; }
   #measurePlot text { font-size: 16px; }
   .plotReadout { gap: 4px; }
   #plotFirst::before, #plotSecond::before { width: 10px; margin-right: 4px; }

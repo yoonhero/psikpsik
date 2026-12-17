@@ -720,24 +720,31 @@
 <dialog id="partsSheet" class="labPaper">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2>조립 목록</h2>
-  <section id="historyPlot" hidden>
-    <div class="plotHead">
-      <select id="measureQuantity" aria-label="그래프에 표시할 물리량"></select>
-      <select id="measureCompare" aria-label="같은 물리량 비교"></select>
+  <div id="partsBody">
+    <section id="historyPlot" hidden>
+      <div class="plotHead">
+        <select id="measureQuantity" aria-label="그래프에 표시할 물리량"></select>
+        <select id="measureCompare" aria-label="같은 물리량 비교"></select>
+      </div>
+      <svg id="measurePlot" viewBox="0 0 420 130" tabindex="0" role="slider" aria-valuemin="0"
+        aria-label="그래프에서 실험 시점 이동"></svg>
+      <div class="plotReadout">
+        <label><input id="plotNow" type="number" inputmode="decimal" min="0" step="any" aria-label="실험 시각 (초)"> s</label>
+        <b id="plotFirst"></b><b id="plotSecond"></b>
+      </div>
+      <output id="plotReference" hidden></output>
+    </section>
+    <div id="partsList">
+      <div id="partsSearch" hidden>
+        <input type="search" id="partsFilter" placeholder="부품 이름 또는 연결점 찾기" aria-label="부품 이름 또는 연결점 찾기" autocomplete="off">
+        <output id="partsCount" for="partsFilter"></output>
+      </div>
+      <div id="partsIndex"></div>
     </div>
-    <svg id="measurePlot" viewBox="0 0 420 130" tabindex="0" role="slider" aria-valuemin="0"
-      aria-label="그래프에서 실험 시점 이동"></svg>
-    <div class="plotReadout">
-      <output id="plotNow"></output><b id="plotFirst"></b><b id="plotSecond"></b>
-    </div>
-  </section>
-  <div id="partsSearch" hidden>
-    <input type="search" id="partsFilter" placeholder="부품 이름 또는 연결점 찾기" aria-label="부품 이름 또는 연결점 찾기" autocomplete="off">
-    <output id="partsCount" for="partsFilter"></output>
   </div>
-  <div id="partsIndex"></div>
   <div class="connectionFoot">
     <button type="button" id="measureFile">측정값 저장</button>
+    <button type="button" id="keepReading" hidden>기준 남기기</button>
     <button class="solid" type="button" id="partsConnect">두 점 연결</button>
   </div>
 </dialog>

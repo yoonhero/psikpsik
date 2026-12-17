@@ -412,6 +412,11 @@ function updateTransport() {
     else if (links.length === 1 && s.axial?.[links[0].id] && !(s.lastContact && s.t - s.lastContact.t < 0.23))
       reading = Parts.axialForce(s.axial[links[0].id].force);
   }
+  const ref = level.free && HistoryPlot.reference;
+  if (ref?.ball && ref.probe === Lab.observed && !measurement) {
+    const gap = Measures.separation(run, s, ref);
+    if (gap != null) reading = '위치 차이 ' + decimal(gap) + ' m';
+  }
   textValue($('#reading'), reading);
   if (s.sky && (s.sky.ink || s.sky.id === watching?.id || s.done)) {
     const [speed, info] = Sky.read(s);

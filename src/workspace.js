@@ -47,6 +47,7 @@ const Workspace = (() => {
   }
   function reset() {
     close();
+    HistoryPlot.clear();
     $('#grid').setAttribute('aria-pressed', 'false');
     workbench.classList.remove('focused');
     $('#focus').setAttribute('aria-pressed', 'false');
@@ -159,6 +160,7 @@ const Workspace = (() => {
     if (level.free) {
       Editor.clearSelection();
       history(null);
+      HistoryPlot.clear();
       Object.assign(level, structuredClone(entry.level));
       Lab.replot();
       Plate.camera.fit();
@@ -172,6 +174,11 @@ const Workspace = (() => {
   }
   const addMode = $('#addMode');
   function addEntry(entry) {
+    if (!Orbit.system(level, Physics.radius) && entry.level.balls.some((b) => b.v > Assembly.flatSpeedLimit)) {
+      $('#shelf').close();
+      Editor.notice('이 도판에서는 처음 속력을 ' + Assembly.flatSpeedLimit + ' m/s 이하로 맞춰 주세요.', true);
+      return;
+    }
     const added = Rigging.append(level, run.world, run.nextId, entry);
     if (!added) return;
     const keepsField = level.induction && entry.level.induction;
@@ -214,7 +221,7 @@ const Workspace = (() => {
         list();
       };
       row.append(use, total);
-      if (level.free && !run.sim && Rigging.canAppend(entry)) {
+      if (level.free && !run.sim && entry.level?.free && (entry.level.balls.length || Rigging.hasApparatus(entry))) {
         const add = document.createElement('button');
         add.textContent = '추가';
         add.dataset.append = i;
@@ -256,7 +263,7 @@ const Workspace = (() => {
         const option = document.createElement('button');
         option.dataset.example = sample.name;
         option.innerHTML = `<svg viewBox="0 0 120 64" aria-hidden="true" fill="none" stroke="#171717" stroke-width="1.6">${sample.art}</svg><span>${sample.name}</span>`;
-        if (Rigging.canAppend(sample)) option.dataset.addable = '';
+        if (Rigging.hasApparatus(sample)) option.dataset.addable = '';
         option.onclick = () => addMode.getAttribute('aria-pressed') === 'true' ? addEntry(sample) : loadEntry(sample);
         $('#examples').insertBefore(option, $('#collapseOpen'));
       }

@@ -60,7 +60,7 @@ const Parts = (() => {
         button.setAttribute('aria-current', HistoryPlot.selected === probe);
         button.onclick = () => {
           HistoryPlot.select(probe);
-          sheet.scrollTop = 0;
+          $('#partsBody').scrollTop = $('#historyPlot').scrollTop = 0;
         };
       }
     } else {
@@ -117,7 +117,7 @@ const Parts = (() => {
   function measures(s) {
     index.replaceChildren();
     const time = 't = ' + s.t.toFixed(4) + ' s';
-    note($('#historyPlot').hidden ? time : '부품을 누르면 그래프가 바뀝니다. 그래프를 끌어 시간을 옮기세요.');
+    note($('#historyPlot').hidden ? time : '부품을 눌러 고르세요. 시간을 쓰거나 그래프를 끌면 그 순간으로 돌아갑니다.');
     const measure = (probe, name, details) => row(name, details, null, null, probe);
     for (const j of level.links) {
       if (Couplings.has(j)) {
@@ -157,6 +157,7 @@ const Parts = (() => {
     $('#measureFile').hidden = !run.sim;
     $('#partsConnect').hidden = !!run.sim;
     $('#historyPlot').hidden = true;
+    $('#keepReading').hidden = true;
     if (run.sim) {
       HistoryPlot.open(measures);
       measures(run.sim);
@@ -165,7 +166,7 @@ const Parts = (() => {
     search.hidden = index.querySelectorAll('button,.measurement').length <= 12;
     if (!search.hidden) filterList();
     sheet.showModal();
-    sheet.scrollTop = 0;
+    $('#partsBody').scrollTop = $('#historyPlot').scrollTop = $('#partsList').scrollTop = 0;
   }
   $('#partsBook').onclick = open;
   $('#partsConnect').onclick = () => {
@@ -174,7 +175,7 @@ const Parts = (() => {
   };
   $('#measureFile').textContent = '측정값 저장 (.csv)';
   $('#measureFile').onclick = () => {
-    const file = new Blob([Measures.csv(run)], { type: 'text/csv;charset=utf-8' });
+    const file = new Blob([Measures.csv(run, HistoryPlot.reference)], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
     link.download = 'psikpsik-' + run.tick + '.csv';

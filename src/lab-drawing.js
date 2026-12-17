@@ -150,6 +150,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     const selection = edit ? Lab.selected : Lab.observed;
     const B = scene.balls,
       points = state ? run.points(state) : B;
+    const ref = state && !state.sky && HistoryPlot.reference;
     const node = (id) => Rigging.point(scene, layout, id, state, points);
     let art = machines.field(scene.fieldBox, scene.induction),
       names = '',
@@ -319,7 +320,14 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       n.setAttribute('transform', at(p));
       n.classList.toggle('pickedBall', hot);
       if (b.fixed) names += move(X(p.x), Y(p.y), axis(true));
-      if (hot || (edit && Lab.first === b.id))
+      const prior = hot && ref?.ball && ref.probe === b.id && Measures.sample(ref, state);
+      if (prior) {
+        const z = scale / Plate.ppm, rim = Math.max(R + 4 * z, 7 * z);
+        names += `<g data-reference="${b.id}" fill="none" stroke="#245582" stroke-width="${1.7 * z}">
+          <path d="M${X(p.x)} ${Y(p.y)}L${X(prior.x)} ${Y(prior.y)}" stroke-dasharray="${3 * z} ${3 * z}"/>
+          <circle cx="${X(prior.x)}" cy="${Y(prior.y)}" r="${rim + 2 * z}" stroke-dasharray="${4 * z} ${2 * z}"/>
+          <circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${rim}" stroke="${red}"/></g>`;
+      } else if (hot || (edit && Lab.first === b.id))
         names += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${R + 5}" fill="none" stroke="var(--red)" stroke-width="1.9"/>`;
       const active = edit && !b.fixed && !b.mount && (hot || (!selection && !Lab.tool && i === 0 && b.v > 0));
       if (edit && !b.fixed && !b.mount && (active || b.v > 0)) vectors += speedMark(b, active);
@@ -336,6 +344,14 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
           line('M' + (R + 2) + ' 0h' + len, 2, 'marker-end="url(#head)"') + '</g>');
       }
       if ((sparse || (!edit && complex)) && !hot) continue;
+      if (sparse && hot && !edit) {
+        const z = scale / Plate.ppm;
+        const sign = prior && prior.y > p.y ? 1 : -1;
+        const y = Y(p.y) + 4 * z + sign * (Math.max(R, 4 * z) + 14 * z);
+        names += `<text x="${X(p.x)}" y="${y}" text-anchor="middle" fill="${red}" stroke="white"
+          style="font:700 ${12 * z}px var(--sans);paint-order:stroke" stroke-width="${3 * z}">${b.id}</text>`;
+        continue;
+      }
       const pulley = scene.links.find((j) => j.kind === 'pulley' && (j.a === b.id || j.b === b.id));
       const linked = scene.links
         .filter((j) => (j.kind === 'rope' || Couplings.has(j)) && (j.a === b.id || j.b === b.id))

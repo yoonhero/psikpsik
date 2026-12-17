@@ -874,6 +874,20 @@ async function coupledLab(ctx) {
 async function combineSheets(ctx) {
   const { click, page } = ctx;
   const { read, seek } = await controls(ctx);
+  const initial = await read();
+  assert.equal(initial.balls.length, 1);
+  await click('#labShelf');
+  await click('#savedTab');
+  await page.fill('#drawingName', '발사할 공');
+  await click('#saveForm button');
+  await click('#drawings [data-append="0"]');
+  const launch = await read();
+  assert.equal(launch.balls.length, 2);
+  assert.notEqual(launch.balls[0].id, launch.balls[1].id);
+  assert.equal(launch.balls[1].v, launch.balls[0].v);
+  assert(launch.balls[1].x > launch.balls[0].x);
+  await click('#undo');
+  assert.deepEqual(await read(), initial);
   await click('#labShelf');
   await click('[data-example="기어와 크랭크"]');
   const original = await read();
@@ -979,5 +993,58 @@ async function comparison(ctx) {
   assert(Math.abs(await page.evaluate((id) => run.sim.axial[id].force, spring.id)) > 0.01);
 }
 
+async function compareRuns(ctx) {
+  const { page, click, text } = ctx;
+  const { read, seek } = await controls(ctx);
+  const at = async (t) => {
+    await page.fill('#plotNow', String(t));
+    await page.press('#plotNow', 'Enter');
+    assert.equal(await page.evaluate(() => run.tick), t * 480);
+  };
+  const trial = async () => {
+    await click('#labPlay');
+    await click('#pause');
+    await seek(1536);
+    await click('#partsBook');
+    await at(3);
+  };
+  await click('#labShelf');
+  await click('[data-example="연결 실험실"]');
+  const { motors } = await read();
+  await trial();
+  await page.fill('#partsFilter', '공 AC');
+  await click('[data-plot=AC]');
+  assert.equal(await page.inputValue('#measureQuantity'), 'AC_y_m');
+  const first = parseFloat(await text('#plotFirst'));
+  await click('#keepReading');
+  assert.match(await text('#plotReference'), /공 AC.*3\.00 s/);
+  await click('#partsSheet [data-icon=close]');
+  await click('#answer');
+  await click('#partsBook');
+  await click('[data-pick="' + motors[0].id + '"]');
+  await click('#toggle');
+  assert.equal((await read()).motors[0].enabled, false);
+  await trial();
+  assert.equal(await page.inputValue('#watchBall'), 'AC');
+  assert.equal(await page.inputValue('#measureCompare'), 'base');
+  near(parseFloat(await text('#plotSecond')), first, 0.001);
+  assert.match(await text('#plotReference'), /위치 차이 2\.51 m/);
+  assert(await page.evaluate(() => $('#partsSheet').scrollWidth <= $('#partsSheet').clientWidth + 1));
+  await at(3.125);
+  assert.equal(await text('#plotSecond'), '—');
+  assert.equal(await page.locator('[data-reference]').count(), 0);
+  await at(0);
+  assert.match(await text('#plotReference'), /위치 차이 0\.00 m/);
+  await at(3);
+  await click('#partsSheet [data-icon=close]');
+  assert.match(await text('#reading'), /위치 차이 2\.51 m/);
+  assert(await page.isVisible('[data-reference=AC]'));
+  await click('#partsBook');
+  await click('#keepReading');
+  assert(!await page.isVisible('#plotReference'));
+  assert.equal(await page.locator('[data-reference]').count(), 0);
+  assert.equal(await page.inputValue('#measureCompare'), '');
+}
+
 module.exports = { workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
-  precisePlacement, suspension, crankDrive, coupledLab, combineSheets, comparison };
+  precisePlacement, suspension, crankDrive, coupledLab, combineSheets, comparison, compareRuns };

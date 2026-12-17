@@ -3,9 +3,47 @@
 const HistoryPlot = (() => {
   const box = $('#historyPlot'), svg = $('#measurePlot');
   const quantity = $('#measureQuantity'), compare = $('#measureCompare');
+  const clock = $('#plotNow'), keep = $('#keepReading'), info = $('#plotReference');
   const left = 65, width = 343, top = 13, height = 87;
   const color = ['var(--red)', '#212121'];
   let cols, series, end, duration, drawTable;
+  let saved, source;
+  function clear() {
+    saved = source = undefined;
+  }
+  function reference() {
+    return saved && !source.has(run) && !run.inkSource ? saved : undefined;
+  }
+  function begin() {
+    const ref = reference();
+    if (!ref) return;
+    if (ref.plan !== !!level.plan || !Measures.columns(run).some((c) => Measures.matches(c, ref)))
+      return clear();
+    return ref.probe;
+  }
+  function status() {
+    textValue(keep, saved ? '기준 지우기' : '기준 남기기');
+    keep.title = saved ? '비교 기준 지우기' : '선택한 물리량을 다음 실험과 비교';
+    keep.disabled = !saved && !run.tick;
+    info.hidden = !saved;
+    if (!saved) return;
+    const at = decimal(saved.samples.at(-1).t) + ' s';
+    const label = saved.name + ' · ' + saved.quantity;
+    if (!reference()) {
+      info.textContent = label + ' · ' + at + '까지 남겼습니다. 배치로 돌아가 조건을 바꿔 보세요.';
+      return;
+    }
+    const prior = Measures.sample(saved, run.sim);
+    if (compare.value === 'base' && prior && saved.ball) {
+      const p = run.at(saved.probe);
+      const gap = Measures.separation(run, run.sim, saved);
+      // The gap is the distance in the plane, even if the graph shows y(t).
+      info.textContent = '위치 차이 ' + decimal(gap) + ' m　Δx ' + decimal(p.x - prior.x) +
+        ' m　Δy ' + decimal(p.y - prior.y) + ' m';
+    } else {
+      info.textContent = '기준 ' + at + '까지　' + (compare.value === 'base' && !prior ? '이 시각의 기록 없음' : label);
+    }
+  }
   const x = (t) => left + width * t / duration;
   function short(v) {
     if (Math.abs(v) >= 10000 || (Math.abs(v) < 0.001 && v)) return v.toExponential(1);
@@ -14,7 +52,9 @@ const HistoryPlot = (() => {
   function cursor() {
     const s = run.sim;
     const t = s.t.toFixed(4) + ' s';
-    $('#plotNow').textContent = t;
+    clock.value = s.t.toFixed(4);
+    clock.style.width = Math.max(7.2, clock.value.length + 1) + 'ch';
+    status();
     const line = $('#plotCursor');
     line.setAttribute('x1', x(s.t));
     line.setAttribute('x2', x(s.t));
@@ -29,7 +69,10 @@ const HistoryPlot = (() => {
     svg.setAttribute('aria-valuetext', [t, ...values].join(' · '));
   }
   function plot() {
-    series = [quantity.value, compare.value].filter(Boolean).map((key) => cols.find((c) => c.key === key));
+    box.classList.toggle('baseline', compare.value === 'base');
+    series = [quantity.value, compare.value].filter(Boolean).map((key) => key === 'base'
+      ? { name: '기준', quantity: saved.quantity, unit: saved.unit, read: (s) => Measures.sample(saved, s)?.v }
+      : cols.find((c) => c.key === key));
     const traces = series.map((c) => Measures.trace(run.poses, end, c.read, width));
     let lo = Infinity, hi = -Infinity;
     for (const line of traces) for (const p of line) if (p) {
@@ -64,7 +107,8 @@ const HistoryPlot = (() => {
         if (pen === 'M') d += 'h0';
         pen = 'L';
       }
-      art += '<path d="' + d + '" fill="none" stroke="' + color[i] +
+      const stroke = i && compare.value === 'base' ? '#245582' : color[i];
+      art += '<path d="' + d + '" fill="none" stroke="' + stroke +
         '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"' +
         (i ? ' stroke-dasharray="5 4"' : '') + '/>';
     }
@@ -76,6 +120,7 @@ const HistoryPlot = (() => {
     for (const row of document.querySelectorAll('#partsIndex [data-plot]'))
       row.setAttribute('aria-current', row.dataset.plot === selected.probe);
     compare.replaceChildren(new Option('비교 안 함', ''));
+    if (Measures.matches(selected, reference())) compare.append(new Option('기준 기록', 'base', false, true));
     for (const c of cols) if (c !== selected && c.quantity === selected.quantity)
       compare.append(new Option(c.name, c.key));
     compare.hidden = compare.options.length < 2;
@@ -83,7 +128,8 @@ const HistoryPlot = (() => {
   }
   const prefer = (c) => ['장력', '각속도', '축력', '토크', '높이', '세로 위치'].includes(c.quantity);
   function select(probe) {
-    const c = cols.find((c) => c.probe === probe && prefer(c)) ?? cols.find((c) => c.probe === probe);
+    const c = cols.find((c) => c.probe === probe && Measures.matches(c, saved)) ??
+      cols.find((c) => c.probe === probe && prefer(c)) ?? cols.find((c) => c.probe === probe);
     if (!c) return;
     quantity.value = c.key;
     choose();
@@ -96,10 +142,12 @@ const HistoryPlot = (() => {
     cols = Measures.columns(run);
     if (!cols.length) return;
     drawTable = update;
-    box.hidden = false;
+    box.hidden = keep.hidden = false;
+    clock.max = duration.toFixed(4);
     svg.setAttribute('aria-valuemax', duration);
     quantity.replaceChildren(...cols.map((c) => new Option(c.name + ' · ' + c.quantity + ' (' + c.unit + ')', c.key)));
-    const first = cols.find((c) => c.probe === Lab.observed && prefer(c)) ??
+    const first = cols.find((c) => Measures.matches(c, saved) && (!Lab.observed || Lab.observed === c.probe)) ??
+      cols.find((c) => c.probe === Lab.observed && prefer(c)) ??
       cols.find((c) => c.quantity === '장력') ??
       cols.find((c) => c.quantity === '각속도' || c.quantity === '축력') ??
       cols.find((c) => c.probe === Lab.watched && prefer(c)) ?? cols[0];
@@ -107,7 +155,7 @@ const HistoryPlot = (() => {
     choose();
   }
   function show(tick) {
-    if (tick === run.tick) return;
+    if (tick === run.tick) return cursor();
     seek(tick);
     cursor();
     drawTable(run.sim);
@@ -132,5 +180,32 @@ const HistoryPlot = (() => {
   };
   quantity.onchange = choose;
   compare.onchange = plot;
-  return { open, select, get selected() { return series?.[0]?.probe; } };
+  $('#partsSheet').addEventListener('close', () => {
+    if (!$('#partsSheet').open) cols = series = drawTable = undefined;
+  });
+  clock.onfocus = () => clock.select();
+  clock.onchange = () => {
+    const t = clock.valueAsNumber;
+    if (Number.isFinite(t)) show(Measures.closest(run.poses, end, t));
+    else cursor();
+  };
+  clock.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      clock.blur();
+    }
+  };
+  keep.onclick = () => {
+    if (saved) {
+      clear();
+      choose();
+      drawFrame(false);
+    } else {
+      saved = Measures.capture(run, series[0]);
+      source = new WeakSet([run]);
+      status();
+    }
+    box.scrollIntoView({ block: 'nearest' });
+  };
+  return { open, select, begin, clear, get reference() { return reference(); }, get selected() { return series?.[0]?.probe; } };
 })();

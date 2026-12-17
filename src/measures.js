@@ -105,8 +105,48 @@ const Measures = (() => {
     }
     return result;
   }
-  function csv(r) {
+  // Keep just the chosen quantity and, for a ball, its centre. Never hold
+  // the column's read closure: it would retain the whole previous simulation.
+  function capture(r, column) {
+    const { key, probe, name, unit, quantity } = column;
+    const ball = r.level.balls.some((b) => b.id === probe);
+    const samples = [];
+    for (let i = 0; i <= r.tick; i++) {
+      const s = r.poses[i], p = ball && r.at(probe, s);
+      samples.push({ t: s.t, v: column.read(s), x: p?.x, y: p?.y });
+    }
+    return { key, probe, name, unit, quantity, ball, plan: !!r.level.plan, samples };
+  }
+  // Equal tick indices need not represent equal seconds during a long
+  // flight. Don't extrapolate or invent values across impacts or time jumps.
+  function sample(ref, s) {
+    if (!ref) return;
+    const a = ref.samples;
+    const p = a[closest(a, a.length - 1, s.t)];
+    if (Math.abs(p.t - s.t) < 1e-8) return p;
+  }
+  function separation(r, s, ref) {
+    if (!ref?.ball || ref.plan !== !!r.level.plan) return;
+    const a = sample(ref, s), b = r.at(ref.probe, s);
+    if (a && b && Number.isFinite(a.x + a.y + b.x + b.y)) return delta(a, b);
+  }
+  function matches(c, ref) {
+    return ref && c.key === ref.key && c.quantity === ref.quantity && c.name === ref.name;
+  }
+  function csv(r, ref) {
     const cols = columns(r);
+    if (ref && ref.plan === !!r.level.plan && cols.some((c) => matches(c, ref))) {
+      const extra = new Map([['base_' + ref.key, (s) => sample(ref, s)?.v]]);
+      if (ref.ball) {
+        extra.set('base_' + ref.probe + '_x_m', (s) => sample(ref, s)?.x);
+        extra.set('base_' + ref.probe + '_y_m', (s) => {
+          const p = sample(ref, s);
+          return p && height(r.level, p);
+        });
+        extra.set(ref.probe + '_gap_m', (s) => separation(r, s, ref));
+      }
+      for (const [key, read] of extra) cols.push({ key, read });
+    }
     const rows = [['time_s', ...cols.map((c) => c.key)].join(',')];
     for (let tick = 0; tick <= r.tick; tick++) {
       const s = r.poses[tick];
@@ -157,5 +197,5 @@ const Measures = (() => {
     flush();
     return points;
   }
-  return { height, spin, axial, csv, columns, closest, trace };
+  return { height, spin, axial, csv, columns, closest, trace, capture, sample, matches, separation };
 })();

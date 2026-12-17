@@ -395,12 +395,48 @@ test('power reaches the far beam, tackle and roller only through the cross sprin
   for (const connected of [false, true]) {
     const a = trial(true, connected), b = trial(false, connected);
     const diff = (id) => Math.hypot(a.at(id).x - b.at(id).x, a.at(id).y - b.at(id).y);
+    const previous = Measures.capture(a, Measures.columns(a).find((c) => c.key === 'AC_y_m'));
+    near(Measures.separation(b, b.sim, previous), connected ? 2.513449 : 0, 0.0001);
     assert(diff('N') > 0.1);
     for (const d of [diff('A'), diff('S'), diff('AC'), Math.abs(a.sim.gears.g3.travel - b.sim.gears.g3.travel)]) {
       if (connected) assert(d > 0.01);
       else near(d, 0, 0.0001);
     }
   }
+});
+test('a saved comparison ends at the cursor and reads past positions without retaining the trial', () => {
+  const before = oscillator(16, 0), after = oscillator(4, 0);
+  run(before, 1);
+  before.seek(240);
+  const ref = structuredClone(Measures.capture(before, Measures.columns(before).find((c) => c.key === 'A_y_m')));
+  assert.equal(ref.samples.length, 241);
+  run(after, 1);
+  const end = after.poses[240];
+  near(Measures.separation(after, end, ref), Math.abs(before.sim.x - end.x));
+  assert.equal(Measures.separation(after, after.sim, ref), undefined);
+  before.sim.x = 100;
+  assert.notEqual(Measures.sample(ref, end).x, 100);
+  const rows = Measures.csv(after, ref).trim().split('\r\n').map((row) => row.split(','));
+  assert.equal(rows[0].length, new Set(rows[0]).size);
+  const gap = rows[0].indexOf('A_gap_m');
+  near(+rows[241][gap], Measures.separation(after, end, ref));
+  assert.equal(rows[242][gap], '');
+  assert.equal(rows[242][rows[0].indexOf('base_A_x_m')], '');
+  after.level.plan = false;
+  assert.equal(Measures.csv(after, ref), Measures.csv(after));
+});
+test('a force baseline uses the common time stamps and leaves readings across time jumps blank', () => {
+  const r = oscillator(16, 0);
+  run(r, 0.25);
+  const ref = Measures.capture(r, Measures.columns(r).find((c) => c.key === 'j1_force_N'));
+  assert.equal(ref.ball, false);
+  ref.samples.splice(1, 118);
+  assert.equal(Measures.sample(ref, r.poses[35]), undefined);
+  near(Measures.sample(ref, r.sim).v, r.sim.axial.j1.force);
+  const rows = Measures.csv(r, ref).trim().split('\r\n');
+  assert.equal(rows[0].split(',').at(-1), 'base_j1_force_N');
+  assert.equal(rows[36].split(',').at(-1), '');
+  near(+rows.at(-1).split(',').at(-1), r.sim.axial.j1.force);
 });
 test('all stages of the coupled mechanisms run on the same physics clock, rewind and replay exactly', () => {
   for (const o of practiceExamples().filter((s) => s.level.links.some(C.has))) {

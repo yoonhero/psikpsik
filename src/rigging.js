@@ -115,13 +115,15 @@ const Rigging = (() => {
     const devices = Objects.keys.flatMap((key) => (world[key] ?? []).map((item) => ({ key, item })));
     return Objects.bounds([...devices, ...points.map((item) => ({ key: 'node', item }))]);
   }
-  // Bring one drawing into another without sharing IDs, timeline events
-  // or mutable arrays. The receiving sheet owns terrain and surface coatings.
-  function canAppend(entry) {
+  // The orbit templates set up a planet and launch conditions. They
+  // contain no apparatus to transplant into another gravitational field.
+  function hasApparatus(entry) {
     const l = entry.level;
     return !!(l?.free && (l.links.length || l.gears?.length || l.wheels?.length || l.pins.length ||
       Objects.keys.some((key) => entry.world[key]?.length)));
   }
+  // Bring one drawing into another without sharing IDs, timeline events
+  // or mutable arrays. The receiving sheet owns terrain and surface coatings.
   function append(l, world, nextId, entry) {
     const { level: other, world: from } = entry;
     const parts = new Set([other.balls, other.pins, other.wheels ?? [], other.gears ?? [], other.links,
@@ -357,6 +359,6 @@ const Rigging = (() => {
     }
     return '';
   }
-  return { ref, tag, owner, point, center, wheels, prune, cluster, translate, midpoint, duplicate, bounds, canAppend, append,
+  return { ref, tag, owner, point, center, wheels, prune, cluster, translate, midpoint, duplicate, bounds, hasApparatus, append,
     align, issue, via, thread, tangent, orient, path, design, liveIssue };
 })();

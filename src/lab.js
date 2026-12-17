@@ -108,6 +108,7 @@ const Lab = (() => {
     $('#partsBook span').textContent = run.sim ? '측정표' : '조립 목록';
     $('#watch').hidden = true;
     if (run.sim) {
+      target = HistoryPlot.begin() ?? target;
       manualWatch = false;
       probe = null;
       watched = level.observe;
@@ -1395,6 +1396,7 @@ const Lab = (() => {
     pencil();
   }
   function loadPaper(l) {
+    HistoryPlot.clear();
     const before = run.snapshot();
     const fresh = new Experiment(l);
     run.remember(before);
