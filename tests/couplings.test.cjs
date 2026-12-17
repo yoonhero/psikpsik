@@ -271,6 +271,49 @@ test('a horizontal rack rolls without slip; a force at its hub drives both rotat
   near(p.turn + p.travel, 0);
   near(R.point(l, r.world, axle, s).x, p.travel);
 });
+test('a rolling wheel and moving pulley agree with the coupled equation of motion and tension', () => {
+  // The rope leaves the axle horizontally, goes over the fixed pulley,
+  // under the load, and up to the ceiling. The load drops x/2 as the
+  // axle rolls right by x. M = wheel mass + I/R² + load mass / 4.
+  const g = 9.81, loadMass = 4, wheelMass = 2, k = 16;
+  const M = 1.5 * wheelMass + loadMass / 4;
+  const equilibrium = loadMass * g / (2 * k), w2 = k / M;
+  for (const c of [0, 4, 16, 20]) {
+    const r = blank(g), l = r.level;
+    // Match the guide's coordinates. Its height scale starts at the floor.
+    const y = 9 - P.radius;
+    const wheel = G.add(l, 0, y, 12, wheelMass);
+    wheel.rack = true;
+    const axle = { gear: wheel.id, t: 0, angle: 0 };
+    const load = A.addBall(l, 8, y - 5, loadMass);
+    load.guide = 90;
+    const fixed = A.addWheel(l, 6, y - 1, 1), moving = A.addWheel(l, 8, y - 5, 1);
+    moving.hub = load.id;
+    const rope = A.connect(l, 'rope', axle, A.pin(l, 9, y - 1),
+      [{ id: fixed.id, side: -1 }, { id: moving.id, side: 1 }], r.world);
+    const wall = A.pin(l, -4, y);
+    A.connect(l, 'spring', wall, axle, [], r.world).k = k;
+    if (c) A.connect(l, 'damper', wall, axle, [], r.world).c = c;
+    run(r, 15);
+    // Independent step response of M x'' + c x' + k x = loadMass * g / 2.
+    const a = c / (2 * M), h = w2 - a * a, b = Math.sqrt(Math.abs(h));
+    let prev = 0;
+    for (const s of r.poses.slice(1)) {
+      const t = s.t, e = Math.exp(-a * t);
+      const cos = !h ? 1 : h > 0 ? Math.cos(b * t) : Math.cosh(b * t);
+      const sin = !h ? t : (h > 0 ? Math.sin(b * t) : Math.sinh(b * t)) / b;
+      const x = equilibrium * (1 - e * (cos + a * sin)), v = equilibrium * w2 * e * sin;
+      const p = s.gears[wheel.id];
+      near(p.travel, x, 0.0005);
+      near(-p.speed, v, 0.0004);
+      near(p.travel, -p.turn);
+      near(p.travel, 2 * (load.y - s.y));
+      // The meter reports the average over the most recent solver tick.
+      near(s.cords[rope.id].tension, loadMass / 2 * (g - (v - prev) / (2 * P.dt)), 0.005);
+      prev = v;
+    }
+  }
+});
 test('gears snap to tangency and odd external loops are diagnosed before play', () => {
   const r = blank(), l = r.level;
   const a = G.add(l, 0, 0, 12), b = G.add(l, 2.04, 0, 12);

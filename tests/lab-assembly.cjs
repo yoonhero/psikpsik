@@ -68,7 +68,7 @@ async function controls({ page, phone, click }) {
   await click('#practice');
   assert.deepEqual(await page.locator('#builders [data-build]').evaluateAll((buttons) => buttons.map((b) => b.dataset.build)),
     ['ball', 'rod', 'pin', 'motor', 'pulley', 'rope']);
-  return { build, tap, drag, read, number, seek, blank };
+  return { build, tap, drag, read, number, seek, blank, screen };
 }
 async function assemble(ctx) {
   const { page, click, text } = ctx;
@@ -1046,5 +1046,70 @@ async function compareRuns(ctx) {
   assert.equal(await page.inputValue('#measureCompare'), '');
 }
 
+// Rebuild the worked example in the guide through the ordinary controls.
+async function rollingLift(ctx) {
+  const { page, click } = ctx;
+  const { build, tap, blank, screen, number, seek } = await controls(ctx);
+  await blank();
+  await click('#labParams');
+  await page.selectOption('#labForm [name=gravityModel]', 'flat');
+  await page.fill('#labForm [name=g]', '9.81');
+  await click('#labForm .solid');
+  const frame = await page.locator('#diagram').boundingBox();
+  for (let i = 0; i < 4; i++) {
+    const [left, top] = await screen([-4, 8.57]), [right] = await screen([9, 7.57]);
+    if (left > frame.x + 10 && right < frame.x + frame.width - 10 && top > frame.y + 45) break;
+    await click('#menu');
+    await click('#zoomOut');
+  }
+  await click('#toolbox');
+  await build('gear');
+  await tap(0, 8.57);
+  await number('gearTeeth', 12);
+  await click('#partMore');
+  await click('#gearRack');
+  await click('#closePart');
+  await build('pin');
+  await tap(-4, 8.57);
+  await build('pin');
+  await tap(9, 7.57);
+  await build('pulley');
+  await tap(6, 7.57);
+  await number('radius', 1);
+  await build('ball');
+  await tap(8, 3.57);
+  await number('bodyMass', 4);
+  await click('#partMore');
+  await page.selectOption('#bodyGuide', '90');
+  await click('#closePart');
+  await build('pulley');
+  await tap(8, 3.57);
+  await number('radius', 1);
+  for (const [kind, pin] of [['rope', 'p2'], ['spring', 'p1']]) {
+    await click('#partsBook');
+    await click('#partsConnect');
+    await page.selectOption('#tieKind', kind);
+    await page.selectOption('#tieA', 'g1');
+    await page.fill('#tieAtA', '0');
+    await page.selectOption('#tieB', pin);
+    if (kind === 'rope') {
+      await click('#viaChoices button:first-child');
+      await click('#viaChoices button:last-child');
+      await page.selectOption('#viaOrder label:first-child select', '-1');
+      await page.selectOption('#viaOrder label:last-child select', '1');
+    }
+    await click('#threadForm .solid');
+  }
+  await number('linkK', 16);
+  await click('#partDone');
+  await click('#labPlay');
+  await click('#pause');
+  await seek(754);
+  const s = await page.evaluate(() => run.sim);
+  near(s.gears.g1.travel, 2.4525, 0.0005);
+  near(3.57 - s.y, 1.22625, 0.00025);
+  near(s.cords.j1.tension, 24.525, 0.005);
+}
+
 module.exports = { workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
-  precisePlacement, suspension, crankDrive, coupledLab, combineSheets, comparison, compareRuns };
+  precisePlacement, suspension, crankDrive, coupledLab, combineSheets, comparison, compareRuns, rollingLift };
