@@ -93,6 +93,8 @@ const DriveEditor = (() => {
         }
         for (const { item } of edits) w.lines[w.lines.findIndex((o) => o.id === item.id)] = item;
       }
+    } else if (Gears.get(l, id)) {
+      if (!power) return false;
     } else {
       const j = Assembly.get(l, id);
       if (j?.kind !== 'rod') return false;
@@ -158,6 +160,10 @@ const DriveEditor = (() => {
   function move(m, p, e, commit) {
     const l = Assembly.design(level);
     if (typeof m.target === 'string') {
+      if (Gears.get(l, m.target)) {
+        if (commit) Editor.notice('모터가 기어 중심에 달려 있습니다. 테두리를 끌어 기어를 옮기세요.');
+        return;
+      }
       if (run.sim || !level.free) {
         if (commit) Editor.notice('문항에 표시된 회전축은 고정되어 있습니다.');
         return;
@@ -201,6 +207,13 @@ const DriveEditor = (() => {
   }
   function draw(start, end, settings, commit, e) {
     const hit = near(start, e, { fixed: level.free });
+    const gear = level.free && level.gears.find((g) => delta(start, Motors.bearing(level, run.world, g.id, run.sim)) < Gears.radius(g));
+    if (gear && !hit) {
+      if (commit) return install(gear.id, 0, settings);
+      Plate.guide(Motors.bearing(level, run.world, gear.id, run.sim), 'snap');
+      Plate.note(e, '기어 중심에 모터 달기');
+      return;
+    }
     if (hit) {
       if (commit) return install(hit.id, hit.t, settings);
       const axis = Motors.bearing(Assembly.design(level), run.world, hit.id, run.sim);

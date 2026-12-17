@@ -150,6 +150,13 @@
 #labForm input {
   width: 100%;
   min-width: 0;
+  min-height: 34px;
+}
+#labForm select { min-height: 34px; }
+#labForm #collapseCompare { min-height: 34px; }
+#labHead #labData span { display: inline-block; margin-left: 0.75em; white-space: nowrap; }
+@media (max-width: 380px) {
+  #labHead #labData span { display: block; margin-left: 0; }
 }
 #diagram [data-part] {
   cursor: grab;
@@ -240,6 +247,12 @@
 }
 .newSheet button { font-size: 14px; min-height: 40px; display: flex; align-items: center; gap: 4px; }
 .newSheet button svg { height: 16px; width: 16px; }
+#shelf .newSheet { gap: min(22px, 3vw); }
+#addMode { margin-left: auto; border-bottom: 2px solid transparent; }
+#addMode[aria-pressed=true] { color: var(--red); border-color: currentColor; }
+#addHint { font: 500 14px/1.55 var(--sans); color: #444; margin: 4px 0; word-break: keep-all; }
+#samples:has(#addMode[aria-pressed=true]) #examples button:not([data-addable]) { display: none; }
+#drawings [data-append] { font-size: 13px; padding: 5px; border-bottom: 1px solid; }
 @media (max-width: 560px) {
   #shelf #examples { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 4px; }
   #shelfTabs button { font-size: 14px; padding: 0 4px; }
@@ -507,7 +520,7 @@
     width: 38px;
     font-size: 14px;
   }
-  #workbench #partBar button[data-icon] {
+  #workbench #partBar > button[data-icon] {
     height: 29px;
     width: 25px;
   }
@@ -621,6 +634,33 @@
   font-variant-numeric: tabular-nums;
   font-size: 14px;
 }
+#bodyForces {
+  grid-column: 1 / -1;
+  font: 500 15px/1.5 var(--sans);
+}
+#bodyForces summary {
+  width: fit-content;
+  padding: 4px 0;
+  cursor: pointer;
+  user-select: none;
+}
+#bodyForces summary:hover { color: var(--red); }
+#bodyForces > div {
+  display: grid;
+  gap: 9px 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(232px, 100%), 1fr));
+  padding-bottom: 12px;
+  border-bottom: 1px dashed #aaa;
+}
+#bodyForces p {
+  grid-column: 1 / -1;
+  margin: 7px 0 0;
+  word-break: keep-all;
+  font-size: 14px;
+}
+#labForm #fieldScope { grid-column: 1 / -1; grid-template-columns: auto auto; justify-content: start; gap: 12px; }
+#fieldScope select { font: inherit; }
+#fieldBounds { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: inherit; }
 @media (max-width: 390px) {
   #workbench #now.elapsed { font-size: 11px; }
 }

@@ -45,7 +45,7 @@
   width: min(100%, 590px);
   height: auto;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   padding: 6px;
   background: white;
@@ -54,6 +54,21 @@
   z-index: 9;
 }
 #workbench #tray.drawer.lifting { opacity: 0; pointer-events: none; }
+#tray #linkTools { display: none; }
+#tray.drawer #linkTools { display: contents; }
+#partBar select {
+  padding-block: 5px;
+  min-height: 36px;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 1px solid;
+  background: white;
+  border-radius: 0;
+  font: 600 14px var(--sans);
+  color: var(--ink);
+}
+#partBar .partFields select { margin-left: auto; width: 112px; font-weight: 400; }
+#partBar #linkKind { min-width: 68px; flex-shrink: 0; cursor: pointer; }
 #bench:has(#tray.drawer:not([hidden])) #context { visibility: hidden; }
 #workbench #tray.drawer [data-tool=motor] { display: none; }
 #workbench #tray.drawer button { width: 100%; height: 60px; gap: 4px; font-size: 13px; }
@@ -121,6 +136,9 @@
 }
 #threadForm label { white-space: nowrap; }
 .cordEnd, .lengthRow { justify-content: space-between; padding: 12px 0; }
+.cordEnd { flex-wrap: wrap; }
+#tieKind, #tieA, #tieB { font-size: 15px; }
+#threadForm > label { border-bottom: 1px solid #999; padding-bottom: 10px; }
 #threadForm .lengthRow { gap: 6px; flex-wrap: wrap; }
 #threadForm #lengthNote { margin-top: 8px; }
 #threadForm #tieMode { padding-left: 0; font-size: inherit; }
@@ -142,6 +160,34 @@
 .connectionFoot button { font: 600 15px var(--sans); padding: 11px 16px; }
 .connectionFoot button:not(.solid) { padding-left: 0; }
 #partsIndex { border-bottom: 1px solid #333; font-variant-numeric: tabular-nums; }
+#partsSearch {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  gap: 8px;
+  background: #fff;
+  border-bottom: 1px solid #777;
+  margin: 4px 0 8px;
+  z-index: 1;
+}
+#partsFilter {
+  padding: 9px 2px;
+  flex: 1;
+  min-width: 0;
+  font: 500 15px var(--sans);
+}
+#partsCount { font-size: 13px; font-variant-numeric: tabular-nums; }
+#partsSheet:has(#partsSearch:not([hidden])) .connectionFoot {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid #ccc;
+  background: white;
+  padding-top: 6px;
+}
+#partsSheet:has(#measureFile:not([hidden])) .connectionFoot { padding-top: 0; }
+#partsIndex [data-plot] b::after { content: ' ↗'; font-weight: 400; }
+#partsIndex [aria-current=true] b { color: var(--red); }
 #partsIndex button, #partsIndex .measurement {
   display: flex;
   justify-content: space-between;
@@ -153,7 +199,14 @@
   padding: 11px 0;
 }
 #partsIndex b { flex-shrink: 0; font-weight: 700; }
-#partsIndex small { text-align: right; font-size: 14px; word-break: keep-all; }
+#partsIndex small {
+  min-width: 0;
+  text-align: right;
+  font-size: 14px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 #partsIndex .measurement small span { display: block; }
 #partsIndex button:hover small { text-decoration: underline; text-underline-offset: 3px; }
 #partsIndex button:focus-visible { outline: 2px solid var(--red); }
@@ -174,11 +227,27 @@
 .adjust i svg { width: 18px; height: 18px; }
 #partBar .partFields { display: grid; gap: 8px; margin: 6px 0 12px; }
 #partBar .partFields label { gap: 6px; font-size: 14px; }
-#partBar .partFields input { width: 112px; margin-left: auto; font: 17px var(--serif); }
+#workbench #partBar .partFields input { width: min(112px, 36vw); margin-left: auto; font: 17px var(--serif); }
 #partDetails p { font-weight: 400; margin: 5px 0 12px; overflow-wrap: anywhere; }
 .partOptions:not(:empty) { border-top: 1px solid #ccc; padding-top: 6px; margin: 0 -6px; }
 .partOptions button { font-size: 14px; }
 #partBar .detailHeader button { width: 36px; height: 38px; }
+#partBar .partFields select { min-height: 34px; }
+#partDetails .detailHeader { position: sticky; top: 0; background: white; z-index: 1; }
+@media (max-height: 570px) and (orientation: landscape) {
+  #workbench #partDetails {
+    position: fixed;
+    inset: 0 0 0 auto;
+    max-height: 100dvh;
+    width: min(350px, 60vw);
+    padding: 0 max(16px, env(safe-area-inset-right)) 8px 16px;
+    border-width: 0 0 0 2px;
+  }
+  #partDetails .partOptions { display: flex; flex-wrap: wrap; gap: 0 10px; }
+  #partDetails .partOptions button { width: auto; }
+  #partDetails .partFields { gap: 4px; }
+  #workbench #partDetails .detailHeader button { height: 36px; }
+}
 #lineSettings:not(:empty) {
   display: flex;
   flex-wrap: wrap;
@@ -260,6 +329,9 @@
   #partsIndex small { font-size: 13px; }
 }
 @media (max-width: 400px) {
+  #partBar #linkKind { min-width: 56px; font-size: 13px; }
+  #partBar:has(#linkK,#linkC) label { font-size: 12px; }
+  #partBar:has(#linkK,#linkC) > label input { width: 48px; }
   #labHead .labActions { gap: 10px; }
   #workbench #partBar, #workbench #inspector { gap: 4px; }
   #workbench #partBar .wordButton, #workbench #inspector .wordButton { padding-inline: 5px; font-size: 12px; }
@@ -271,6 +343,7 @@
   #labHead .labActions button { font-size: 13px; }
   #workbench .adjust i { display: none; }
   #workbench #partBar:has(#partMotor) > b,
+  #workbench #partBar:has(#linkC, #linkK) > b,
   #workbench #partBar:has(#partPair) > b,
   #workbench #inspector:has(#lineTie:not([hidden])) #selectionName { display: none; }
   #workbench #partBar > button[data-icon], #workbench #inspector button[data-icon] { width: 32px; }

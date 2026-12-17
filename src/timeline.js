@@ -4,7 +4,13 @@ class Experiment {
   static inkDuration = 9;
   constructor(level) {
     this.level = level;
-    if (level.free && level.links) level.wheels ??= [];
+    if (level.free && level.links) {
+      level.wheels ??= [];
+      level.gears ??= [];
+      level.induction ??= 0;
+      level.fieldBox ??= null;
+      level.joined ??= false;
+    }
     // Only painted cells occupy storage, including on the far side of the ledge.
     this.world = {
       paint: {},
@@ -30,7 +36,7 @@ class Experiment {
     this.impacts = [];
   }
   get playable() {
-    return !this.level.free || this.level.balls.length > 0 ||
+    return !this.level.free || this.level.balls.length > 0 || !!this.level.gears?.length ||
       this.world.lines.some((o) => o.kind === 'rod') || this.world.sand.some((o) => !o.fixed);
   }
   get ball() {
@@ -129,6 +135,7 @@ class Experiment {
   }
   get visibleTrace() {
     const count = this.sim.pathCount;
+    if (this.level.links?.some(Couplings.has)) return this.path.slice(Math.max(0, count - 57), count);
     return this.path.slice(this.sim.inFlight ? Math.max(0, count - 420) : 0, count);
   }
   get done() {
@@ -398,6 +405,12 @@ class Experiment {
       if (value) values[m.id] = m.enabled ? value : { ...value, torque: 0 };
     }
     this.sim.motors = values;
+    if (this.sim.axial) {
+      const axial = { ...this.sim.axial };
+      for (const j of this.level.links) if (axial[j.id] && (!Rigging.point(this.level, this.world, j.a) ||
+        !Rigging.point(this.level, this.world, j.b))) delete axial[j.id];
+      this.sim.axial = axial;
+    }
     if (!this.sim.cords) return;
     // Removing a support takes effect on the edit frame itself, including
     // when the same frame is reconstructed from a saved input log.

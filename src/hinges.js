@@ -50,6 +50,12 @@ const Hinges = (() => {
   function positionLoads(l, world, release = false) {
     for (const b of l.balls) {
       if (!b.mount) continue;
+      if (b.mount.gear) {
+        const pin = Gears.point(l, b.mount);
+        if (pin) Object.assign(b, pin);
+        else if (release) delete b.mount;
+        continue;
+      }
       const bar = world.lines.find((o) => o.id === b.mount.rod);
       if (bar) Object.assign(b, at(bar, b.mount.t));
       else if (release) delete b.mount;

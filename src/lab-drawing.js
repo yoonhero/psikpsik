@@ -6,12 +6,14 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     launch = find('launchArrow'),
     tags = find('tags'),
     plane = find('plane');
-  if (edit) rigging.removeAttribute('pointer-events');
+  rigging.removeAttribute('pointer-events');
   const red = 'var(--red)',
     dark = '#161616',
     dashes = 'stroke-dasharray="5 5"';
   const tr = (x, y) => `translate(${X(x)} ${Y(y)})`;
   const at = (p) => tr(p.x, p.y);
+  const ink = rigLayer(rigging, !edit);
+  const machines = machineInk(X, Y, scale, ink.attr);
   const axis = (hot = false) =>
     `<circle r="16" fill="transparent"/><circle r="9" stroke="${hot ? red : dark}" fill="white" stroke-width="2"/><circle r="3.8" fill="${hot ? red : dark}"/>`;
   const spokes = Array.from(
@@ -19,18 +21,15 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     (_, i) =>
       `<path transform="rotate(${60 * i})" d="M-4 -8 L-2 -50h4L4 -8" stroke="currentColor" stroke-width="1.3" fill="none"/>`,
   ).join('');
-  function wheel(w, turn, hot = false) {
+  function wheel(w, turn, hot = false, attr = ink.attr) {
     const s = (w.r * scale) / 58;
     const hub = Math.min(1, w.r * scale / 24);
-    return move(
-      X(w.x),
-      Y(w.y),
+    return '<g ' + attr('transform', at(w)) + '>' +
       `<g transform="scale(${s})">${w.hub ? '' : '<path d="M-38 -79H38M0 -79V0" stroke="currentColor" stroke-width="2"/><rect x="-38" y="-86" width="76" height="7" fill="url(#hatch)"/>'}
       <circle r="58" fill="white" stroke="currentColor" stroke-width="2.5"/>
       <circle r="54" fill="none" stroke="currentColor"/><circle r="51" fill="none" stroke="currentColor"/>
-      <g transform="rotate(${turn})">${spokes}<circle cy="-46" r="2" fill="currentColor"/></g></g>
-      <g transform="scale(${hub})">${axis(hot)}</g>`,
-    );
+      <g ${attr('transform', 'rotate(' + turn + ')')}>${spokes}<circle cy="-46" r="2" fill="currentColor"/></g></g>
+      <g transform="scale(${hub})">${axis(hot)}</g></g>`;
   }
   const plate = svg.querySelector('#marble');
   const marbles = l.balls.map((b, i) => {
@@ -74,27 +73,24 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       yb = Y(b.y);
     let path = `M${xa} ${ya}L${xb} ${yb}`,
       art = '';
+    const stroke = (w, attrs = '') =>
+      `<path ${ink.attr('d', path)} fill="none" stroke="currentColor" stroke-width="${w}" ${attrs}/>`;
     if (j.kind === 'pulley') {
       const w = Assembly.wheel(scene, j),
         offset = a.y - Assembly.node(scene, j.a).y;
       path = `M${xa} ${ya}V${Y(w.y)}M${xb} ${yb}V${Y(w.y)}`;
       art =
-        line(path, 2, 'stroke-linecap="round"') +
+        stroke(2, 'stroke-linecap="round"') +
         wheel(w, (offset * (a.x < b.x ? 1 : -1) * 180) / Math.PI / w.r);
     } else if (j.kind === 'rope') {
       path = thread;
       art = (edit ? '<title>실을 끌면 연결된 장치가 함께 움직입니다. 매듭을 끌어 다시 묶으세요.</title>' : '') +
-        line(path, active ? 3 : 2.1, 'style="stroke:currentColor" stroke-linecap="round"');
+        stroke(active ? 3 : 2.1, 'style="stroke:currentColor" stroke-linecap="round"');
     } else {
       const width = (j.width ?? 0.12) * scale;
-      art = line(path, width) + line(path, Math.max(0.65, width - 2.7), 'style="stroke:white"');
+      art = stroke(width) + stroke(Math.max(0.65, width - 2.7), 'style="stroke:white"');
     }
-    if (edit)
-      art += line(
-        path,
-        Math.max(16, (15 * scale) / Plate.ppm),
-        'style="stroke:transparent;pointer-events:stroke"',
-      );
+    art += stroke(clamp(15 * scale / Plate.ppm, 16, 58), 'style="stroke:transparent;pointer-events:stroke"');
     if (j.axis != null) {
       const p = Assembly.between(a, b, j.axis);
       art += `<g transform="${at(p)}" data-rod-axis>${axis(active)}${active && edit ? '<circle r="13.7" stroke="var(--red)" stroke-width="1.5" fill="none"/>' : ''}</g>`;
@@ -138,11 +134,11 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
   tags.before(knots);
   // Each straight strand pulls on the two bodies at its ends. Show the
   // directions only on the rope the player chose to measure.
-  function pulls(path) {
+  function pulls(path, reverse = false) {
     const z = clamp(scale / Plate.ppm, 0.55, 2.4);
     return path.spans.map((s) => {
       if (s.length * scale < 46 * z) return '';
-      const angle = -Math.atan2(s.v, s.u) * 180 / Math.PI;
+      const angle = -Math.atan2(s.v, s.u) * 180 / Math.PI + (reverse ? 180 : 0);
       return [0.34, 0.66].map((t, i) => {
         const p = Assembly.between(s.a, s.b, t);
         return move(X(p.x), Y(p.y), `<path data-pull transform="rotate(${angle + i * 180}) scale(${z})"
@@ -151,16 +147,37 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     }).join('');
   }
   function draw(state, scene = l, layout = run.world) {
-    const selection = edit ? Lab.selected : Lab.probe;
+    const selection = edit ? Lab.selected : Lab.observed;
     const B = scene.balls,
       points = state ? run.points(state) : B;
     const node = (id) => Rigging.point(scene, layout, id, state, points);
-    let art = '',
+    let art = machines.field(scene.fieldBox, scene.induction),
       names = '',
       vectors = '',
       drawing = '';
     const spin = new Map(), route = edit ? Lab.route ?? [] : [];
+    const complex = scene.links.some(Couplings.has) || scene.gears?.length;
+    const sparse = complex && (B.length > 5 || Plate.ppm < 24);
+    const lanes = complex && machines.lanes(scene.links);
+    if (scene.gears?.length) {
+      const phases = Gears.phases(scene);
+      for (const g of scene.gears) {
+        const hot = g.id === selection || (edit && Lab.prefer === g.id);
+        art += machines.gear(g, phases?.get(g.id)?.phase ?? 0, state?.gears?.[g.id], hot, edit);
+      }
+    }
+    for (const [i, b] of B.entries()) if (b.guide != null) art += machines.guide(b, points[i]);
     let marks = '';
+    if (complex && scene.pins.length) {
+      const top = Math.max(...scene.pins.map((p) => p.y));
+      const roof = scene.pins.filter((p) => p.y === top).map((p) => X(p.x));
+      if (roof.length >= 3) {
+        const x = Math.min(...roof) - 32, right = Math.max(...roof) + 32;
+        const y = Y(top) - 8;
+        art += `<rect x="${x}" y="${y - 9}" width="${right - x}" height="9" fill="url(#hatch)" pointer-events="none"/>` +
+          line('M' + x + ' ' + y + 'H' + right, 2.4, 'pointer-events="none"');
+      }
+    }
     for (const j of scene.links) {
       const a = node(j.a), b = node(j.b);
       if (!a || !b) continue;
@@ -179,8 +196,10 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
           const w = spec.wheels[k];
           if (!spin.has(w.id)) spin.set(w.id, -w.side * (meter?.travel[k] ?? 0) * 180 / (Math.PI * w.r));
         }
+      }
+      if (j.kind === 'rope' || Couplings.has(j)) {
         for (const [key, p] of [['a', a], ['b', b]]) {
-          if (j[key].rod != null)
+          if (j[key].rod != null || j[key].gear)
             marks += move(X(p.x), Y(p.y), `<circle r="4.3" fill="white" stroke="${hot ? red : dark}" stroke-width="2"/>`);
           if (hot && edit)
             marks += `<g transform="${at(p)}" data-part="${j.id}" data-knot="${key}" pointer-events="all">
@@ -188,7 +207,13 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
               <circle r="9" fill="white" stroke="${red}" stroke-width="2"/><circle r="3" fill="${red}"/></g>`;
         }
       }
-      art += linkArt(scene, j, a, b, hot, thread);
+      if (Couplings.has(j)) {
+        const rest = j.kind === 'damper' && state ? Couplings.span(scene, run.design, j) : null;
+        art += machines.element(j, a, b, lanes.get(j.id), hot, rest);
+        const value = state?.axial?.[j.id];
+        if (hot && Math.abs(value?.force) > 0.00001)
+          marks += pulls({ spans: [Rigging.tangent(a, b)] }, value.force < 0);
+      } else art += linkArt(scene, j, a, b, hot, thread);
     }
     const wheels = Rigging.wheels(scene, layout, state, points);
     if (edit && Lab.start && route.length) {
@@ -199,13 +224,14 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       const index = route.findIndex((q) => q.id === w.id);
       const hot = selection === w.id || index >= 0 ||
         (edit && Assembly.get(scene, selection)?.via?.some((q) => q.id === w.id));
-      const face = wheel(w, spin.get(w.id) || 0, hot);
+      const turn = spin.get(w.id) || 0;
+      const face = wheel(w, turn, hot);
       art += `<g data-part="${w.id}" class="tie" color="${hot ? red : dark}">${face}</g>`;
       // A small sheave shares its centre with the load. Put the rim in
       // front of the ball so it stays legible at the specified radius.
       if (typeof w.hub === 'string' && w.r <= Physics.radius + 0.08)
-        marks += `<g data-rim="${w.id}" color="${hot ? red : dark}">${face}</g>`;
-      if (edit && (hot || Lab.tool === 'rope' || Lab.tool === 'reroute' || scene.wheels.length > 1)) {
+        marks += `<g data-rim="${w.id}" color="${hot ? red : dark}">${wheel(w, turn, hot, inkAttribute)}</g>`;
+      if (edit && (hot || Lab.tool === 'rope' || Lab.tool === 'reroute' || (!sparse && scene.wheels.length > 1))) {
         const x = X(w.x), left = x + w.r * scale + 54 > Plate.camera.localBounds.right;
         names += label(x + (left ? -1 : 1) * (w.r * scale + 17), Y(w.y) - w.r * scale,
           'P' + w.id.slice(1), 'ticks halo ' + (hot ? 'red' : ''));
@@ -215,7 +241,8 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     }
     if (edit && Lab.start)
       marks += move(X(Lab.start.x), Y(Lab.start.y), '<circle r="7" fill="var(--red)" stroke="white" stroke-width="2"/>');
-    if (edit && ['rope', 'motor', 'pin', 'rod', 'joint', 'pulley', 'ball'].includes(Lab.tool)) {
+    if (edit && (['rope', 'motor', 'pin', 'rod', 'joint', 'pulley', 'ball'].includes(Lab.tool) ||
+        Object.hasOwn(Couplings.names, Lab.tool))) {
       const bars = [...layout.lines.filter((o) => !o.bend), ...scene.links.filter((j) => j.kind === 'rod')];
       for (const bar of bars) {
         if (Lab.prefer != null && Lab.prefer !== bar.id) continue;
@@ -244,7 +271,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     }
     knots.innerHTML = marks;
     for (const p of scene.pins)
-      art += `<g transform="${at(p)}" data-part="${p.id}">${axis(p.id === selection)}${scene.pins.length < 4 || p.id === selection ? label(0, -18, edit || scene.pins.length > 1 ? 'O' + p.id.slice(1) : 'O', 'math halo') : ''}</g>`;
+      art += `<g transform="${at(p)}" data-part="${p.id}">${axis(p.id === selection)}${(!complex && scene.pins.length < 4) || p.id === selection ? label(0, -18, edit || scene.pins.length > 1 ? 'O' + p.id.slice(1) : 'O', 'math halo') : ''}</g>`;
     for (const g of Assembly.groups(scene)) {
       if (!g.links.length) continue;
       const c = g.pivot || {
@@ -296,11 +323,22 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
         names += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${R + 5}" fill="none" stroke="var(--red)" stroke-width="1.9"/>`;
       const active = edit && !b.fixed && !b.mount && (hot || (!selection && !Lab.tool && i === 0 && b.v > 0));
       if (edit && !b.fixed && !b.mount && (active || b.v > 0)) vectors += speedMark(b, active);
-      if (b.mount && picked?.id !== b.mount.rod && layout.lines.some((o) => o.id === b.mount.rod))
+      if (b.mount?.gear || (b.mount && picked?.id !== b.mount.rod && layout.lines.some((o) => o.id === b.mount.rod)))
         names += move(X(p.x), Y(p.y), '<circle r="4.5" stroke="black" fill="white" stroke-width="1.7"/>');
+      if (b.charge) names += move(X(p.x), Y(p.y), '<path d="M-7 0H7' + (b.charge > 0 ? 'M0 -7V7' : '') +
+        '" stroke="#111" stroke-width="5"/><path d="M-7 0H7' + (b.charge > 0 ? 'M0 -7V7' : '') +
+        '" stroke="white" stroke-width="2.5"/>');
+      if (b.driveForce?.force) {
+        const f = Mechanics.amplitude(b.driveForce, state?.t || 0);
+        const len = 54 * Math.abs(f / b.driveForce.force);
+        if (len > 3) names += move(X(p.x), Y(p.y),
+          '<g transform="rotate(' + (-b.driveForce.angle + (f < 0 ? 180 : 0)) + ')">' +
+          line('M' + (R + 2) + ' 0h' + len, 2, 'marker-end="url(#head)"') + '</g>');
+      }
+      if ((sparse || (!edit && complex)) && !hot) continue;
       const pulley = scene.links.find((j) => j.kind === 'pulley' && (j.a === b.id || j.b === b.id));
       const linked = scene.links
-        .filter((j) => j.kind === 'rope' && (j.a === b.id || j.b === b.id))
+        .filter((j) => (j.kind === 'rope' || Couplings.has(j)) && (j.a === b.id || j.b === b.id))
         .map((j) => {
           const from = j.a === b.id;
           const guide = from ? j.via?.[0] : j.via?.at(-1);
@@ -341,7 +379,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
             : Y(p.y) - R - 15 - (edit && close && hot ? 26 : 0);
       names += label(lx, ly, name, 'ticks halo labTag ' + (hot ? 'red' : ''));
     }
-    rigging.innerHTML = art;
+    ink.render(art);
     tags.innerHTML = names;
     launch.innerHTML = vectors;
   }

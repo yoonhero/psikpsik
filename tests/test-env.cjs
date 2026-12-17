@@ -9,6 +9,8 @@ const code = [
   'assembly',
   'rigging',
   'hinges',
+  'couplings',
+  'gears',
   'tension',
   'motors',
   'mechanics',
@@ -29,6 +31,7 @@ const code = [
   'objects',
   'printing',
   'rigs',
+  'machine-examples',
   'examples',
 ]
   .map((name) => fs.readFileSync(path.join(__dirname, '..', 'src/' + name + '.js'), 'utf8'))
@@ -50,6 +53,8 @@ const {
   Assembly,
   Rigging,
   Hinges,
+  Couplings,
+  Gears,
   Measures,
   Orbit,
   Collapse,
@@ -63,7 +68,7 @@ const {
 } = Function(
   'planck',
   code +
-    '\nreturn {Classmate,practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Rigging,Hinges,Measures,Orbit,Collapse,Motors,Objects,Printing,Air,Occlusion,Magnet,Routes,Puzzles,Notebook,Margin,Prediction,Evidence,PhotoCases,SecondTry}',
+    '\nreturn {Classmate,practiceExamples,Experiment,Physics,questions,Mechanics,Assembly,Rigging,Hinges,Couplings,Gears,Measures,Orbit,Collapse,Motors,Objects,Printing,Air,Occlusion,Magnet,Routes,Puzzles,Notebook,Margin,Prediction,Evidence,PhotoCases,SecondTry}',
 )(planck);
 const q = { m: 1, v: 8, h: 5, n: 1, span: 14, kind: 'range', unit: 'm', answers: [4, 6, 8, 10, 12] };
 const spring = { id: 1, x: 7, y: -0.43, angle: 90, length: 2, k: 240 };
@@ -90,6 +95,8 @@ module.exports = {
   Assembly,
   Rigging,
   Hinges,
+  Couplings,
+  Gears,
   Measures,
   Orbit,
   Collapse,

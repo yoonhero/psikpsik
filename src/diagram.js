@@ -85,7 +85,10 @@ const Plate = (() => {
   const dbl = arrow + ' marker-start="url(#head)"';
   let level, world, scale, R, edge, top, mode, sim;
   const camera = new Camera(svg);
-  const screenScale = () => svg.getScreenCTM().a * camera.zoom;
+  // The root scale is independent of the board transform. Measuring it
+  // between the path writes of a multi-body frame forces a layout per bob.
+  let viewportScale = 1;
+  const screenScale = () => viewportScale * camera.zoom;
   const paperX = (x) => edge + x * scale,
     paperY = (y) => ground - R - y * scale;
   const X = (x) => paperX(x) - camera.ox,
@@ -188,12 +191,21 @@ const Plate = (() => {
   function viewport() {
     const narrow = (level.pivot || level.wheel) && svg.clientWidth < 600 && innerHeight > innerWidth;
     svg.setAttribute('viewBox', narrow ? '188 0 544 384' : '0 0 920 384');
+    camera.aspect = svg.clientWidth / svg.clientHeight;
+    viewportScale = svg.getScreenCTM()?.a || 1;
   }
   function homePose() {
     const base = { x: 460, y: 192, z: 1 };
     const origin = Physics.startPoint(level);
     const width = svg.clientWidth,
       height = svg.clientHeight;
+    if (Assembly.frameAll(level) && width && height) {
+      const b = Rigging.bounds(level, world);
+      if (!Number.isFinite(b.x + b.y)) return base;
+      const unit = viewportScale * scale;
+      const z = Math.min(width / (b.x2 - b.x1 + 4), height / (b.y2 - b.y1 + 4.6)) / unit;
+      return { x: paperX(b.x), y: paperY(b.y - 0.3), z: clamp(z, 0.25, 3) };
+    }
     // Fit the local apparatus to both dimensions of the actual SVG viewport.
     // Keep far-away destinations out of this framing (e.g. the 200 m spring).
     if (level.free && (width <= 670 || height > width * 0.56)) {
@@ -289,7 +301,9 @@ const Plate = (() => {
           const wheels = Rigging.orient(a, p, via);
           thread = stringPath(Rigging.path(a, p, wheels), wheels);
         }
-        art += line(thread, kind === 'rod' ? 3 : 2, 'style="stroke:var(--red)" stroke-dasharray="6 4"');
+        if (Object.hasOwn(Couplings.names, kind) && delta(a, p) > 0.01)
+          art += machineInk(X, Y, scale).element({ kind, rest: delta(a, p) }, a, p, 0, true);
+        else art += line(thread, kind === 'rod' ? 3 : 2, 'style="stroke:var(--red)" stroke-dasharray="6 4"');
       }
       const r = p.r ? p.r * scale + 4 : kind === 'ball' ? R : kind === 'pulley' && !p.id ? 0.75 * scale :
         p.m ? R + 5 : 9;
@@ -689,6 +703,8 @@ const Plate = (() => {
         if (arm) {
           const hub = Hinges.at(Physics.pose(arm, state), arm.pivot);
           node.setAttribute('transform', `translate(${X(hub.x)} ${Y(hub.y)})`);
+        } else if (state?.gears?.[m.target]) {
+          node.setAttribute('transform', `translate(${X(p.x + state.gears[m.target].travel)} ${Y(p.y)})`);
         }
         const turn = state?.motors[m.id]?.turn ?? 0;
         spindle.setAttribute('transform', `rotate(${fmt((-turn * 180) / Math.PI)})`);
@@ -1053,6 +1069,7 @@ const Plate = (() => {
       return fmt(u) + ' ' + fmt(v);
     }
     const fadedBefore = level.free || state.inFlight ? trace.length - 150 : -1;
+    const apparatus = level.free && level.links.some(Couplings.has);
     const first = state.pathCount - trace.length;
     let past = '',
       tips = '';
@@ -1065,6 +1082,14 @@ const Plate = (() => {
       let last = first ? coord(trace[0][k], trace[0][k + 1]) : coord(starts[i].x, starts[i].y);
       let path = 'M' + last;
       const tail = svg.querySelector(i === 0 ? '#path' : i === 1 ? '#secondPath' : '#trail' + i);
+      if (apparatus && (tail.ppm !== Plate.ppm || tail.focused !== (p === focus))) {
+        tail.ppm = Plate.ppm;
+        tail.focused = p === focus;
+        tail.setAttribute('stroke', '#486199');
+        tail.setAttribute('stroke-opacity', p === focus ? '0.64' : '0.35');
+        tail.removeAttribute('stroke-dasharray');
+        tail.setAttribute('stroke-width', Math.max(1.8, Math.min(3.2, 28 / Plate.ppm)));
+      }
       for (let j = 0; j < trace.length; j++) {
         const pt = coord(trace[j][k], trace[j][k + 1]);
         if (pt !== last) path += 'L' + pt;
@@ -1076,7 +1101,7 @@ const Plate = (() => {
       }
       // Anchor dashes to the path, even when the tail scrolls or is rewound.
       const skipped = first + Math.max(0, cut);
-      if (i && skipped) {
+      if (i && skipped && !apparatus) {
         const a = run.path[skipped];
         let n = tail.count || 0;
         let distance = tail.distance || 0;

@@ -149,8 +149,11 @@ const Orbit = (() => {
 
   function create(l, set, state, radius, world) {
     const field = state.planet;
-    const free = set.subjects.filter((o) => !o.body.isStatic() && !Assembly.node(l, o.id).mount && !Assembly.attached(l, o.id).length &&
-      !l.wheels?.some((w) => w.hub === o.id));
+    const free = set.subjects.filter((o) => {
+      const b = Assembly.node(l, o.id);
+      return !o.body.isStatic() && !b.mount && b.guide == null && !b.driveForce?.force && !(b.charge && l.induction)
+        && !Assembly.attached(l, o.id).length && !l.wheels?.some((w) => w.hub === o.id);
+    });
     const constrained = set.subjects.filter((o) => !o.body.isStatic() && !free.includes(o));
     const a = {};
     // Gauss quadrature over the uniform rectangular mass distribution.

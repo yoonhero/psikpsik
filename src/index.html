@@ -60,11 +60,12 @@
         <div><h2>자유 실험</h2><span id="labData"></span></div>
         <div class="labActions">
         <button id="partsBook" aria-haspopup="dialog"><i data-icon="list"></i><span>조립 목록</span></button>
-        <label id="watch" hidden>관찰 <select id="watchBall" aria-label="관찰할 물체나 실"></select></label>
+        <label id="watch" hidden title="도판에서 공이나 연결 부품을 눌러도 관찰할 수 있습니다">관찰 <select id="watchBall" aria-label="관찰할 물체나 연결 부품"></select></label>
         <button id="labParams"><i data-icon="controls"></i> 실험 조건</button></div>
       </div>
       <div id="bench">
         <div id="tray" role="group" aria-label="그림 도구">
+          <div id="linkTools" role="group" aria-label="연결 부품"></div>
           <div id="materials" role="group" aria-label="자석, 사포, 모래"></div>
           <button id="trayMore" aria-controls="materials" aria-expanded="false" title="자석, 사포, 모래">
             <i data-icon="toolbox"></i><span>도구함</span>
@@ -97,7 +98,7 @@
             <button id="returnToPuzzle" hidden><i data-icon="back"></i><span>내 문제로</span></button>
             <button id="toMap"><i data-icon="map"></i>문항 선택</button>
             <button id="showShelf"><i data-icon="folder"></i>보관함</button>
-            <button id="vector" aria-pressed="false" title="바람, 자석, 모래가 공에 가하는 힘의 합"><i data-icon="go"></i>장치 힘 표시</button>
+            <button id="vector" aria-pressed="false" title="바람, 자석, 모래, 외력, 자기장이 공에 가하는 힘의 합"><i data-icon="go"></i>장치 힘 표시</button>
             <button id="previousTrace" aria-pressed="false" hidden><i data-icon="trace"></i>지난 궤적</button>
             <button id="zoomIn"><i data-icon="plus"></i>확대</button>
             <button id="zoomOut"><i data-icon="minus"></i>축소</button>
@@ -156,7 +157,7 @@
         <button id="labTrace" aria-pressed="false" hidden><i data-icon="trace"></i>지난 궤적</button>
         <div id="toolRow">
           <div id="builders" role="group" aria-label="조립 도구"></div>
-          <button id="toolbox" aria-label="도구함" aria-controls="tray" aria-expanded="false" title="선풍기, 용수철, 고무판, 자석, 사포, 모래, 튕기기, 지우개">
+          <button id="toolbox" aria-label="도구함" aria-controls="tray" aria-expanded="false" title="진자봉, 용수철, 감쇠기, 기어, 선풍기, 발사대, 고무판, 자석, 사포, 모래, 튕기기, 지우개">
             <i data-icon="toolbox"></i><span>도구함</span>
           </button>
         </div>
@@ -534,12 +535,21 @@
   <h2>응시 요령</h2>
   <p id="rulesExam"><b>시험 시작</b>에서 아무 문제나 고르세요. 보기에 표시하거나, 답을 직접 쓰거나, 먼저 실험해도 됩니다. 시험지 위에 원하는 장치를 그리고 재생 도중에도 바꿔 보세요. 정석이는 지문대로 풉니다. 실측값에 더 가까운 쪽이 이기고, 둘 다 맞혀도 통과입니다.<br><br>실험이 끝나면 <b>정석이 반응 보기</b>를 눌러 보세요. 대답은 채점에 영향을 주지 않아요. 문제 번호를 누르면 다른 문제를 고를 수 있습니다. 정해진 도구로 푸는 조건 퍼즐과 사진부, 11번 출제는 <b>별책 부록</b>에 있습니다.</p>
   <div id="rulesLab" hidden>
-    <p><b>빈 도판</b>에서 시작하거나 <b>예제·보관함 → 지레와 도르래</b>를 열어 보세요. <b>조립 목록</b>에서 겹친 부품도 고를 수 있습니다. 같은 도구를 여러 번 쓰려면 <b>연속</b>을 켜세요.</p>
+    <p><b>빈 도판</b>에서 시작하거나 <b>예제·보관함 → 연결 실험실</b>을 열어 보세요. <b>옆에 추가</b>를 켜고 다른 예제를 고르면 두 장치를 함께 쓸 수 있습니다. 겹친 부품은 <b>조립 목록</b>에서 찾으세요.</p>
+    <p><b>도구함 → 진자봉</b>으로 빈 곳 두 점을 이으면 끝에 추가 달립니다. <b>연속</b>을 켜면 그 추에서 다음 진자를 바로 이어 그릴 수 있습니다.</p>
+    <p>재생 중 공이나 연결 부품을 짧게 누르면 그 부품을 관찰합니다. <b>측정표</b>에서 부품별 그래프를 비교하고 시간을 되감거나 측정값을 저장할 수 있습니다.</p>
+    <details><summary>막대와 도르래</summary>
     <p><b>막대</b>로 빈 곳 두 점을 잇고 <b>회전축</b>으로 돌릴 지점을 찍으세요. 막대 위에서 새 막대를 그리면 그 지점에 연결축이 생깁니다. <b>모터</b>를 축에 끌어 놓고 목표 속도와 최대 토크를 바꿔 보세요.</p>
     <p><b>공</b>을 막대 위에 놓으면 추로 붙습니다. 막대를 돌릴 때 축은 제자리에 머뭅니다. <b>조정 → 길이 고정</b>을 켜면 끝을 끌어 각도만 바꿀 수 있습니다.</p>
-    <p><b>도르래</b>를 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실</b>을 고르고 공 → 도르래 → 막대 순으로 누르세요. 도르래 여러 개를 거쳐도 됩니다. 빈 곳에 끝을 묶으면 고정점이 생깁니다.</p>
-    <p>실을 끌면 연결된 장치가 함께 움직입니다. 실을 누른 뒤 빨간 매듭을 끌어 다시 묶거나 도르래에 거세요. <b>연결 편집</b>에서 위치와 길이를 숫자로 정할 수 있습니다. <b>측정표</b>에서는 그래프를 끌어 시간을 옮기고 측정값을 저장할 수 있습니다.</p>
+    <p><b>도르래</b>를 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실·연결</b>을 고르고 공 → 도르래 → 막대 순으로 누르세요. 도르래 여러 개를 거쳐도 됩니다. 빈 곳에 끝을 묶으면 고정점이 생깁니다.</p>
+    <p>실을 끌면 연결된 장치가 함께 움직입니다. 실을 누른 뒤 빨간 매듭을 끌어 다시 묶거나 도르래에 거세요. <b>연결 편집</b>에서 위치와 길이를 숫자로 정할 수 있습니다.</p>
     <p><b>공</b>의 빨간 화살표 끝을 끌면 출발 방향과 속력이 바뀝니다. 공끼리 <b>막대</b>로 이으면 양 끝의 공에만 질량이 있는 연결봉이 됩니다. 고무판과 막대는 선택 후 고정 방식을 바꿀 수 있습니다. 휘어진 판은 먼저 펴세요.</p>
+    </details>
+    <details><summary>용수철, 기어와 외력</summary>
+    <p><b>용수철</b>로 두 부품을 이으면 놓은 길이가 자연 길이입니다. 같은 두 점에 <b>감쇠기</b>도 달아 진동이 얼마나 빨리 줄어드는지 비교해 보세요. 공을 한 방향으로만 움직이려면 <b>조정 → 직선 가이드</b>를 고르세요.</p>
+    <p><b>기어 → 맞물리기</b>를 누르고 다른 기어를 놓을 방향을 찍으세요. 한쪽에 모터를 달고 반대쪽 가장자리에 진자봉을 이으면 회전이 추에 전달됩니다. <b>조정</b>에서 잇수를 바꾸거나 레일 위의 구름바퀴로 바꿀 수 있습니다.</p>
+    <p>공을 고른 뒤 <b>실험 조건 → 외력과 자기장</b>에서 시간에 따라 바뀌는 힘이나 전하를 설정하세요. 자기장 방향은 점이면 화면 밖, 가위표면 화면 안입니다.</p>
+    </details>
     <details><summary>중력과 천체 실험</summary>
     <p><b>실험 조건 → 중력 모형</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
     <p><b>예제·보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다.</p>
@@ -574,7 +584,12 @@
     <button id="savedTab" aria-controls="stored">내 보관함</button>
   </div>
   <div id="samples" hidden>
-    <div class="newSheet"><button id="plainLab"><i data-icon="plus"></i>빈 도판</button><button id="originalLab">기본 실험</button></div>
+    <div class="newSheet">
+      <button id="plainLab"><i data-icon="plus"></i>빈 도판</button>
+      <button id="originalLab">기본 실험</button>
+      <button id="addMode" aria-pressed="false"><i data-icon="plus"></i>옆에 추가</button>
+    </div>
+    <p id="addHint" hidden>장치를 고르면 현재 도판 오른쪽에 놓습니다. 지형과 중력은 그대로입니다.</p>
     <div id="examples">
     <button id="collapseOpen" aria-haspopup="dialog">
       <svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -667,9 +682,11 @@
   <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
   <h2>실 연결</h2>
   <form id="threadForm">
+    <label>연결 방식 <select id="tieKind"></select></label>
     <div class="cordEnd">
       <label>시작 <select id="tieA" required></select></label>
-      <label>위치 <input id="tieAtA" type="number" required min="0" max="100" step="any" inputmode="decimal">%</label>
+      <label><span>위치</span><input id="tieAtA" type="number" required min="0" max="100" step="any" inputmode="decimal">%</label>
+      <label>각도 <input id="tieAngleA" type="number" required min="-360" max="360" step="any" inputmode="decimal">°</label>
     </div>
     <div id="threadVia">
       <p>지나는 도르래를 순서대로 누르세요.</p>
@@ -678,7 +695,8 @@
     </div>
     <div class="cordEnd">
       <label>끝 <select id="tieB" required></select></label>
-      <label>위치 <input id="tieAtB" type="number" required min="0" max="100" step="any" inputmode="decimal">%</label>
+      <label><span>위치</span><input id="tieAtB" type="number" required min="0" max="100" step="any" inputmode="decimal">%</label>
+      <label>각도 <input id="tieAngleB" type="number" required min="-360" max="360" step="any" inputmode="decimal">°</label>
     </div>
     <p id="threadNote">막대를 처음 그은 쪽이 0%, 반대쪽 끝이 100%입니다.</p>
     <div class="lengthRow">
@@ -713,10 +731,14 @@
       <output id="plotNow"></output><b id="plotFirst"></b><b id="plotSecond"></b>
     </div>
   </section>
+  <div id="partsSearch" hidden>
+    <input type="search" id="partsFilter" placeholder="부품 이름 또는 연결점 찾기" aria-label="부품 이름 또는 연결점 찾기" autocomplete="off">
+    <output id="partsCount" for="partsFilter"></output>
+  </div>
   <div id="partsIndex"></div>
   <div class="connectionFoot">
     <button type="button" id="measureFile">측정값 저장</button>
-    <button class="solid" type="button" id="partsConnect">실 연결</button>
+    <button class="solid" type="button" id="partsConnect">두 점 연결</button>
   </div>
 </dialog>
 <dialog id="location" class="labPaper">
@@ -739,7 +761,8 @@
     <div class="whereGo"><select id="dropType" aria-label="배치할 장치">
       <option value="">이동만</option>
       <option value="ball">공 추가</option><option value="pin">회전축</option><option value="pulley">도르래</option>
-      <option value="fans">선풍기</option><option value="springs">용수철</option>
+      <option value="gear">기어</option><option value="spring">용수철 연결</option><option value="damper">감쇠기</option><option value="strut">진자봉</option>
+      <option value="fans">선풍기</option><option value="springs">용수철 발사대</option>
       <option value="lines">고정 고무판</option><option value="rod">자유 막대</option><option value="rope">실</option><option value="motors">모터</option><option value="magnets">자석</option>
     </select><button class="solid" type="submit">이동</button></div>
   </form>
@@ -756,6 +779,26 @@
       <label id="driveLabel">접선력<input type="number" name="drive" min="-60" max="60" step="any">N</label>
       <label>가로 위치<input required type="number" name="x" min="-1000000" max="1000000" step="any">m</label>
       <label><span id="bodyYName">높이</span><input required type="number" name="y" min="-1000000" max="1000000" step="any">m</label>
+      <details id="bodyForces">
+        <summary>외력과 자기장</summary>
+        <div>
+          <p>F(t) = F₀ cos(2πft + φ)　진동수가 0이면 힘이 일정합니다. 오른쪽이 0°, 위가 90°입니다.</p>
+          <label>힘의 진폭 F₀<input type="number" name="drivePower" min="0" max="200" step="any">N</label>
+          <label>진동수 f<input type="number" name="driveHz" min="0" max="50" step="any">Hz</label>
+          <label>힘의 방향<input type="number" name="driveAngle" min="-360" max="360" step="any">°</label>
+          <label>초기 위상 φ<input type="number" name="drivePhase" min="-360" max="360" step="any">°</label>
+          <p>B가 양수이면 자기장은 화면 밖을 향합니다. 전하를 띤 공의 중심이 자기장 안에 있을 때 속도에 수직인 힘을 받습니다.</p>
+          <label>이 공의 전하<input type="number" name="charge" min="-10" max="10" step="any">C</label>
+          <label>자기장 B<input type="number" name="induction" min="-10" max="10" step="any">T</label>
+          <label id="fieldScope">자기장 범위<select name="fieldScope"><option value="all">도판 전체</option><option value="box">사각 영역</option></select></label>
+          <div id="fieldBounds" hidden>
+            <label>왼쪽 x<input type="number" name="fieldX" step="any" required>m</label>
+            <label>아래쪽 y<input type="number" name="fieldY" step="any" required>m</label>
+            <label>너비<input type="number" name="fieldWidth" min=".001" max="1000000" step="any" required>m</label>
+            <label>높이<input type="number" name="fieldHeight" min=".001" max="1000000" step="any" required>m</label>
+          </div>
+        </div>
+      </details>
       <button type="button" id="collapseCompare" aria-haspopup="dialog">이 공의 블랙홀 형성 조건 보기</button>
     </fieldset>
     <fieldset>

@@ -7,7 +7,8 @@ const PaperView = (() => {
     drop = $('#dropType'),
     note = $('#coordinateNote');
   const { x, y, x2, y2 } = form.elements;
-  const span = () => level.free && !run.sim && (drop.value === 'rod' || drop.value === 'rope');
+  const span = () => level.free && !run.sim &&
+    (drop.value === 'rod' || drop.value === 'rope' || Object.hasOwn(Couplings.names, drop.value));
   const precise = (v) => +v.toFixed(7);
   let useEnd, endSet;
   function selectPoint(second) {
@@ -72,10 +73,11 @@ const PaperView = (() => {
       return;
     }
     const home = Plate.homePose();
-    let p = run.sim ? Plate.paperPoint(run.at(Lab.watched) ?? run.sim) : home;
+    const frame = run.sim && !Assembly.frameAll(level);
+    const p = frame ? Plate.paperPoint(run.at(Lab.watched) ?? run.sim) : home;
     cam.locked = false;
     cam.travel(p.x, p.y, home.z, () => {
-      if (run.sim) {
+      if (frame) {
         cam.auto = false;
         refresh();
       } else Workspace.fit();
@@ -96,7 +98,7 @@ const PaperView = (() => {
     form.elements.y.min = allowBelow ? -limit : 0;
     $('#coordName').textContent = level.plan || run.sim?.sky ? '세로' : '높이';
     for (const opt of drop.options)
-      if (['ball', 'pin', 'pulley', 'rope'].includes(opt.value))
+      if (['ball', 'pin', 'pulley', 'rope', 'gear', ...Object.keys(Couplings.names)].includes(opt.value))
         opt.hidden = opt.disabled = !(level.free && !run.sim);
     drop.querySelector('[value="rod"]').textContent = level.free && !run.sim ? '막대' : '자유 막대';
     drop.value = Lab.tool === 'motor' ? 'motors' : Lab.tool ?? Editor.armed ?? '';
@@ -140,6 +142,8 @@ const PaperView = (() => {
     }
     for (const p of run.points()) add('공 ' + p.id, p, true);
     for (const p of level.pins ?? []) add('고정점 O' + p.id.slice(1), p);
+    for (const g of level.gears ?? [])
+      add(Connections.name(g.id), Gears.point(level, { gear: g.id, t: 0, angle: 0 }, run.sim));
     for (const w of Rigging.wheels(level, run.world, run.sim, run.points())) add('도르래 P' + w.id.slice(1), w);
     for (const j of level.links ?? []) {
       const ends = j.a + '–' + j.b;
@@ -167,7 +171,8 @@ const PaperView = (() => {
     (span() && Lab.start ? x2 : x).select();
   }
   drop.onchange = () => {
-    dlg.querySelector('h2').textContent = span() ? (drop.value === 'rod' ? '막대' : '실') + '의 양 끝' : '좌표로 이동';
+    dlg.querySelector('h2').textContent = span() ?
+      (Couplings.names[drop.value] || (drop.value === 'rod' ? '막대' : '실')) + '의 양 끝' : '좌표로 이동';
     $('#spanStart .endMark').hidden = $('#spanNote').hidden = $('#spanEnd').hidden = x2.disabled = y2.disabled = !span();
     $('#secondY').textContent = level.plan ? '세로' : '높이';
     selectPoint(span() && !!Lab.start && drop.value === Lab.tool);
@@ -185,7 +190,7 @@ const PaperView = (() => {
     const k = drop.value;
     if (k) {
       const ok = span() ? Lab.placeSpan(k, p, { x: +x2.value, y: y2.value - (level.plan ? 0 : Physics.radius) })
-        : ['ball', 'pin', 'pulley'].includes(k) ? Lab.place(k, p, null, true) : Editor.placeAt(k, p);
+        : ['ball', 'pin', 'pulley', 'gear'].includes(k) ? Lab.place(k, p, null, true) : Editor.placeAt(k, p);
       if (!ok) {
         $('#placeError').textContent = $('#notice').textContent;
         $('#notice').hidden = true;

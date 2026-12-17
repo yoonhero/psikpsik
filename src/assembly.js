@@ -24,6 +24,10 @@ const Assembly = (() => {
       balls: [ball('A', -6, 4, 1, 6)],
       pins: [],
       wheels: [],
+      gears: [],
+      induction: 0,
+      fieldBox: null,
+      joined: false,
       links: [],
       ...options,
     };
@@ -68,10 +72,11 @@ const Assembly = (() => {
   }
   const design = (q) => (q.balls ? q : fromQuestion(q));
   const node = (l, id) => l.balls.find((b) => b.id === id) ?? l.pins.find((p) => p.id === id);
-  const get = (l, id) => node(l, id) ?? l.links.find((j) => j.id === id) ?? l.wheels?.find((w) => w.id === id);
+  const get = (l, id) => node(l, id) ?? l.links.find((j) => j.id === id) ??
+    l.wheels?.find((w) => w.id === id) ?? Gears.get(l, id);
   const isPin = (p) => p.id.startsWith('p');
   const attached = (l, id) => l.links.filter((j) => j.a === id || j.b === id ||
-    j.a?.rod === id || j.b?.rod === id || j.via?.some((w) => w.id === id));
+    Rigging.owner(j.a) === id || Rigging.owner(j.b) === id || j.via?.some((w) => w.id === id));
   const ends = (l, j) => [node(l, j.a), node(l, j.b)];
   function fresh(l, type) {
     if (type === 'ball') {
@@ -87,7 +92,7 @@ const Assembly = (() => {
       } while (node(l, id));
       return id;
     }
-    const prefix = type === 'pin' ? 'p' : type === 'wheel' ? 'w' : 'j';
+    const prefix = type === 'pin' ? 'p' : type === 'wheel' ? 'w' : type === 'gear' ? 'g' : 'j';
     let n = 1;
     while (get(l, prefix + n)) n++;
     return prefix + n;
@@ -121,11 +126,12 @@ const Assembly = (() => {
   function freeGuides(l) {
     for (const j of l.links)
       if (j.kind === 'pulley' && ends(l, j).some((p) => p &&
-        (p.fixed || p.mount || attached(l, p.id).length > 1 || l.wheels?.some((w) => w.hub === p.id))))
+        (p.fixed || p.mount || p.guide != null || attached(l, p.id).length > 1 || l.wheels?.some((w) => w.hub === p.id))))
         unguide(l, j);
   }
-  function connect(l, kind, a, b, via = []) {
+  function connect(l, kind, a, b, via = [], world = {}) {
     const j = { id: fresh(l, 'link'), kind, a: Rigging.ref(a), b: Rigging.ref(b) };
+    if (Couplings.has(j)) Couplings.prepare(j, kind, Couplings.span(l, world, j));
     if (kind === 'rope') {
       j.slack = 0;
       if (via.length) j.via = via.map(({ id, side }) => side ? { id, side } : { id });
@@ -141,9 +147,11 @@ const Assembly = (() => {
   function remove(l, id) {
     l.balls = l.balls.filter((b) => b.id !== id);
     l.pins = l.pins.filter((p) => p.id !== id);
+    if (l.gears) l.gears = l.gears.filter((o) => o.id !== id);
+    for (const b of l.balls) if (b.mount?.gear === id) delete b.mount;
     const deleted = new Set([id, ...attached(l, id).map((j) => j.id)]);
     for (const w of l.wheels ?? [])
-      if (deleted.has(w.hub?.rod ?? w.hub)) deleted.add(w.id);
+      if (deleted.has(Rigging.owner(w.hub))) deleted.add(w.id);
     if (l.wheels) l.wheels = l.wheels.filter((w) => !deleted.has(w.id));
     l.links = l.links.filter((j) => !deleted.has(j.id) && !deleted.has(j.a?.rod) && !deleted.has(j.b?.rod));
     l.links = l.links.filter((j) => !j.via?.some((w) => deleted.has(w.id)));
@@ -207,8 +215,24 @@ const Assembly = (() => {
   // Return a specific reason before constructing an impossible joint.
   function issue(l, world = {}) {
     const pairs = new Set();
+    const gears = Gears.issue(l);
+    if (gears) return gears;
+    if (l.induction != null && !(Math.abs(l.induction) <= 10)) return '자기장의 세기를 확인하세요.';
+    const box = l.fieldBox;
+    if (box && (!Number.isFinite(box.x + box.y + box.width + box.height) || box.width <= 0 || box.height <= 0))
+      return '자기장 영역의 위치와 크기를 확인하세요.';
     for (const b of l.balls) {
+      if (b.charge != null && !(Math.abs(b.charge) <= 10)) return '전하량을 확인하세요.';
+      const f = b.driveForce;
+      if (f && (!(f.force >= 0 && f.force <= 200) || !(f.hz >= 0 && f.hz <= 50) || !Number.isFinite(f.angle + f.phase)))
+        return '외력의 크기와 주기, 방향을 확인하세요.';
+      if (b.guide != null && !Number.isFinite(b.guide)) return '가이드 방향을 확인하세요.';
       if (!b.mount) continue;
+      if (b.mount.gear) {
+        const pin = Gears.point(l, b.mount);
+        if (!pin || delta(b, pin) > 1e-6) return '공 ' + b.id + '의 기어 위치를 확인하세요.';
+        continue;
+      }
       const { rod, t } = b.mount;
       const support = world.lines?.find((o) => o.id === rod && !o.bend);
       if (!support || !Number.isFinite(t) || t < 0 || t > 1 || delta(b, Hinges.at(support, t)) > 1e-6)
@@ -219,6 +243,11 @@ const Assembly = (() => {
       if (w.hub && !Rigging.point(l, world, w.hub)) return '도르래 중심을 연결할 물체를 확인하세요.';
     }
     for (const j of l.links) {
+      if (Couplings.has(j)) {
+        const reason = Couplings.issue(l, world, j, pairs);
+        if (reason) return reason;
+        continue;
+      }
       if (j.kind === 'rope') {
         const reason = Rigging.issue(l, world, j, pairs);
         if (reason) return reason;
@@ -244,6 +273,8 @@ const Assembly = (() => {
   }
   return {
     flatSpeedLimit: 250,
+    hasMachine: (l) => !!(l.free && (l.gears?.length || l.links.some(Couplings.has))),
+    frameAll: (l) => l.joined || Assembly.hasMachine(l),
     ball,
     paper,
     terrestrial,

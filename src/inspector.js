@@ -214,7 +214,8 @@ const Inspector = (() => {
     if (placed && (Objects.keys.includes(key) || count > 1)) extra.push(['copy', '복제', 'copy']);
     if (key === 'motors') {
       extra.push(['reverse', '방향 반전', 'mirror']);
-      if (placed && (typeof o.target === 'number' || (level.free && !run.sim))) extra.push(['shaft', '막대 선택', 'edit']);
+      if (placed && (typeof o.target === 'number' || (level.free && !run.sim)))
+        extra.push(['shaft', Gears.get(level, o.target) ? '기어 선택' : '막대 선택', 'edit']);
     }
     if (key === 'lines' && o?.kind === 'rod' && count === 1) {
       if (level.free && !run.sim) extra.push(['keepLength', o.keepLength ? '길이 고정 풀기' : '길이 고정', 'edit']);
@@ -245,6 +246,10 @@ const Inspector = (() => {
     history();
     for (const button of tray.querySelectorAll('[data-tool]')) {
       const sheet = level.free && !run.sim && button.dataset.tool === 'pad';
+      if (button.dataset.tool === 'spring') {
+        button.querySelector('span').textContent = level.free ? '발사대' : '용수철';
+        button.title = '바닥이 고정된 용수철 발사대';
+      }
       if (button.dataset.tool === 'pad') {
         button.querySelector('span').textContent = sheet ? '고무판' : toolList.lines.name;
         button.title = sheet ? '고무판 그리기' : toolList.lines.tip;

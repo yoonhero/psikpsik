@@ -134,7 +134,7 @@ class Camera {
       // The initial lab close-up already fits the whole apparatus. Use the
       // physical viewport including SVG letterboxing, and don't follow a
       // counterweight while it is still safely inside this composition.
-      const aspect = this.svg.clientWidth / this.svg.clientHeight || view.width / 384;
+      const aspect = this.aspect || this.svg.clientWidth / this.svg.clientHeight || view.width / 384;
       const half = this.atHome ? Math.max(view.width / 2, 192 * aspect) : view.width / 2;
       const height = this.atHome ? Math.max(192, half / aspect) : 192;
       const horizontal = Math.max(32, half - gap - 90 * ease((-y - 50) / 145));

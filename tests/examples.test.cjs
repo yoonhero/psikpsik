@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const { Experiment, Physics, practiceExamples } = require('./test-env.cjs');
+const { Experiment, Physics, Couplings, Gears, practiceExamples } = require('./test-env.cjs');
 const examples = practiceExamples();
 for (const [index, s] of examples.entries())
   test('example ' + s.name, () => {
@@ -10,14 +10,35 @@ for (const [index, s] of examples.entries())
     const r = new Experiment(s.level);
     r.world = s.world;
     r.start();
-    let maxERR = 0;
+    const struts = s.level.links.filter((j) => j.kind === 'strut')
+      .map((j) => [j.id, Couplings.span(s.level, s.world, j)]);
+    const mesh = Gears.pairs(s.level);
+    let maxERR = 0, maxStretch = 0, maxSlip = 0;
     while (!r.sim.done && r.tick < 480 * 80) {
       r.step();
       const { x, y } = r.sim;
       assert(Number.isFinite(x + y));
+      if (struts.length) {
+        for (const p of r.points()) assert(Number.isFinite(p.x + p.y + p.vx + p.vy));
+        for (const [id, initial] of struts) {
+          const v = r.sim.axial[id];
+          assert(Number.isFinite(v.force));
+          maxStretch = Math.max(maxStretch, Math.abs(v.length - initial));
+        }
+        for (const [a, b] of mesh) {
+          const gears = r.sim.gears;
+          const drift = Gears.radius(a) * gears[a.id].turn + Gears.radius(b) * gears[b.id].turn;
+          maxSlip = Math.max(maxSlip, Math.abs(drift));
+        }
+      }
       if (!index) maxERR = Math.max(maxERR, Math.abs(Math.hypot(x - 6.5, y - 3.35) - 2.5));
     }
     assert(r.done);
+    if (struts.length) {
+      assert(r.sim.t >= 15, 'stopped before full run');
+      assert(maxStretch < 0.0005, 'strut error ' + maxStretch);
+      assert(maxSlip < 0.0005, 'pitch displacement error ' + maxSlip);
+    }
     if (index === 0) assert(maxERR < 0.005, 'radius error ' + maxERR);
     else if (index < 3) {
       assert(r.sim.springPeak > 0.04);

@@ -2,6 +2,28 @@
 // tick. A CSV export after a rewind cannot contain discarded future inputs.
 const Measures = (() => {
   const height = (l, p) => p.y + (l.plan ? 0 : Physics.radius);
+  function axial(r, s, j) {
+    if (s.t !== 0) return s.axial?.[j.id];
+    // A dashpot can carry load at release. Interpolate velocities along
+    // a two-mass frame. Independent shafts and loose bars start at rest.
+    function endpoint(ref) {
+      const p = Rigging.point(r.level, r.design, ref);
+      if (typeof ref === 'string') return r.at(ref, s) ?? p;
+      if (typeof ref.rod !== 'string') return p;
+      const link = Assembly.get(r.level, ref.rod);
+      const a = r.at(link.a, s), b = r.at(link.b, s);
+      const interpolate = (key) => (1 - ref.t) * (a?.[key] || 0) + ref.t * (b?.[key] || 0);
+      return { ...p, vx: interpolate('vx'), vy: interpolate('vy') };
+    }
+    const a = endpoint(j.a), b = endpoint(j.b);
+    if (!a || !b) return;
+    const length = delta(a, b);
+    const fixed = Couplings.fixedSpans(r.level).has(Couplings.sockets(j));
+    const rate = !fixed && length ? (((b.vx || 0) - (a.vx || 0)) * (b.x - a.x) +
+      ((b.vy || 0) - (a.vy || 0)) * (b.y - a.y)) / length : 0;
+    const force = j.kind === 'spring' ? j.k * (length - j.rest) : j.kind === 'damper' ? j.c * rate : undefined;
+    return { length, rate, force };
+  }
   function spin(r, s, j) {
     if (typeof j === 'number') {
       const bar = (r.log[s.cursor - 1]?.world ?? r.design).lines.find((o) => o.id === j && o.kind === 'rod');
@@ -29,6 +51,13 @@ const Measures = (() => {
         (s) => { const p = at(s); return p && height(r.level, p); });
       add(id + 'vx_m_s', b.id, name, '가로 속도', 'm/s', (s) => at(s)?.vx);
       add(id + 'vy_m_s', b.id, name, '세로 속도', 'm/s', (s) => at(s)?.vy);
+      if (b.driveForce?.force)
+        add(id + 'drive_N', b.id, name, '외력', 'N', (s) => Mechanics.amplitude(b.driveForce, s.t));
+      if (b.charge && r.level.induction) {
+        const qB = (p) => b.charge * Mechanics.induction(r.level, p);
+        add(id + 'magnetic_x_N', b.id, name, '가로 자기력', 'N', (s) => qB(at(s)) * at(s).vy);
+        add(id + 'magnetic_y_N', b.id, name, '세로 자기력', 'N', (s) => -qB(at(s)) * at(s).vx);
+      }
     }
     function bar(key, id, name) {
       const probe = typeof id === 'number' ? 'r' + id : id.id;
@@ -43,7 +72,26 @@ const Measures = (() => {
           (s) => s.cords?.[j.id]?.slack ?? (s.t === 0 ? initial?.slack : undefined));
         add(j.id + '_length_m', j.id, name, '전체 길이', 'm',
           (s) => s.cords?.[j.id]?.length ?? (s.t === 0 ? initial?.length : undefined));
+      } else if (Couplings.has(j)) {
+        const name = Couplings.names[j.kind] + ' ' + j.id.slice(1);
+        const value = (s) => axial(r, s, j);
+        add(j.id + '_force_N', j.id, name, '축력', 'N', (s) => value(s)?.force);
+        add(j.id + '_length_m', j.id, name, '길이', 'm', (s) => value(s)?.length);
+        if (j.kind !== 'strut')
+          add(j.id + '_rate_m_s', j.id, name, '길이 변화율', 'm/s', (s) => value(s)?.rate);
+        if (j.kind === 'spring') {
+          add(j.id + '_energy_J', j.id, name, '탄성 에너지', 'J', (s) => {
+            const a = value(s);
+            return a && j.k * (a.length - j.rest) ** 2 / 2;
+          });
+        }
       } else if (j.kind === 'rod') bar(j.id, j, '연결봉 ' + j.a + '–' + j.b);
+    }
+    for (const g of r.level.gears ?? []) {
+      const id = g.id, name = (g.rack ? '구름바퀴 ' : '기어 ') + id.slice(1);
+      add(id + '_omega_rad_s', id, name, '각속도', 'rad/s', (s) => s.gears?.[id]?.speed);
+      add(id + '_angle_rad', id, name, '회전각', 'rad', (s) => s.gears?.[id]?.turn);
+      if (g.rack) add(id + '_travel_m', id, name, '이동 거리', 'm', (s) => s.gears?.[id]?.travel);
     }
     const bars = new Set(), drives = new Set();
     for (const w of [r.design, ...r.log.slice(0, r.sim.cursor).map((entry) => entry.world)]) {
@@ -109,5 +157,5 @@ const Measures = (() => {
     flush();
     return points;
   }
-  return { height, spin, csv, columns, closest, trace };
+  return { height, spin, axial, csv, columns, closest, trace };
 })();

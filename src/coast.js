@@ -246,7 +246,8 @@ const Coast = (() => {
   }
 
   function step(orbit, state, level, world, set, devices, nozzles) {
-    if (level.links.length || level.wheels?.some((w) => w.hub) || world.lines?.some((o) => o.kind === 'rod') ||
+    if (set.excitation || level.links.length || level.gears?.length || level.wheels?.some((w) => w.hub) ||
+        level.balls.some((b) => b.guide != null) || world.lines?.some((o) => o.kind === 'rod') ||
         world.sand?.some((o) => !o.fixed && o.strength)) return false;
     for (const { joint } of devices.springs.values())
       if (joint.getJointSpeed() || joint.getJointTranslation()) return false;

@@ -3,12 +3,16 @@
 // massless frames. Both use the same fractional distance from the first end.
 const Rigging = (() => {
   const A = Assembly;
-  const ref = (p) => typeof p === 'string' ? p : p.rod != null ? { rod: p.rod, t: p.t } : p.id;
-  const tag = (id) => typeof id === 'string' ? id : id.rod + '@' + id.t;
+  const owner = (p) => p?.gear ?? p?.rod ?? p;
+  const ref = (p) => typeof p === 'string' ? p : p.gear ? { gear: p.gear, t: p.t, angle: p.angle }
+    : p.rod != null ? { rod: p.rod, t: p.t } : p.id;
+  const tag = (id) => typeof id === 'string' ? id : id.gear ? id.gear + '@' + id.t + '/' + (id.t ? (id.angle % 360 + 360) % 360 : 0)
+    : id.rod + '@' + id.t;
   function point(l, world, end, state, points) {
     const node = (id) => points?.find((p) => p.id === id) ?? A.node(l, id);
     if (typeof end === 'string') return node(end);
     if (!end || !(end.t >= 0 && end.t <= 1)) return;
+    if (end.gear) return Gears.point(l, end, state);
     if (typeof end.rod === 'number') {
       const o = world.lines?.find((o) => o.id === end.rod);
       if (o && !o.bend) return A.between(...Objects.ends(Physics.pose(o, state)), end.t);
@@ -20,7 +24,8 @@ const Rigging = (() => {
   function prune(l, world) {
     Hinges.positionLoads(l, world, true);
     for (const w of l.wheels ?? []) if (w.hub && !point(l, world, w.hub)) A.remove(l, w.id);
-    l.links = l.links.filter((j) => j.kind !== 'rope' || (point(l, world, j.a) && point(l, world, j.b)));
+    l.links = l.links.filter((j) => (j.kind !== 'rope' && !Couplings.has(j)) ||
+      (point(l, world, j.a) && point(l, world, j.b)));
   }
   // A strand is a convenient handle for its whole connected mechanism.
   // Use IDs (including numeric bar IDs) so a loop cannot move a node twice.
@@ -31,7 +36,7 @@ const Rigging = (() => {
       graph.get(u).push(v);
     }
     function link(u, end) {
-      const v = end.rod ?? end;
+      const v = owner(end);
       edge(u, v);
       edge(v, u);
     }
@@ -41,6 +46,7 @@ const Rigging = (() => {
       for (const w of j.via ?? []) link(j.id, w.id);
     }
     for (const b of l.balls) if (b.mount) link(b.id, b.mount);
+    for (const [a, b] of Gears.pairs(l)) link(a.id, b.id);
     for (const w of l.wheels ?? []) if (w.hub) link(w.id, w.hub);
     for (const o of world.lines) if (o.parent != null) link(o.id, o.parent);
     for (const m of world.motors) link(m.id, m.target);
@@ -50,7 +56,7 @@ const Rigging = (() => {
   }
   function translate(l, world, parts, dx, dy) {
     const scene = structuredClone(l);
-    for (const p of [...scene.balls, ...scene.pins, ...(scene.wheels ?? [])]) {
+    for (const p of [...scene.balls, ...scene.pins, ...(scene.wheels ?? []), ...(scene.gears ?? [])]) {
       if (!parts.has(p.id)) continue;
       p.x += dx;
       p.y += dy;
@@ -61,15 +67,16 @@ const Rigging = (() => {
     return { scene, layout: { ...world, lines } };
   }
   function midpoint(l, world, parts) {
-    const nodes = [...l.balls, ...l.pins, ...wheels(l, world)].filter((p) => parts.has(p.id));
+    const nodes = [...l.balls, ...l.pins, ...wheels(l, world), ...(l.gears ?? [])].filter((p) => parts.has(p.id));
     for (const o of world.lines) if (parts.has(o.id)) nodes.push(...Objects.ends(o));
     for (const j of l.links) if (j.kind === 'pulley' && parts.has(j.id)) nodes.push(A.wheel(l, j));
     return Objects.bounds(nodes.map((item) => ({ key: 'node', item })));
   }
   // Allocate every new identifier before reconnecting anything. A moving
   // wheel may be on a bar whose own pivot is on an even later bar.
-  function duplicate(l, world, parts, nextId, dx, dy) {
-    const moved = translate(l, world, parts, dx, dy);
+  function duplicate(l, world, parts, nextId, dx, dy, source) {
+    const from = source?.world ?? world;
+    const moved = translate(source?.level ?? l, from, parts, dx, dy);
     const scene = structuredClone(l);
     const layout = { ...world, lines: world.lines.slice(), motors: world.motors.slice() };
     const ids = new Map(), copies = [];
@@ -86,16 +93,59 @@ const Rigging = (() => {
     insert(moved.scene.balls, scene.balls, 'ball');
     insert(moved.scene.pins, scene.pins, 'pin');
     insert(moved.scene.wheels, scene.wheels, 'wheel');
+    if (scene.gears) insert(moved.scene.gears, scene.gears, 'gear');
     insert(moved.scene.links, scene.links, 'link');
     insert(moved.layout.lines, layout.lines);
-    insert(world.motors, layout.motors);
-    const resolve = (p) => p.rod != null ? { ...p, rod: ids.get(p.rod) } : ids.get(p);
+    insert(from.motors, layout.motors);
+    const resolve = (p) => p.gear ? { ...p, gear: ids.get(p.gear) }
+      : p.rod != null ? { ...p, rod: ids.get(p.rod) } : ids.get(p);
     for (const o of copies) {
       for (const key of ['a', 'b', 'mount', 'hub', 'parent', 'target'])
         if (o[key] != null) o[key] = resolve(o[key]);
       if (o.via) o.via = o.via.map((w) => ({ ...w, id: ids.get(w.id) }));
     }
     return { scene, layout, ids, nextId };
+  }
+  function bounds(l, world) {
+    const points = [...l.balls, ...l.pins];
+    for (const g of [...A.wheels(l, world), ...(l.gears ?? [])]) {
+      const r = g.kind === 'gear' ? Gears.radius(g) : g.r;
+      points.push({ x: g.x - r, y: g.y - r }, { x: g.x + r, y: g.y + r * 1.5 });
+    }
+    const devices = Objects.keys.flatMap((key) => (world[key] ?? []).map((item) => ({ key, item })));
+    return Objects.bounds([...devices, ...points.map((item) => ({ key: 'node', item }))]);
+  }
+  // Bring one drawing into another without sharing IDs, timeline events
+  // or mutable arrays. The receiving sheet owns terrain and surface coatings.
+  function canAppend(entry) {
+    const l = entry.level;
+    return !!(l?.free && (l.links.length || l.gears?.length || l.wheels?.length || l.pins.length ||
+      Objects.keys.some((key) => entry.world[key]?.length)));
+  }
+  function append(l, world, nextId, entry) {
+    const { level: other, world: from } = entry;
+    const parts = new Set([other.balls, other.pins, other.wheels ?? [], other.gears ?? [], other.links,
+      from.lines, from.motors].flat().map((o) => o.id));
+    const existing = bounds(l, world), incoming = bounds(other, from);
+    if (!Number.isFinite(incoming.x)) return;
+    const edge = Math.max(existing.x2, l.h ? 0 : -Infinity, l.slope ? Mechanics.slope(l, Physics.radius).end : -Infinity);
+    const dx = Number.isFinite(edge) ? Math.ceil((edge + 2.5 - incoming.x1) * 10) / 10 : 0;
+    const sceneY = l.plan || !other.plan ? 0 : Math.max(0, -incoming.y1);
+    const result = duplicate(l, world, parts, nextId, dx, sceneY, entry);
+    const { scene, layout, ids } = result;
+    scene.joined = true;
+    if (!l.balls.length && scene.balls.length) scene.observe = ids.get(other.observe) ?? scene.balls[0].id;
+    for (const key of Objects.keys) {
+      if (key === 'lines' || !from[key]?.length) continue;
+      const extra = Objects.transform(from[key].map((item) => ({ key, item })), dx, sceneY);
+      layout[key] = [...world[key], ...extra.map(({ item }) => ({ ...item, id: result.nextId++ }))];
+    }
+    if (!l.induction && other.induction) {
+      scene.induction = other.induction;
+      if (other.fieldBox)
+        scene.fieldBox = { ...other.fieldBox, x: other.fieldBox.x + dx, y: other.fieldBox.y + sceneY };
+    }
+    return result;
   }
   function center(l, world, w, state, points) {
     if (!w.hub) return w;
@@ -286,8 +336,13 @@ const Rigging = (() => {
     const layout = { ...r.world, lines: r.world.lines.map((o) => edits.get(o.id) ?? o) };
     const live = { ...layout, lines: r.world.lines.map((o) => edits.get(o.id) ?? Physics.pose(o, s)) };
     const points = r.points(s);
-    const pos = (ref) => point(l, live, ref, null, points);
+    const pos = (ref) => point(l, live, ref, ref?.gear ? s : null, points);
     for (const j of l.links) {
+      if (j.kind === 'strut' && [j.a, j.b].some((p) => edits.has(p?.rod))) {
+        const a = pos(j.a), b = pos(j.b);
+        if (a && b && Math.abs(delta(a, b) - Couplings.span(l, r.design, j)) > 0.0001)
+          return '진자봉의 길이가 달라집니다. 배치 화면에서 두 끝을 옮기세요.';
+      }
       if (j.kind !== 'rope') continue;
       const spec = design(l, r.design, j);
       if (![j.a, j.b, ...spec.wheels.map((w) => w.hub)].some((p) => edits.has(p?.rod))) continue;
@@ -302,6 +357,6 @@ const Rigging = (() => {
     }
     return '';
   }
-  return { ref, tag, point, center, wheels, prune, cluster, translate, midpoint, duplicate,
+  return { ref, tag, owner, point, center, wheels, prune, cluster, translate, midpoint, duplicate, bounds, canAppend, append,
     align, issue, via, thread, tangent, orient, path, design, liveIssue };
 })();

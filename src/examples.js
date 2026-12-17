@@ -162,5 +162,6 @@ function practiceExamples() {
         { ...line(5, 6.57, 7, 5.07), kind: 'rod', mass: 1, pivot: 0, parent: 1, seat: 1 },
       ] },
     ),
+    ...machineExamples(preset),
   ];
 }

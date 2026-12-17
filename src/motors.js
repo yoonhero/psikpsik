@@ -17,12 +17,14 @@ const Motors = (() => {
       if (!o || o.pivot == null) return null;
       return Hinges.at(Physics.pose(o, state), o.pivot);
     }
+    const gear = Gears.get(l, target);
+    if (gear) return Gears.point(l, { gear: target, t: 0, angle: 0 }, state);
     const g = frames(l).find((g) => g.links.some((j) => j.id === target));
     return g && !g.fixed ? g.pivot : null;
   }
   function mounted(l, w, target) {
     const ids =
-      typeof target === 'number'
+      typeof target === 'number' || Gears.get(l, target)
         ? [target]
         : (frames(l)
             .find((g) => g.links.some((j) => j.id === target))

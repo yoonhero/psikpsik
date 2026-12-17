@@ -23,6 +23,41 @@ const Mechanics = (() => {
     };
   }
   const arm = (p, o) => Math.hypot(p.x - o.x, p.y - o.y);
+  // Constrain one material point to a line. Leave the axial displacement
+  // and any rotation of its parent frame completely unconstrained.
+  class Guide extends planck.Joint {
+    constructor(terrain, item, x, y) {
+      super({ collideConnected: true }, terrain, item.body);
+      this.m_type = 'lab-guide';
+      this.item = item;
+      this.x = -y;
+      this.y = x;
+      const p = item.center();
+      this.origin = this.x * p.x + this.y * p.y;
+    }
+    geometry() {
+      const p = Tension.anchor(this.item), b = this.item.body;
+      this.r = p.rx * this.y - p.ry * this.x;
+      this.mass = 1 / (b.m_invMass + b.m_invI * this.r ** 2);
+      return this.x * p.x + this.y * p.y - this.origin;
+    }
+    initVelocityConstraints() { this.geometry(); }
+    solveVelocityConstraints() {
+      const b = this.item.body, s = b.c_velocity;
+      const j = -this.mass * (this.x * s.v.x + this.y * s.v.y + this.r * s.w);
+      s.v.x += b.m_invMass * j * this.x;
+      s.v.y += b.m_invMass * j * this.y;
+      s.w += b.m_invI * j * this.r;
+    }
+    solvePositionConstraints() {
+      const b = this.item.body, p = b.c_position;
+      const error = this.geometry(), j = -this.mass * error;
+      p.c.x += b.m_invMass * j * this.x;
+      p.c.y += b.m_invMass * j * this.y;
+      p.a += b.m_invI * j * this.r;
+      return Math.abs(error) < planck.Settings.linearSlop;
+    }
+  }
   // Separate solution on paper. No devices, integration or recorded answer indices.
   function ideal(q) {
     const { m, v, h, n = 1, kind, g = 10, duration: t, second: b, pivot: o } = q;
@@ -51,6 +86,90 @@ const Mechanics = (() => {
     }
   }
 
+  // Fixed-axis harmonic excitation. The optional magnetic field is uniform,
+  // perpendicular to the page (+B towards the reader). It does no work.
+  const amplitude = (drive, t) =>
+    drive.force * Math.cos(2 * Math.PI * drive.hz * t + drive.phase * Math.PI / 180);
+  const inside = (box, p) => !box || (p.x >= box.x && p.x <= box.x + box.width &&
+    p.y >= box.y && p.y <= box.y + box.height);
+  function induction(l, p) {
+    return l.induction && inside(l.fieldBox, p) ? l.induction : 0;
+  }
+  // Fraction of the free-flight segment inside a rectangular uniform field.
+  // Clip entry and exit separately so even a strip crossed within one
+  // substep has the right exposure. Positions are the centres of charge.
+  function exposure(box, p, v, h) {
+    if (!box) return 1;
+    let start = 0, end = 1;
+    for (const axis of ['x', 'y']) {
+      const span = axis === 'x' ? box.width : box.height;
+      const a = box[axis] - p[axis], b = a + span, d = v[axis] * h;
+      if (!d) {
+        if (a > 0 || b < 0) return 0;
+        continue;
+      }
+      start = Math.max(start, (d > 0 ? a : b) / d);
+      end = Math.min(end, (d > 0 ? b : a) / d);
+      if (end <= start) return 0;
+    }
+    return end - start;
+  }
+  // Instantaneous applied loads for the arrows and meters. A guide may
+  // supply a balancing reaction. Only loads() integrates the motion.
+  function loadVector(l, b, p, t, out) {
+    if (b?.driveForce?.force) {
+      const f = amplitude(b.driveForce, t);
+      const [x, y] = Physics.axis(b.driveForce.angle);
+      out.fx += f * x;
+      out.fy += f * y;
+      out.drive = true;
+    }
+    const qB = b?.charge * induction(l, p);
+    if (qB) {
+      out.fx += qB * p.vy;
+      out.fy -= qB * p.vx;
+      out.magnetic = true;
+    }
+    return out;
+  }
+  function loads(l, byId) {
+    const active = [];
+    let rate = 0;
+    for (const b of l.balls) {
+      const qB = (b.charge || 0) * (l.induction || 0), drive = b.driveForce;
+      if (!qB && !drive?.force) continue;
+      const item = byId.get(b.id);
+      if (item.body.isStatic()) continue;
+      const [x, y] = Physics.axis(drive?.angle ?? 0);
+      // The component perpendicular to an ideal slide is a support reaction.
+      active.push({ item, drive, x, y, qB: b.guide == null ? qB : 0 });
+      rate = Math.max(rate, Math.abs(qB) / b.m, (drive?.hz || 0) * 2 * Math.PI);
+    }
+    if (!active.length) return;
+    function apply(t, h) {
+      for (const { item, drive, x, y, qB } of active) {
+        const body = item.body, p = item.center();
+        if (drive?.force) {
+          const force = amplitude(drive, t + h / 2);
+          body.applyForce(new Vec2(force * x, force * y), p, true);
+        }
+        if (!qB) continue;
+        // Implicit midpoint applied to the point velocity v, including spin.
+        // K maps a point impulse to the velocity change there. Solve the 2x2
+        // system J = h q B (v + KJ / 2) × z, rather than injecting energy
+        // by applying a transverse force at the start-of-step velocity.
+        const c = body.getWorldCenter(), rx = p.x - c.x, ry = p.y - c.y;
+        const m = body.m_invMass, i = body.m_invI, v = item.velocity();
+        const xx = m + i * ry * ry, yy = m + i * rx * rx, xy = -i * rx * ry;
+        const a = 0.5 * h * qB * exposure(l.fieldBox, p, v, h);
+        if (!a) continue;
+        const f = 2 * a / (1 + a * a * (xx * yy - xy * xy));
+        body.applyLinearImpulse(new Vec2(f * ((1 + a * xy) * v.y - a * yy * v.x),
+          -f * ((1 - a * xy) * v.x + a * xx * v.y)), p, true);
+      }
+    }
+    return { apply, rate };
+  }
   function assemble(engine, terrain, q, l, state, radius) {
     const subjects = [],
       rods = [],
@@ -58,6 +177,7 @@ const Mechanics = (() => {
       byId = new Map(),
       fixtures = new Map();
     const poses = [state, ...state.others];
+    const { gears, read: readGears } = Gears.create(engine, terrain, l, state);
     const local = (point, c) => new Vec2(point.x - c.x, point.y - c.y);
     for (const group of Assembly.groups(l)) {
       const { center, mass, inertia, pivot, fixed, balls, links } = group;
@@ -161,7 +281,27 @@ const Mechanics = (() => {
         state.inertia = inertia;
       }
     }
-    for (const b of l.balls) subjects.push(byId.get(b.id));
+    for (const b of l.balls) {
+      const item = byId.get(b.id);
+      subjects.push(item);
+      if (item.body.isStatic()) continue;
+      if (b.guide != null) {
+        // A frictionless slider constrains only the centre of this mass,
+        // even when a frame swings about it. No axial suspension or motor.
+        const [x, y] = Physics.axis(b.guide);
+        engine.createJoint(new Guide(terrain, item, x, y));
+        if (!item.frame.links.length) {
+          const speed = item.p.vx * x + item.p.vy * y;
+          item.body.setLinearVelocity(new Vec2(speed * x, speed * y));
+        }
+      }
+      if (b.mount?.gear) {
+        const { g, body } = gears.get(b.mount.gear);
+        engine.createJoint(new RevoluteJoint({
+          localAnchorA: Gears.offset(g, b.mount), localAnchorB: item.offset, collideConnected: false,
+        }, body, item.body));
+      }
+    }
     for (const item of subjects) item.read();
     for (const p of l.pins) byId.set(p.id, { body: terrain, offset: new Vec2(p.x, p.y) });
     for (const j of l.links) {
@@ -265,7 +405,8 @@ const Mechanics = (() => {
       if (q.kind === 'incline') state.value = Math.hypot(state.vx, state.vy);
       state.done = true;
     }
-    return { a, b, rods, frames, subjects, byId, fixtures, drive, brake, measure };
+    return { a, b, rods, frames, subjects, byId, fixtures, drive, brake, measure, gears, readGears,
+      excitation: loads(l, byId) };
   }
-  return { slope, ideal, assemble };
+  return { slope, ideal, assemble, amplitude, loadVector, induction };
 })();

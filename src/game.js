@@ -154,6 +154,8 @@ function submit() {
   film();
 }
 function film(play = true) {
+  const target = Assembly.hasMachine(level) ? Lab.selected ?? Editor.selected?.target ??
+    (Editor.selected?.kind === 'rod' ? 'r' + Editor.selected.id : null) : null;
   cancelSeek();
   screen('workbench');
   phase = 'film';
@@ -170,7 +172,7 @@ function film(play = true) {
   $('#answer').title = $('#answer').ariaLabel = level.free ? '배치 수정' :
     mine === null ? '답 고르기' : '내 답 ' + unit(mine) + ' 고치기';
   $('#skip').hidden = false;
-  if (level.free) Lab.readout();
+  if (level.free) Lab.readout(target);
   Plate.setup(level, run.world, 'film');
   Plate.target(mine);
   Editor.start(false);
@@ -361,14 +363,18 @@ function updateTransport() {
     : null;
   for (const [i, p] of points.entries()) {
     const f = Physics.fieldAt(run.world, p, {}, screens);
+    if (level.free) Mechanics.loadVector(level, level.balls[i], p, s.t, f);
     Plate.fieldVector(p, vector ? f : null, i);
-    if ((f.wind || f.magnet || f.drag || f.grainContact) && (!source || p === watching)) source = { ...f, id: p.id };
+    if ((f.wind || f.magnet || f.drag || f.grainContact ||
+      ((f.drive || f.magnetic) && p === watching)) && (!source || p === watching)) source = { ...f, id: p.id };
   }
   if (!reading && !s.done) {
     if (source) {
       const sources = [
         source.wind ? '바람' : '',
         source.magnet ? '자석' : '',
+        source.drive ? '외력' : '',
+        source.magnetic ? '자기력' : '',
         source.drag || source.grainContact ? '모래' : '',
       ].filter(Boolean);
       reading =
@@ -379,6 +385,8 @@ function updateTransport() {
         ' N';
     } else if (level.free && watching) {
       if (watching.omega !== undefined) reading = 'ω = ' + decimal(watching.omega) + ' rad/s';
+      else if (Assembly.hasMachine(level))
+        reading = (level.plan ? '세로 ' : '높이 ') + decimal(Measures.height(level, watching)) + ' m';
       else if (level.links.some((j) => j.kind === 'pulley' && (j.a === watching.id || j.b === watching.id)))
         reading = 'Δh = ' + decimal(watching.y - Assembly.node(level, watching.id).y) + ' m';
       else if (run.points(s).length === 2) {
@@ -398,8 +406,11 @@ function updateTransport() {
     textValue($('#meter'), main);
     reading = extra;
   } else if (level.free && !s.done && watching && !measurement && !source) {
-    const j = level.links.find((j) => j.kind === 'rope' && (j.a === watching.id || j.b === watching.id));
+    const links = level.links.filter((j) => j.a === watching.id || j.b === watching.id);
+    const j = links.find((j) => j.kind === 'rope');
     if (j && s.cords?.[j.id]) reading = Parts.tension(s.cords[j.id]);
+    else if (links.length === 1 && s.axial?.[links[0].id] && !(s.lastContact && s.t - s.lastContact.t < 0.23))
+      reading = Parts.axialForce(s.axial[links[0].id].force);
   }
   textValue($('#reading'), reading);
   if (s.sky && (s.sky.ink || s.sky.id === watching?.id || s.done)) {

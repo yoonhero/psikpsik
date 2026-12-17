@@ -73,11 +73,21 @@ const HistoryPlot = (() => {
   }
   function choose() {
     const selected = cols.find((c) => c.key === quantity.value);
+    for (const row of document.querySelectorAll('#partsIndex [data-plot]'))
+      row.setAttribute('aria-current', row.dataset.plot === selected.probe);
     compare.replaceChildren(new Option('비교 안 함', ''));
     for (const c of cols) if (c !== selected && c.quantity === selected.quantity)
       compare.append(new Option(c.name, c.key));
     compare.hidden = compare.options.length < 2;
     plot();
+  }
+  const prefer = (c) => ['장력', '각속도', '축력', '토크', '높이', '세로 위치'].includes(c.quantity);
+  function select(probe) {
+    const c = cols.find((c) => c.probe === probe && prefer(c)) ?? cols.find((c) => c.probe === probe);
+    if (!c) return;
+    quantity.value = c.key;
+    choose();
+    quantity.focus({ preventScroll: true });
   }
   function open(update) {
     end = run.tick;
@@ -89,9 +99,10 @@ const HistoryPlot = (() => {
     box.hidden = false;
     svg.setAttribute('aria-valuemax', duration);
     quantity.replaceChildren(...cols.map((c) => new Option(c.name + ' · ' + c.quantity + ' (' + c.unit + ')', c.key)));
-    const prefer = (c) => c.quantity === '장력' || c.quantity === '각속도';
-    const first = cols.find((c) => c.probe === Lab.probe && prefer(c)) ??
-      cols.find(prefer) ?? cols.find((c) => c.probe === Lab.watched && c.quantity === '높이') ?? cols[0];
+    const first = cols.find((c) => c.probe === Lab.observed && prefer(c)) ??
+      cols.find((c) => c.quantity === '장력') ??
+      cols.find((c) => c.quantity === '각속도' || c.quantity === '축력') ??
+      cols.find((c) => c.probe === Lab.watched && prefer(c)) ?? cols[0];
     quantity.value = first.key;
     choose();
   }
@@ -121,5 +132,5 @@ const HistoryPlot = (() => {
   };
   quantity.onchange = choose;
   compare.onchange = plot;
-  return { open };
+  return { open, select, get selected() { return series?.[0]?.probe; } };
 })();

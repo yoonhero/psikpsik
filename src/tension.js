@@ -110,9 +110,14 @@ const Tension = (() => {
       return { j, spec, impulse: 0, travel: Array(spec.wheels.length).fill(0) };
     });
     const mounted = (l.wheels ?? []).filter((w) => w.hub).map((w) => ({ w }));
-    if (!cords.length && !mounted.length) return null;
+    const axial = Couplings.create(engine, l, world, state, end);
+    if (!cords.length && !mounted.length && !axial) return null;
     function end(ref) {
       if (typeof ref === 'string') return set.byId.get(ref);
+      if (ref.gear) {
+        const { g, body } = set.gears.get(ref.gear);
+        return { body, offset: Gears.offset(g, ref) };
+      }
       if (typeof ref.rod === 'number') {
         const dev = devices.lines.get(ref.rod);
         if (!dev || dev.bend) return;
@@ -129,6 +134,7 @@ const Tension = (() => {
     // graph edge before destroying it, even if the main constraint happens
     // to connect two bodies that will remain in the drawing.
     function drop(body) {
+      axial?.drop(body);
       for (const c of cords) {
         if (!c.members?.some((e) => e?.body === body)) continue;
         c.turns = c.joint?.turns;
@@ -138,6 +144,7 @@ const Tension = (() => {
       for (const item of mounted) if (item.body === body) item.body = null;
     }
     function sync() {
+      axial?.sync();
       for (const item of mounted) {
         if (item.body) continue;
         const anchor = end(item.w.hub);
@@ -167,9 +174,12 @@ const Tension = (() => {
       }
     }
     function collect() {
+      axial?.collect();
       for (const c of cords) if (c.joint) c.impulse += c.joint.impulse;
     }
     function read(dt) {
+      axial?.read(dt);
+      if (!cords.length) return;
       const readings = {};
       for (const c of cords) {
         if (!c.members) continue;
@@ -195,5 +205,5 @@ const Tension = (() => {
     }
     return { sync, collect, read, drop };
   }
-  return { create };
+  return { create, anchor };
 })();

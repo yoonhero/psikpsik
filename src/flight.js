@@ -65,6 +65,7 @@ const Flight = (() => {
   <path d="M13-44Q-7-48-30-35A46 46 0 0 0 20 41C-32 43-42-35 13-44Z" fill="#111" stroke="none"/></g>`;
   function reset(svg, cam, level, edge, ground, scale) {
     status.hidden = true;
+    const apparatus = Assembly.hasMachine(level);
     const X = (x) => edge + x * scale;
     const ruler = svg.querySelector('#ruler');
     const terrain = svg.querySelector('#terrain');
@@ -195,7 +196,7 @@ const Flight = (() => {
       if (next !== tile) {
         tile = next;
         let art = '';
-        if (globe) {
+        if (globe && !apparatus) {
           for (let i = Math.ceil(a); i <= b; i++) {
             const y = ground - scale * (Orbit.surface(globe, i) + Physics.radius) - cam.oy;
             if (!Number.isFinite(y) || (level.h && i >= -8 && i <= 0)) continue;
@@ -217,7 +218,7 @@ const Flight = (() => {
           const sx = X(start) - cam.ox,
             ex = X(end) - cam.ox;
           art += `<path d="M${sx} ${baseline + 0.85}H${ex}" fill="none" stroke="#111" stroke-width="1.7"/><rect x="${sx}" y="${baseline + 1}" width="${ex - sx}" height="9" fill="url(#${level.moon ? 'grit' : 'hatch'})"/>`;
-          if (level.slope) continue;
+          if (level.slope || apparatus) continue;
           const halfTicks = level.kind === 'transfer' && start >= 0;
           for (let i = start; i <= end; i += halfTicks ? 0.5 : 1) {
             if (level.h && (i === 0 || i === -8)) continue;
@@ -295,7 +296,7 @@ const Flight = (() => {
         point.setAttribute('r', clamp(1.28 / z, 0.34, 1.7));
         gridScale(t, z);
       } else if (graduation.childElementCount) graduation.replaceChildren();
-      if (altitude < 4 || gridOn || (globe && altitude > 100000)) {
+      if (altitude < 4 || gridOn || (globe && altitude > 100000) || (apparatus && !run.sim?.inFlight)) {
         ruler.setAttribute('display', 'none');
         return;
       }

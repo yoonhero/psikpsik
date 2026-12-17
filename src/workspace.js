@@ -69,7 +69,7 @@ const Workspace = (() => {
   }
   function fit() {
     Plate.camera.fit();
-    if (level.free && !run.sim) Plate.fitStart();
+    if (level.free && (!run.sim || Assembly.frameAll(level))) Plate.fitStart();
     Plate.clearGuide();
     Editor.refresh();
     if (run.sim) drawFrame();
@@ -170,6 +170,22 @@ const Workspace = (() => {
     if (run.sim) pauseAtCurrent();
     Editor.notice(entry.name + ' 불러옴');
   }
+  const addMode = $('#addMode');
+  function addEntry(entry) {
+    const added = Rigging.append(level, run.world, run.nextId, entry);
+    if (!added) return;
+    const keepsField = level.induction && entry.level.induction;
+    $('#shelf').close();
+    if (Lab.commit(added.scene, null, true, added.layout)) {
+      run.nextId = added.nextId;
+      Editor.notice(entry.name + ' 추가' + (keepsField ? ' · 기존 자기장 유지' : ''));
+    }
+  }
+  function setAddition(on) {
+    addMode.setAttribute('aria-pressed', on);
+    $('#addHint').hidden = !on;
+  }
+  addMode.onclick = () => setAddition(addMode.getAttribute('aria-pressed') !== 'true');
   function list() {
     const container = $('#drawings');
     container.replaceChildren();
@@ -197,7 +213,16 @@ const Workspace = (() => {
         save();
         list();
       };
-      row.append(use, total, erase);
+      row.append(use, total);
+      if (level.free && !run.sim && Rigging.canAppend(entry)) {
+        const add = document.createElement('button');
+        add.textContent = '추가';
+        add.dataset.append = i;
+        add.setAttribute('aria-label', entry.name + ' 장치를 옆에 추가');
+        add.onclick = () => addEntry(entry);
+        row.append(add);
+      }
+      row.append(erase);
       container.append(row);
     }
     if (!entries.length) $('#saveMessage').textContent = '';
@@ -213,6 +238,7 @@ const Workspace = (() => {
   }
   for (const button of $('#shelfTabs').children) button.onclick = () => sheetTab(button);
   function shelf(tab = $('#savedTab')) {
+    setAddition(false);
     $('#shelfTitle').hidden = !!level.free;
     $('#shelfTabs').hidden = !level.free;
     $('#labImport').hidden = !!run.sim;
@@ -223,13 +249,15 @@ const Workspace = (() => {
     $('#inkDemo').hidden = !level.free || !!run.sim || !level.balls.length;
     $('#moonSample').hidden = !level.free || !Flight.unlocked;
     if (level.free && !$('#examples [data-example]')) {
-      const first = ['지레와 도르래', '움직도르래', '이중진자'];
+      const first = ['현가 진자', '3단 이중진자', '기어와 크랭크', '다섯 도르래', '연결 실험실', '지레와 도르래', '움직도르래', '이중진자'];
       const samples = practiceExamples();
-      for (const sample of samples.sort((a, b) => first.includes(b.name) - first.includes(a.name))) {
+      const rank = (s) => first.includes(s.name) ? first.indexOf(s.name) : first.length;
+      for (const sample of samples.sort((a, b) => rank(a) - rank(b))) {
         const option = document.createElement('button');
         option.dataset.example = sample.name;
         option.innerHTML = `<svg viewBox="0 0 120 64" aria-hidden="true" fill="none" stroke="#171717" stroke-width="1.6">${sample.art}</svg><span>${sample.name}</span>`;
-        option.onclick = () => loadEntry(sample);
+        if (Rigging.canAppend(sample)) option.dataset.addable = '';
+        option.onclick = () => addMode.getAttribute('aria-pressed') === 'true' ? addEntry(sample) : loadEntry(sample);
         $('#examples').insertBefore(option, $('#collapseOpen'));
       }
     }
@@ -242,6 +270,10 @@ const Workspace = (() => {
         if (entry.level?.free) {
           const l = entry.level;
           l.wheels ??= [];
+          l.gears ??= [];
+          l.induction ??= 0;
+          l.fieldBox ??= null;
+          l.joined ??= false;
           if (l.flat == null || l.plan || l.moon || !l.g) l.flat = true;
           l.withMoon ??= !l.flat;
           l.earthX ??= l.balls[0]?.x ?? 0;
@@ -364,6 +396,10 @@ const Workspace = (() => {
     cancelAnimationFrame(frameId);
     $('#returnToPuzzle').hidden = true;
     $('#returnToPuzzle').onclick = null;
+    if (location.hash.startsWith('#lab=')) {
+      try { window.history.replaceState(window.history.state, '', location.href.split('#')[0]); }
+      catch { /* Some local file contexts disallow URL changes. */ }
+    }
     onAbandon?.();
     onAbandon = null;
   }
@@ -527,9 +563,13 @@ const Workspace = (() => {
   new ResizeObserver(() => {
     if (phase !== 'workbench' && phase !== 'film') return;
     Plate.viewport();
-    if (level.free && !run.sim && Plate.camera.atHome && !Plate.camera.locked && !Editor.dragging) {
+    // A machine is framed as a whole, including after rotating a phone or
+    // switching to the full paper. Keep a manual pan or zoom untouched.
+    if (level.free && (!run.sim || Assembly.frameAll(level)) &&
+        Plate.camera.atHome && !Plate.camera.locked && !Editor.dragging) {
       Plate.camera.fit();
       Plate.fitStart();
+      if (run.sim && paused) drawFrame();
     } else Plate.camera.paint();
     if (!Editor.dragging) Editor.refresh();
   }).observe($('#diagram'));

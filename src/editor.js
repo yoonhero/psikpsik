@@ -84,7 +84,7 @@ const Editor = (() => {
     hand.disabled = !!level.free && !level.balls.length;
     if (level.free) $('#labPlay').disabled = !run.playable;
     $('#labQuick').hidden = !level.free || !!run.sim || level.moon || !!level.source || level.links.length ||
-      level.wheels.length || level.pins.length || level.balls.length > 1 || Objects.list(run.world).length || !!run.kick;
+      level.wheels.length || level.gears.length || level.pins.length || level.balls.length > 1 || Objects.list(run.world).length || !!run.kick;
     if (!$('#labQuick').hidden) {
       $('#emptyPaper').hidden = !level.balls.length && !level.h && !level.slope;
       $('#firstHint').textContent = !level.balls.length
@@ -1193,9 +1193,23 @@ const Editor = (() => {
       eraseAt(g, p, e);
       return;
     }
+    // Keep the part under the finger on pointerdown even as it moves.
+    // A drag still pans the paper or gives a ball its normal impulse.
+    if (level.free && run.sim && !armed && !entry) {
+      const id = hit?.closest('[data-part]')?.dataset.part;
+      const part = id && Assembly.get(level, id);
+      if (part && (Couplings.has(part) || ['rope', 'gear', 'rod'].includes(part.kind))) {
+        gestureStart(e, 'pan', { observe: id });
+        return;
+      }
+    }
     const touched = run.bodyAt(p, Math.max(0.52, 14 / Plate.ppm));
     if (armed === 'kick' || (!armed && !entry && touched)) {
       if (run.kick) {
+        if (!armed && level.free && run.sim) {
+          gestureStart(e, 'pan', { observe: touched });
+          return;
+        }
         const hand = $('#tray [data-tool=hand]');
         hand.animate([{ background: '#f4d5d1' }, { background: 'transparent' }], { duration: 420 });
         return;
@@ -1336,11 +1350,16 @@ const Editor = (() => {
     }
     if (g.type === 'pan' && !g.moved && commit) {
       select([]);
+      if (g.observe) Lab.watch(g.observe, true, false);
       return;
     }
     if (g.type === 'kick') {
       if (g.moved) kick(g, e, commit);
       else if (commit && (armed === 'kick' || g.editing)) KickEntry.open(g.target);
+      else if (commit && level.free && run.sim && g.target) {
+        select([]);
+        Lab.watch(g.target, true, false);
+      }
     } else if (g.type === 'pan') {
       const a = Plate.camera.point(g.startX, g.startY),
         b = Plate.camera.point(e.clientX, e.clientY);

@@ -580,7 +580,8 @@ const Physics = (() => {
     // adding a hidden ball to the simulation.
     const firstRod = world.lines?.find((o) => o.kind === 'rod');
     const [x, y] = world.sand?.[0]?.points[0] ?? [0, 0];
-    const origin = l.balls[0] ?? (firstRod ? Assembly.between(...Objects.ends(firstRod), 0.5) : { x, y });
+    const origin = l.balls[0] ?? (firstRod ? Assembly.between(...Objects.ends(firstRod), 0.5) :
+      l.gears?.length ? { x: l.gears[0].x, y: l.gears[0].y } : { x, y });
     const particles = l.balls.map((p) => {
       const [u, w] = axis(p.angle);
       return { id: p.id, x: p.x, y: p.y, vx: p.v * u, vy: p.v * w };
@@ -659,6 +660,8 @@ const Physics = (() => {
     if (planet) s.planet = planet;
     const set = Mechanics.assemble(engine, terrain, level, l, s, radius);
     const focus = set.byId.get(l.observe);
+    const inApparatus = focus && (Assembly.attached(l, l.observe).length ||
+      Assembly.node(l, l.observe).mount || Assembly.node(l, l.observe).guide != null);
     const orbit = planet ? Orbit.create(l, set, s, radius, world) : null;
     let tick = 0,
       idle = 0,
@@ -673,7 +676,7 @@ const Physics = (() => {
     // Normal exercises retain a timeout for trapped orbits. Crossing fresh
     // stretches of paper extends the run, including the way back down.
     function measureFlight() {
-      if (l.plan || !focus) return;
+      if (l.plan || !focus || (free && inApparatus)) return;
       const point = focus.p;
       s.high = Math.max(s.high, point.y);
       s.far = Math.max(s.far, Math.abs(point.x));
@@ -781,7 +784,7 @@ const Physics = (() => {
     }
     // Link after all bodies have been built. A live edit can replace the
     // supporting body, which also destroys its old joint inside Planck.
-    const loads = l.balls.filter((b) => b.mount).map((b) => ({ mount: b.mount, item: set.byId.get(b.id) }));
+    const loads = l.balls.filter((b) => b.mount?.rod != null).map((b) => ({ mount: b.mount, item: set.byId.get(b.id) }));
     const seat = (parent, t) => parent.kind === 'rod'
       ? new Vec2((2 * t - 1) * parent.half, 0)
       : Hinges.at(parent, t);
@@ -1077,6 +1080,7 @@ const Physics = (() => {
     let swinging = [];
     const powered = [];
     function readRotors(geometryOnly = false) {
+      if (set.gears.size && !geometryOnly) set.readGears();
       if (!geometryOnly && (powered.length || Object.keys(s.motors).length)) {
         const readings = {};
         for (const [drive, joint] of powered) {
@@ -1086,7 +1090,7 @@ const Physics = (() => {
         s.motors = readings;
       }
       if (!swinging.length) {
-        if (!origin.id) s.angularSpeed = 0;
+        if (!origin.id) s.angularSpeed = s.gears?.[l.gears?.[0]?.id]?.speed ?? 0;
         if (Object.keys(s.rotors).length) s.rotors = {};
         return;
       }
@@ -1225,6 +1229,11 @@ const Physics = (() => {
       for (const dev of devices.lines.values()) if (dev.kind === 'rod') swinging.push(dev);
       const motors = world.motors ?? [];
       powered.length = 0;
+      for (const [id, { joint }] of set.gears) {
+        const drive = motors.find((m) => m.target === id);
+        Motors.configure(joint, drive);
+        if (drive) powered.push([drive, joint]);
+      }
       for (const frame of set.frames) {
         const drive = motors.find((m) => frame.links.some((j) => j.id === m.target));
         Motors.configure(frame.hinge, drive);
@@ -1239,7 +1248,7 @@ const Physics = (() => {
       // Planck's dynamic-vs-dynamic time-of-impact pass omits joint impulses.
       // A rotating plate needs its pin solved together with the contact. Use
       // small relative motion steps for this pair; static surfaces retain CCD.
-      const jointMotion = swinging.length || l.links.length;
+      const jointMotion = swinging.length || l.links.length || set.gears.size;
       for (const item of set.subjects) item.body.setBullet(!jointMotion);
       if (kick?.tick === tick && !s.kickUsed) {
         const item = set.byId.get(kick.target ?? s.id);
@@ -1300,7 +1309,7 @@ const Physics = (() => {
       // Keep every displacement inside Planck's 2 m translation limit.
       const field = set.subjects.reduce((n, o) =>
         Math.max(n, fieldSteps(o, nozzles, sand.fixed, world.magnets)), 1);
-      const substeps = Math.max(6, slices, field, Math.ceil(maxSpeed * dt / 1.5),
+      const substeps = Math.max(6, slices, field, Math.ceil((set.excitation?.rate ?? 0) * dt / 0.04), Math.ceil(maxSpeed * dt / 1.5),
         Math.ceil((speed * dt) / (jointMotion ? 0.0018 : 0.005)));
       stepSize = dt / substeps;
       const start = s.t;
@@ -1312,6 +1321,7 @@ const Physics = (() => {
           if (swinging.length) readRotors(true);
           sand.advance(Math.min(stride, substeps - i) * stepSize, nozzles);
         }
+        set.excitation?.apply(s.t, stepSize);
         forces();
         top = false;
         if (satellite) {
@@ -1389,6 +1399,7 @@ const Physics = (() => {
 
   return {
     create,
+    axis,
     ideal: Mechanics.ideal,
     grade,
     fieldAt,

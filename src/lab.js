@@ -16,6 +16,10 @@ const Lab = (() => {
     probe = null,
     manualWatch = false;
   const glyph = {
+    spring: '<path d="M3 16h7c-7-14 10-14 4 0s11 14 5 0 11-14 5 0 11 14 5 0 11-14 5 0 11 14 5 0h6"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
+    damper: '<path d="M3 16h12m17-9H15v18h17m-10-15v12m0-6h23"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
+    strut: '<path d="M4 2h16M12 2v5l13 11 14 8" stroke-width="2.5"/><circle cx="12" cy="7" r="3" fill="white"/><circle cx="25" cy="18" r="4" fill="white"/><circle cx="39" cy="26" r="5" fill="currentColor"/>',
+    gear: '<path fill="#ddd" d="M21 0h6l.5 4.5L31 6l4-2 4 4-2.5 4 1 3 4 1v5l-5 1-1.5 3 1.5 3-4 3-4-3-3.5 1-1 3h-5l-1-4-3-2-4 1-3-4 3-4-1-3-4-1v-5l5-1 2-3-1-3 5-2 2 3 2-.5Z"/><circle cx="24" cy="16" r="7" fill="white"/><circle cx="24" cy="16" r="2"/>',
     ball: `<g stroke="none" transform="translate(17 16)">${Plate.sphere(10, 6)}</g><path d="M31 5h12m-6-6v12" stroke-width="2.5"/>`,
     rope: `<path d="M6 6Q14 31 26 25Q36 20 43 5M8 6Q15 28 25 23Q35 18 41 5"/><path d="m8 9 4-2m0 9 4-3m0 8 4-3m1 8 1-4m6 3 -2-4m8-1 -3-3m7-3 -3-2m7-4 -3-3"/><circle cx="6" cy="5" r="3"/><circle cx="42" cy="5" r="3"/>`,
     rod: `<path d="M6 22 41 5l2 5L8 27Z" fill="#dadada"/><circle cx="7" cy="24" r="5" fill="white"/><circle cx="42" cy="7" r="5" fill="white"/><circle cx="7" cy="24" r="1.4" fill="#222"/><circle cx="42" cy="7" r="1.4" fill="#222"/>`,
@@ -23,12 +27,17 @@ const Lab = (() => {
     pulley: `<path d="M14 24V12a10 10 0 0 1 20 0v9M24 4v16m-8-8h16m-14-6 12 12M18 18 30 6"/><circle cx="24" cy="12" r="8"/><circle cx="24" cy="12" r="2" fill="#222"/><circle cx="14" cy="26" r="3.6" fill="#ccc"/><circle cx="34" cy="22" r="3.6" fill="#ccc"/>`,
   };
   const names = { ball: '공', rod: '막대', pin: '회전축', motor: '모터', pulley: '도르래', rope: '실',
+    ...Couplings.names, gear: '기어',
     joint: '연결축', unhook: '연결 풀기', reroute: '실 경로', copy: '조립 복제' };
   const hints = {
+    spring: '두 점을 이으세요. 놓은 길이가 자연 길이입니다.',
+    damper: '늘거나 줄 때 저항할 두 점을 이으세요.',
+    strut: '양끝이 자유롭게 도는 봉입니다. 두 점을 이으세요.',
+    gear: '기어의 테두리가 닿으면 서로 맞물립니다.',
     ball: '공을 놓으세요. 막대나 도르래에 달 수도 있습니다.',
     rod: '두 점을 이으세요. 공에 연결하면 질량 없는 연결봉이 됩니다.',
     pin: '막대 위를 눌러 축을 다세요. 빈 곳에는 고정점을 놓습니다.',
-    motor: '막대나 축을 누르세요. 새 막대는 축에서 끌어 그립니다.',
+    motor: '막대나 축, 기어 위를 누르세요.',
     pulley: '빈 곳에 고정하거나 공·막대에 달고 실을 거세요.',
     rope: '공이나 막대를 누르세요. 빈 곳은 고정점이 됩니다.',
     reroute: '실을 걸거나 뺄 도르래를 누르세요.',
@@ -37,6 +46,8 @@ const Lab = (() => {
     unhook: '막대를 떼어 놓을 빈 곳을 누르세요.',
   };
   const isBall = (o) => o?.m !== undefined;
+  const linkTool = (kind) => kind === 'rope' || Object.hasOwn(Couplings.names, kind);
+  const newWeight = (kind, p) => Object.hasOwn(Couplings.names, kind) && !p.id && !p.gear && p.rod == null;
   // Preserve the short-throw scale while leaving room to aim very fast throws.
   const launchLength = (v) => 0.85 + (v <= 12 ? 0.285 * v : 3.42 + 1.65 * Math.log(v / 12));
   const speedFor = (d) => (d <= 4.27 ? (d - 0.85) / 0.285 : 12 * Math.exp((d - 4.27) / 1.65));
@@ -52,28 +63,47 @@ const Lab = (() => {
     const x = round(p.x), y = round(p.y), globe = Orbit.system(l, Physics.radius);
     return { x, y: globe ? Orbit.outsideY(globe, x, y) : l.plan ? y : Math.max(-Physics.radius, y) };
   }
-  function open() {
+  function open(example) {
     index = -1;
-    level = A.terrestrial();
+    level = example?.level ?? A.terrestrial();
     mine = null;
-    edit(new Experiment(level));
-    tone(455, 0.08);
+    const experiment = new Experiment(level);
+    if (example) {
+      experiment.world = example.world;
+      experiment.nextId = example.nextId;
+    }
+    edit(experiment);
+    if (!example) tone(455, 0.08);
   }
+  function linkedExample() {
+    if (phase !== 'cover' || !location.hash.startsWith('#lab=')) return;
+    const slug = location.hash.slice(5);
+    const example = practiceExamples().find((entry) => entry.slug === slug);
+    if (example) open(example);
+  }
+  window.addEventListener('hashchange', linkedExample);
+  window.addEventListener('DOMContentLoaded', linkedExample);
   function clear() {
     selected = tool = pending = prefer = transfer = null;
     route = [];
     repeat = false;
     bar.hidden = true;
     $('#plate').classList.remove('labDraw');
-    for (const b of tools.children) b.setAttribute('aria-pressed', 'false');
+    for (const b of builders) b.setAttribute('aria-pressed', 'false');
   }
-  function readout() {
+  function readout(target) {
     const q = questions.find((q) => q.no === level.source);
     $('#labHead h2').textContent = level.moon ? '달 표면' : '자유 실험';
     const planet = Orbit.system(level, Physics.radius);
     const model = level.plan ? '위에서 본 평면 · ' : planet?.satelliteMu ? '지구와 달 · 지표 ' : planet ? '지구 · 지표 ' : '';
     const g = planet ? round(Orbit.earthG) : level.plan ? level.normalG ?? 10 : level.g;
-    $('#labData').textContent = (q ? q.no + '. ' + q.title + '　' : '') + model + 'g = ' + g + ' m/s²';
+    const data = $('#labData');
+    data.textContent = (q ? q.no + '. ' + q.title + '　' : '') + model + 'g = ' + g + ' m/s²';
+    if (level.induction) {
+      const field = document.createElement('span');
+      field.textContent = 'B = ' + level.induction + ' T';
+      data.append(field);
+    }
     $('#labPlay').disabled = !run.playable;
     $('#partsBook span').textContent = run.sim ? '측정표' : '조립 목록';
     $('#watch').hidden = true;
@@ -85,11 +115,17 @@ const Lab = (() => {
       select.replaceChildren();
       for (const b of level.balls) select.append(new Option(b.id + '　' + b.m + ' kg', b.id));
       for (const j of level.links)
-        if (j.kind === 'rope' || j.kind === 'rod') select.append(new Option(Connections.name(j.id), j.id));
+        if (linkTool(j.kind) || j.kind === 'rod') select.append(new Option(Connections.name(j.id), j.id));
+      for (const g of level.gears) select.append(new Option(Connections.name(g.id), g.id));
       for (const bar of run.world.lines)
         if (bar.kind === 'rod') select.append(new Option(Connections.name(bar.id), 'r' + bar.id));
       $('#watch').hidden = !select.length;
-      if (watched && A.node(level, watched)) select.value = watched;
+      if (target && [...select.options].some((o) => o.value === target)) {
+        manualWatch = true;
+        select.value = target;
+        if (A.node(level, target)) watched = target;
+        else probe = target;
+      } else if (watched && A.node(level, watched)) select.value = watched;
       else if (!level.balls.length) probe = select.value;
     }
   }
@@ -200,7 +236,7 @@ const Lab = (() => {
     if (!get()) return;
     const next = structuredClone(level),
       o = A.get(next, selected);
-    fn(o, next);
+    if (fn(o, next) === false) return panel();
     commit(next, selected);
   }
   function remove(id = selected) {
@@ -211,7 +247,7 @@ const Lab = (() => {
     return true;
   }
   function duplicate() {
-    if (get()?.kind === 'rope' || get()?.kind === 'rod' || get()?.kind === 'pulley') return copyGroup(selected);
+    if (linkTool(get()?.kind) || ['gear', 'rod', 'pulley'].includes(get()?.kind)) return copyGroup(selected);
     const b = get()?.kind === 'wheel' ? Rigging.center(level, run.world, get()) : get();
     if (!isBall(b) && b?.kind !== 'wheel') return false;
     for (const [dx, dy] of [
@@ -228,6 +264,7 @@ const Lab = (() => {
       if (isBall(b)) {
         other.angle = b.angle;
         other.v = b.v;
+        for (const key of ['guide', 'charge', 'driveForce']) if (b[key] != null) other[key] = structuredClone(b[key]);
       }
       if (!Physics.layoutError(next, run.world)) return commit(next, other.id);
     }
@@ -274,7 +311,7 @@ const Lab = (() => {
   }
   function nudge(dx, dy) {
     if (!get()) return false;
-    if (get().kind === 'rope') moveAssembly(selected, dx, dy);
+    if (linkTool(get().kind)) moveAssembly(selected, dx, dy);
     else alter((o, l) => offset(l, o, dx, dy));
     return true;
   }
@@ -282,7 +319,7 @@ const Lab = (() => {
     const o = get();
     bar.hidden = !tool && !o;
     $('#plate').classList.toggle('labDraw', !!tool);
-    for (const b of tools.children) b.setAttribute('aria-pressed', (tool === 'pair' ? 'pulley' : tool) === b.dataset.build);
+    for (const b of builders) b.setAttribute('aria-pressed', (tool === 'pair' ? 'pulley' : tool) === b.dataset.build);
     if (bar.hidden) return;
     const globe = Orbit.system(level, Physics.radius);
     const limit = globe ? Orbit.maxCoordinate : 1e6;
@@ -290,7 +327,7 @@ const Lab = (() => {
     let title = '', fine = '', actions = '', caption = '';
     const option = (id, name, t) => `<button type="button" id="${id}"><i data-icon="${name}"></i>${t}</button>`;
     const action = (id, t) => `<button type="button" id="${id}" class="wordButton">${t}</button>`;
-    const tie = action('partTie', o?.kind === 'wheel' ? '실 걸기' : '실 묶기');
+    const tie = action('partTie', o?.kind === 'wheel' ? '실 걸기' : '연결');
     const companion = isBall(o) ? level.wheels.find((w) => w.hub === o.id)
       : o?.kind === 'wheel' && typeof o.hub === 'string' ? A.node(level, o.hub) : null;
     if (tool) {
@@ -299,15 +336,23 @@ const Lab = (() => {
         hint = '기존 막대에서 시작하면 연결축이 됩니다.';
       if (pending && tool === 'motor') hint = '이 축에서 돌릴 막대의 끝을 찍으세요.';
       if (tool === 'ball' && transfer) hint = '다른 막대에 달거나 빈 곳에 놓으세요.';
+      if (tool === 'gear' && transfer?.mate) hint = '맞물릴 방향을 찍으세요.';
+      if (Object.hasOwn(Couplings.names, tool)) {
+        if (pending) hint = '부품에 잇거나 빈 곳에 추를 다세요.';
+        else if (!prefer) hint = '두 점을 이으세요. 빈 곳은 시작점 고정, 끝에는 추.';
+      }
       if (tool === 'rope') {
         if (pending) hint = level.wheels.length ? '도르래를 거치거나 끝을 묶으세요.' : '다른 끝을 묶으세요.';
         else if (route.length) hint = '실을 묶을 첫 지점을 고르세요.';
-        else if (prefer != null) hint = '표시된 막대에서 묶을 곳을 누르세요.';
+        else if (prefer != null) hint = '표시된 부품에서 묶을 곳을 누르세요.';
       }
       const path = route.length > 2 ? '도르래 ' + route.length + '개' : route.map((w) => 'P' + w.id.slice(1)).join(' → ');
-      content += `<b>${names[tool] ?? '도르래'}${path ? ' · ' + path : ''}</b><span>${hint}</span>`;
+      if (linkTool(tool) && !route.length)
+        content += '<select id="linkKind" aria-label="연결 방식">' + Connections.kinds(tool) + '</select>';
+      else content += `<b>${names[tool] ?? '도르래'}${path ? ' · ' + path : ''}</b>`;
+      content += '<span>' + hint + '</span>';
       if (pending || route.length) content += makeIcon('undo', '한 점 취소', 'partBack');
-      if (tool === 'rope') content += action('partRoute', '목록 연결');
+      if (linkTool(tool)) content += action('partRoute', '목록 연결');
       if (tool === 'pulley' && !transfer) content += action('partPair', '두 추 함께');
       if (tool !== 'motor' && tool !== 'reroute' && !transfer && !route.length && !pending)
         content += `<button id="partRepeat" type="button" class="wordButton" aria-pressed="${repeat}" title="같은 도구 계속 쓰기">연속</button>`;
@@ -315,7 +360,8 @@ const Lab = (() => {
       title = '공 ' + o.id;
       const mass = field('bodyMass', '질량', o.m, 'kg', 0.1, 20, 0.01);
       if (o.mount) {
-        fine = mass + field('loadRatio', Connections.name(o.mount.rod), round(o.mount.t * 100), '%', 0, 100);
+        fine = mass + field('loadRatio', Connections.name(Rigging.owner(o.mount)), round(o.mount.t * 100), '%', 0, 100);
+        if (o.mount.gear) fine += field('loadAngle', '각도', o.mount.angle, '°', -360, 360);
         content += action('partMove', '다시 달기');
       } else if (o.fixed) {
         fine = mass;
@@ -324,9 +370,26 @@ const Lab = (() => {
         content += mass;
         fine = field('bodySpeed', '속력', o.v, 'm/s', 0, globe ? Orbit.maxSpeed : Assembly.flatSpeedLimit) +
           field('bodyAngle', '방향', o.angle, '°', -360, 360);
+        fine += '<label>직선 가이드<select id="bodyGuide"><option value="">없음</option>' +
+          '<option value="0">가로</option><option value="90">세로</option><option value="angle">각도 지정</option></select></label>';
+        if (o.guide != null) fine += field('guideAngle', '가이드 각도', o.guide, '°', -360, 360);
       }
       content += tie;
       actions = option('partDetail', 'controls', '위치와 실험 조건') + option('partCopy', 'copy', '공 복제');
+    } else if (o.kind === 'gear') {
+      title = Connections.name(o.id);
+      const mesh = Gears.pairs(level).filter((pair) => pair.includes(o)).map((pair) => pair.find((g) => g !== o));
+      caption = '반지름 ' + decimal(Gears.radius(o)) + ' m · I = ' + decimal(Gears.inertia(o)) + ' kg·m²';
+      if (mesh.length) caption += ' · ' + mesh.map((g) => Connections.name(g.id) + '와 ' + o.teeth + '∶' + g.teeth).join(', ');
+      if (o.rack) caption += ' · 가로 레일에서 미끄러지지 않고 구릅니다.';
+      else content += action('meshGear', '맞물리기');
+      content += action('partMotor', Motors.mounted(level, run.world, o.id) ? '모터 선택' : '모터 달기') + tie;
+      fine = field('gearTeeth', '잇수', o.teeth, '개', 8, 72, 1) +
+        field('gearMass', '질량', o.mass, 'kg', 0.1, 50) +
+        field('partX', '가로', round(o.x), 'm', -limit, limit) +
+        field('partY', level.plan ? '세로' : '높이', round(height(level, o)), 'm', level.plan ? -limit : 0, limit);
+      actions = option('gearRack', 'edit', o.rack ? '기어로 바꾸기' : '구름바퀴로 바꾸기') +
+        option('partCopy', 'copy', '장치째 복제');
     } else if (A.isPin(o) || o.kind === 'wheel') {
       title = (o.kind === 'wheel' ? '도르래 P' : '고정점 O') + o.id.slice(1);
       if (o.hub?.rod != null)
@@ -341,6 +404,24 @@ const Lab = (() => {
         actions = option('partCopy', 'copy', '도르래 복제');
       } else content += action('partArm', '막대 달기') + action('partMotor', '모터 달기');
       content += tie;
+    } else if (Couplings.has(o)) {
+      const length = Couplings.span(level, run.world, o);
+      title = Connections.name(o.id);
+      caption = Connections.caption(o) + ' · 현재 길이 ' + decimal(length) + ' m';
+      if (o.kind === 'spring') {
+        content += field('linkK', 'k', o.k, 'N/m', 0.01, 2000);
+        fine = field('linkRest', '자연 길이', o.rest, 'm', 0, 1e5);
+        caption += ' · ' + Parts.axialForce(o.k * (length - o.rest));
+        actions += option('balanceSpring', 'edit', '현재 길이를 자연 길이로');
+      } else if (o.kind === 'damper') {
+        content += field('linkC', 'c', o.c, 'N·s/m', 0, 2000);
+        caption += ' · 두 끝이 가까워지거나 멀어질 때 저항합니다.';
+      } else {
+        content += '<span>' + decimal(length) + ' m</span>';
+        caption += ' · 양끝은 회전하고 길이는 일정합니다.';
+      }
+      content += action('partRoute', '연결 편집');
+      actions += option('partCopy', 'copy', '장치째 복제');
     } else if (o.kind === 'rope') {
       const spec = Rigging.design(level, run.world, o);
       const fixed = o.fixedLength != null;
@@ -350,7 +431,7 @@ const Lab = (() => {
         field('slack', '여유', o.slack, 'm', 0, limit);
       if (level.wheels.length) content += action('partWrap', o.via?.length ? '걸기·빼기' : '도르래 걸기');
       content += action('partRoute', '연결 편집');
-      actions = option('partCopy', 'copy', '연결된 장치 함께 복제');
+      actions = option('partCopy', 'copy', '장치째 복제');
     } else {
       const [a, b] = A.ends(level, o);
       const name = (p) => (A.isPin(p) ? 'O' : p.id);
@@ -394,7 +475,9 @@ const Lab = (() => {
       o?.kind,
       o?.via?.length,
       o?.hub?.rod ?? o?.hub,
-      o?.mount?.rod,
+      Rigging.owner(o?.mount),
+      o?.guide,
+      o?.rack,
       companion?.id,
       !!level.wheels.length,
       o?.kind === 'wheel' && canHang(o),
@@ -434,12 +517,36 @@ const Lab = (() => {
       e.currentTarget.setAttribute('aria-pressed', repeat);
     };
     if ($('#partBack')) $('#partBack').onclick = rewind;
+    if ($('#linkKind')) $('#linkKind').onchange = (e) => {
+      tool = e.target.value;
+      Plate.clearGuide();
+      panel();
+      Plate.drawMatter();
+      $('#linkKind')?.focus({ preventScroll: true });
+    };
     if ($('#partPair')) $('#partPair').onclick = () => {
       tool = 'pair';
       panel();
     };
     if ($('#partRoute')) $('#partRoute').onclick = () => Connections.open(get(), pending, route);
     if (!o || tool) return;
+    if ($('#balanceSpring')) $('#balanceSpring').onclick = () =>
+      alter((j, l) => { j.rest = Couplings.span(l, run.world, j); });
+    if ($('#meshGear')) $('#meshGear').onclick = () => {
+      const mate = selected;
+      arm('gear');
+      transfer = { mate };
+      panel();
+    };
+    if ($('#gearRack')) $('#gearRack').onclick = () => alter((g) => { g.rack = !g.rack; });
+    if ($('#bodyGuide')) {
+      const guide = $('#bodyGuide');
+      guide.value = o.guide == null ? '' : [0, 90].includes(o.guide) ? String(o.guide) : 'angle';
+      guide.onchange = () => alter((b) => {
+        if (!guide.value) delete b.guide;
+        else b.guide = guide.value === 'angle' ? 45 : +guide.value;
+      });
+    }
     if ($('#partWrap')) $('#partWrap').onclick = () => {
       tool = 'reroute';
       panel();
@@ -501,6 +608,16 @@ const Lab = (() => {
           if (f.id === 'bodyMass') o.m = v;
           if (f.id === 'bodySpeed') o.v = v;
           if (f.id === 'bodyAngle') o.angle = (v + 360) % 360;
+          if (f.id === 'guideAngle') o.guide = v;
+          if (f.id === 'linkK') o.k = v;
+          if (f.id === 'linkRest') o.rest = v;
+          if (f.id === 'linkC') o.c = v;
+          if (f.id === 'loadAngle') o.mount.angle = v;
+          if (f.id === 'gearMass') o.mass = v;
+          if (f.id === 'gearTeeth' && !Gears.resize(l, o, v, run.world.motors)) {
+            Editor.notice('맞물림을 유지할 수 없습니다. 기어를 옮기거나 잇수를 바꿔 보세요.', true);
+            return false;
+          }
           if (f.id === 'hubMass') A.node(l, o.hub).m = v;
           if (f.id === 'hubRatio') o.hub.t = v / 100;
           if (f.id === 'loadRatio') o.mount.t = v / 100;
@@ -569,14 +686,16 @@ const Lab = (() => {
       p.x += dx;
       p.y += dy;
     };
-    if (o.mount) {
+    if (o.mount?.gear) {
+      o.mount = Gears.pin(Gears.get(l, o.mount.gear), { x: o.x + dx, y: o.y + dy });
+    } else if (o.mount) {
       const bar = run.world.lines.find((b) => b.id === o.mount.rod);
       const advance = dx * (bar.x2 - bar.x1) + dy * (bar.y2 - bar.y1);
       o.mount.t = clamp(o.mount.t + advance / delta(...Objects.ends(bar)) ** 2, 0, 1);
     } else if (o.kind === 'wheel' && o.hub) {
       const p = Rigging.center(l, run.world, o);
       mount(l, o, { x: p.x + dx, y: p.y + dy });
-    } else if (!o.kind || o.kind === 'wheel') shift(o);
+    } else if (!o.kind || o.kind === 'wheel' || o.kind === 'gear') shift(o);
     else if (o.kind === 'pulley') {
       for (const b of A.ends(l, o)) b.x += dx;
       o.height += dy;
@@ -598,6 +717,7 @@ const Lab = (() => {
   function hang(b, w, scene) {
     if (w.hub) b.mount = { ...w.hub };
     else delete b.mount;
+    if (b.mount) delete b.guide;
     Object.assign(b, { x: w.x, y: w.y, fixed: false, v: 0 });
     if (scene) A.get(scene, w.id).hub = b.id;
   }
@@ -609,8 +729,11 @@ const Lab = (() => {
       return Connections.label(w) + '에 추 달기';
     }
     const hit = (!exact || e.coordinates) && barAt(p, e);
-    if (hit) {
-      Object.assign(b, hit.pin, { mount: { rod: hit.id, t: hit.t }, fixed: false, v: 0 });
+    const gear = !hit && (!exact || e.coordinates) && gearPin(p, e.coordinates);
+    if (hit || gear) {
+      const mount = hit ? { rod: hit.id, t: hit.t } : gear;
+      delete b.guide;
+      Object.assign(b, hit ? hit.pin : Gears.point(level, gear), { mount, fixed: false, v: 0 });
       return Connections.label(b.mount) + '에 추 달기';
     }
     delete b.mount;
@@ -625,10 +748,17 @@ const Lab = (() => {
     }
     const moving = kind === tool && typeof transfer === 'string' && A.get(next, transfer);
     let o = id ? A.get(next, id) : null;
-    if (kind === 'ball') {
+    if (kind === 'gear') {
+      o = Gears.add(next, p.x, p.y);
+      Object.assign(o, gearPosition(o, p, exact));
+    } else if (kind === 'ball') {
       o = moving || A.addBall(next, p.x, p.y);
       positionBall(o, p, event, exact, next);
     } else if (kind === 'pin') {
+      if (o?.mount?.gear || o?.kind === 'gear') {
+        Editor.notice('기어에는 이미 중심축이 있습니다.');
+        return false;
+      }
       if (o?.mount) return DriveEditor.install(o.mount.rod, o.mount.t, null, null, false);
       const hit = DriveEditor.near(p, event);
       if (hit && !isBall(o)) return DriveEditor.install(hit.id, hit.t, null, null, false);
@@ -688,6 +818,20 @@ const Lab = (() => {
     const padding = (e.pointerType === 'touch' ? 7 : 3) / Plate.ppm;
     return Rigging.wheels(level, run.world).find((w) => delta(w, p) < w.r + padding);
   }
+  function gearPin(p, exact) {
+    const g = level.gears.find((g) => delta(g, p) <= Gears.radius(g) + (exact ? 1e-7 : 0.03));
+    if (!g) return;
+    if (exact) return { gear: g.id, t: Math.min(1, delta(g, p) / Gears.radius(g)),
+      angle: Math.atan2(p.y - g.y, p.x - g.x) * 180 / Math.PI };
+    const pin = Gears.pin(g, p);
+    if (pin.t < 0.12) { pin.t = 0; pin.angle = 0; }
+    return pin;
+  }
+  function gearPosition(g, p, exact) {
+    const mate = transfer?.mate && Gears.get(level, transfer.mate);
+    const at = exact ? p : snap(p, false, false, g.id);
+    return Gears.snap(level, g, at, exact ? 0 : clamp(12 / Plate.ppm, 0.12, 0.65), mate);
+  }
   function reroute(w, e, save, end) {
     Plate.clearGuide();
     if (!w) {
@@ -712,12 +856,14 @@ const Lab = (() => {
       const hit = barAt(p, e);
       if (hit) return { ...hit.pin, rod: hit.id, t: hit.t };
     }
-    if (kind === 'rope') {
+    if (linkTool(kind)) {
       const hit = DriveEditor.near(p, e);
-      const wheel = !e.coordinates && wheelAt(p, e);
+      const wheel = kind === 'rope' && !e.coordinates && wheelAt(p, e);
       if (wheel && (delta(wheel, p) < wheel.r || (!hit && (!owner || delta(p, owner) > delta(p, wheel))))) return wheel;
       if (hit && (!owner || delta(p, hit.pin) + 0.1 < delta(p, owner) || hit.id === prefer))
         return { ...hit.pin, rod: hit.id, t: hit.t };
+      const pin = (!e.altKey || e.coordinates) && gearPin(p, e.coordinates);
+      if (pin && (!owner || prefer === pin.gear)) return { ...pin, ...Gears.point(level, pin) };
     }
     return owner ? { ...owner } : e.coordinates ? p : snap(p, false, e.altKey, null, origin);
   }
@@ -726,10 +872,10 @@ const Lab = (() => {
   function placeSpan(kind, a, b) {
     const event = { coordinates: true, altKey: true };
     const start = anchor(a, event, kind);
-    const end = anchor(b, event, kind);
+    const end = anchor(b, event, kind, start);
     return join(start, end, kind === tool ? route : [], event, kind);
   }
-  const addEnd = (l, p) => p.rod != null ? Rigging.ref(p) : p.id ? A.node(l, p.id) : A.pin(l, p.x, p.y);
+  const addEnd = (l, p) => p.rod != null || p.gear ? Rigging.ref(p) : p.id ? A.node(l, p.id) : A.pin(l, p.x, p.y);
   function join(start, end, via = route, event, kind = tool) {
     if (start.id && start.id === end.id) {
       Editor.notice('다른 끝을 고르세요.');
@@ -738,8 +884,12 @@ const Lab = (() => {
     const next = structuredClone(level);
     let a = start.id && A.node(next, start.id),
       b = end.id && A.node(next, end.id);
-    if (kind === 'rope') {
-      const j = A.connect(next, 'rope', addEnd(next, start), addEnd(next, end), via);
+    if (linkTool(kind)) {
+      // Draw from an empty support to an empty bob in one gesture. A
+      // pre-existing socket always wins, including a second fixed pin.
+      const from = addEnd(next, start);
+      const to = newWeight(kind, end) ? A.addBall(next, end.x, end.y) : addEnd(next, end);
+      const j = A.connect(next, kind, from, to, via, run.world);
       return commit(next, j.id);
     }
     if (kind === 'pulley') {
@@ -802,6 +952,14 @@ const Lab = (() => {
     if (tool === 'copy') return placeCopy(p, e, false);
     if (tool === 'reroute') return reroute(wheelAt(p, e), e, false);
     if (tool === 'joint' || tool === 'unhook') return rehang(p, e, false);
+    if (tool === 'gear') {
+      const g = { teeth: 18 };
+      Object.assign(g, gearPosition(g, p, e.altKey));
+      const mate = level.gears.find((q) => !q.rack && Math.abs(delta(q, g) - Gears.radius(q) - Gears.radius(g)) < 1e-7);
+      Plate.buildGuide('gear', { ...g, r: Gears.radius(g) });
+      Plate.note(e, mate ? Connections.name(mate.id) + '에 맞물리기' : '기어 놓기 · 18개');
+      return;
+    }
     if (tool === 'motor') {
       const peg = level.pins.find((q) => q.id === nearest(p, e));
       if (peg && !a) {
@@ -841,12 +999,14 @@ const Lab = (() => {
       Plate.note(e, note);
       return;
     }
-    const q =
-      tool === 'pair' ? snap(p, false, e.altKey) : anchor(p, e, tool, a);
-    Plate.buildGuide(tool === 'pair' ? 'pulley' : tool, q, a, via);
+    let q = tool === 'pair' ? snap(p, false, e.altKey) : anchor(p, e, tool, a);
+    const weight = a && newWeight(tool, q);
+    if (weight) q = snap(p, true, e.altKey, null, a);
+    Plate.buildGuide(tool === 'pair' ? 'pulley' : tool, weight ? { ...q, m: 1 } : q, a, via);
     Plate.alignment(guides);
     let note = '';
-    if (tool === 'rope') note = Connections.label(q);
+    if (linkTool(tool)) note = (weight ? '새 추 1 kg' : Connections.label(q)) +
+      (a ? ' · ' + decimal(delta(a, q)) + ' m' : '');
     if (tool === 'rod' && a) {
       const link = (isBall(a) || isBall(q)) && a.rod == null && q.rod == null;
       note = (link ? '연결봉 ' : '막대 ') + decimal(delta(a, q)) + ' m';
@@ -864,7 +1024,7 @@ const Lab = (() => {
       if (tool === 'reroute') return { action: 'reroute' };
       if (tool === 'joint' || tool === 'unhook') return { action: 'rehang' };
       if (tool === 'motor') return { action: 'motor', peg: pending ?? level.pins.find((q) => q.id === id) };
-      if (tool === 'ball' || tool === 'pin' || tool === 'pair' || tool === 'pulley')
+      if (tool === 'ball' || tool === 'pin' || tool === 'pair' || tool === 'pulley' || tool === 'gear')
         return { action: 'place', id };
       const first = anchor(p, e);
       const via = [...route];
@@ -872,7 +1032,7 @@ const Lab = (() => {
       return { action: 'link', via, first, start: pending ?? (first.kind !== 'wheel' ? first : null), last: p };
     }
     if (!o) return null;
-    if (o.kind === 'rope') return { action: 'knot', id, key: hit?.closest('[data-knot]')?.dataset.knot };
+    if (linkTool(o.kind)) return { action: 'knot', id, key: hit?.closest('[data-knot]')?.dataset.knot };
     if (hit?.closest('[data-handle="launch"]')) {
       const gain = launchLength(o.v) / Math.max(0.25, delta(p, o));
       return { action: 'velocity', id, gain };
@@ -919,8 +1079,14 @@ const Lab = (() => {
       const j = A.get(level, id);
       if (!g.moved) {
         if (commitNow) {
+          // The rethread handle covers the socket. Tapping selects the
+          // actual part under it, while dragging still moves just the knot.
+          if (key) {
+            const owner = Rigging.owner(j[key]);
+            return typeof owner === 'number' ? Editor.select([owner]) : choose(owner);
+          }
           choose(id);
-          Editor.notice('실을 끌어 함께 이동 · 매듭을 끌어 다시 묶기');
+          Editor.notice('가운데를 끌어 함께 이동 · 빨간 끝을 끌어 다시 연결');
         }
         return;
       }
@@ -931,12 +1097,12 @@ const Lab = (() => {
         return;
       }
       const other = Rigging.point(level, run.world, j[key === 'a' ? 'b' : 'a']);
-      const to = anchor(p, e, 'rope');
+      const to = anchor(p, e, j.kind);
       if (to.kind === 'wheel') return reroute(to, e, commitNow, key);
       if (!commitNow) {
         Plate.drawMatter();
         const wheels = Rigging.via(level, run.world, j);
-        Plate.buildGuide('rope', to, other, key === 'a' ? wheels.reverse() : wheels);
+        Plate.buildGuide(j.kind, to, other, key === 'a' ? wheels.reverse() : wheels);
         Plate.note(e, Connections.label(to));
       } else alter((o, l) => { o[key] = Rigging.ref(addEnd(l, to)); });
       return;
@@ -970,7 +1136,16 @@ const Lab = (() => {
         Plate.drawMatter();
         return;
       }
-      if (join(start, end, via, e)) again();
+      const to = newWeight(k, end) ? snap(p, true, e.altKey, null, start) : end;
+      if (join(start, to, via, e)) {
+        const next = keep && k === 'strut' && A.node(level, get()?.b);
+        again();
+        if (next) {
+          pending = { ...next };
+          panel();
+          Plate.drawMatter();
+        }
+      }
       else {
         route = via;
         pending = start;
@@ -1001,7 +1176,12 @@ const Lab = (() => {
     } else {
       const dx = p.x - g.origin.x,
         dy = p.y - g.origin.y;
-      if (o.kind === 'wheel') {
+      if (o.kind === 'gear') {
+        Object.assign(o, gearPosition(o, { x: o.x + dx, y: o.y + dy }, e.altKey));
+        Hinges.positionLoads(next, run.world);
+        const mate = Gears.pairs(next).find((pair) => pair.includes(o))?.find((g) => g !== o);
+        caption = mate ? Connections.name(mate.id) + '에 맞물리기' : Connections.name(o.id);
+      } else if (o.kind === 'wheel') {
         const w = Rigging.center(level, run.world, A.get(level, id));
         mount(next, o, { x: w.x + dx, y: w.y + dy }, e.altKey, e);
         caption = !o.hub ? '고정 도르래' : o.hub.rod != null ? Connections.label(o.hub) : '공 ' + o.hub + '에 달기';
@@ -1046,7 +1226,8 @@ const Lab = (() => {
     const globe = Orbit.system(l, Physics.radius);
     const dx = b?.x - globe?.cx, dy = b?.y - globe?.cy;
     const r = Math.hypot(dx, dy);
-    const valid = b && !b.fixed && !b.mount && !A.attached(l, b.id).length && r >= Orbit.earth + Physics.radius;
+    const valid = b && !b.fixed && !b.mount && b.guide == null && !b.driveForce?.force &&
+      !(b.charge && l.induction) && !A.attached(l, b.id).length && r >= Orbit.earth + Physics.radius;
     const onDesk = valid && l.h && b.x >= -8 && b.x <= 0 && Math.abs(b.y - l.h) < 1e-6;
     $('#launchChoices').hidden = !valid;
     $('#orbitHint').textContent = '지구 반지름 ' + Flight.length(Orbit.earth) +
@@ -1079,6 +1260,7 @@ const Lab = (() => {
   }
   function terrainFields() {
     const type = fields.terrain.value;
+    $('#fieldBounds').hidden = fields.fieldScope.value !== 'box';
     $('#slopeField').hidden = type !== 'slope';
     $('#heightField').hidden = type === 'plan' || type === 'floor';
     $('#heightName').textContent = type === 'slope' ? '빗면 높이' : '탁자 높이';
@@ -1094,6 +1276,20 @@ const Lab = (() => {
     $('#particleSection').hidden = !b;
     $('#driveLabel').hidden = !b || !A.attached(l, b.id).some((link) => link.kind === 'rod');
     $('#massLegend').textContent = b ? '공 ' + b.id + (b.mount ? ' · ' + Connections.label(b.mount) : '') : '';
+    const drive = b?.driveForce;
+    $('#bodyForces').open = !!(drive?.force || b?.charge);
+    fields.drivePower.value = drive?.force ?? 0;
+    fields.driveHz.value = drive?.hz ?? 0;
+    fields.driveAngle.value = drive?.angle ?? 0;
+    fields.drivePhase.value = drive?.phase ?? 0;
+    fields.charge.value = b?.charge ?? 0;
+    fields.induction.value = l.induction ?? 0;
+    const area = l.fieldBox;
+    fields.fieldScope.value = area ? 'box' : 'all';
+    fields.fieldX.value = area?.x ?? round((b?.x ?? 0) - 3);
+    fields.fieldY.value = area ? height(l, area) : b ? round(height(l, b) - 1.5) : 0;
+    fields.fieldWidth.value = area?.width ?? 6;
+    fields.fieldHeight.value = area?.height ?? 3;
     if (b)
       for (const k of ['m', 'v', 'angle', 'drive', 'x', 'y']) {
         const n = k === 'y' ? height(l, b) : b[k];
@@ -1131,6 +1327,16 @@ const Lab = (() => {
         if (Math.abs(value - b[key]) > 1e-6) b[key] = value;
       }
       b.angle = (b.angle + 360) % 360;
+      l.induction = val('induction');
+      l.fieldBox = fields.fieldScope.value === 'box' ? {
+        x: val('fieldX'), y: groundY(l, val('fieldY')), width: val('fieldWidth'), height: val('fieldHeight'),
+      } : null;
+      if (val('charge')) b.charge = val('charge');
+      else delete b.charge;
+      if (val('drivePower')) b.driveForce = {
+        force: val('drivePower'), hz: val('driveHz'), angle: val('driveAngle'), phase: val('drivePhase'),
+      };
+      else delete b.driveForce;
     }
     l.g = l.plan ? 0 : val('g');
     if (l.plan) l.normalG = val('g');
@@ -1241,7 +1447,7 @@ const Lab = (() => {
     $('#shelf').close();
     loadPaper(A.terrestrial());
   };
-  $('#practice').onclick = open;
+  $('#practice').onclick = () => open();
   $('#labParams').onclick = settings;
   $('#resetLab').onclick = () => {
     const l = A.terrestrial();
@@ -1249,9 +1455,10 @@ const Lab = (() => {
     writeForm(l);
   };
   $('#labPlay').onclick = submit;
-  function watch(id, manual = false) {
+  function watch(id, manual = false, center = manual) {
     if (manual && !A.node(level, id)) {
       probe = id;
+      $('#watchBall').value = id;
       manualWatch = true;
       drawFrame(false);
       return;
@@ -1262,29 +1469,35 @@ const Lab = (() => {
     $('#watchBall').value = id;
     if (manual) {
       manualWatch = true;
-      PaperView.follow();
+      if (center) PaperView.follow();
       drawFrame(false);
     }
   }
   $('#watchBall').onchange = (e) => watch(e.target.value, true);
+  fields.fieldScope.onchange = terrainFields;
   fields.terrain.onchange = () => {
     const plan = fields.terrain.value === 'plan';
-    if (plan !== $('#floorField').hidden && fields.y.value)
-      fields.y.value = Number((+fields.y.value + (plan ? -Physics.radius : Physics.radius)).toFixed(6));
+    // The side view labels y relative to the ground. Keep the field and
+    // the ball in the same world coordinates when switching views.
+    if (plan !== $('#floorField').hidden) {
+      const offset = plan ? -Physics.radius : Physics.radius;
+      for (const input of [fields.y, fields.fieldY])
+        if (input.value) input.value = Number((input.valueAsNumber + offset).toFixed(6));
+    }
     terrainFields();
   };
   form.oninput = launchGuide;
   form.onsubmit = apply;
-  tools.innerHTML = ['ball', 'rod', 'pin', 'motor', 'pulley', 'rope']
-    .map(
-      (kind) =>
-        `<button type="button" data-build="${kind}" title="${hints[kind]}" aria-pressed="false"><svg viewBox="0 -2 48 34" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${glyph[kind] ?? ''}</svg><span>${names[kind]}</span></button>`,
-    )
-    .join('');
+  const buildTool = (kind) =>
+    `<button type="button" data-build="${kind}" title="${hints[kind]}" aria-pressed="false"><svg viewBox="0 -2 48 34" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${glyph[kind] ?? ''}</svg><span>${kind === 'rope' ? '실·연결' : names[kind]}</span></button>`;
+  tools.innerHTML = ['ball', 'rod', 'pin', 'motor', 'pulley', 'rope'].map(buildTool).join('');
+  $('#linkTools').innerHTML = ['strut', 'spring', 'damper', 'gear'].map(buildTool).join('');
+  const builders = document.querySelectorAll('[data-build]');
   tools.querySelector('[data-build=motor] svg').outerHTML = toolArt.motor;
-  for (const b of tools.children) {
+  for (const b of builders) {
     const k = b.dataset.build;
-    b.onclick = (e) => { if (e.detail === 0) arm(k); };
+    const drawer = b.closest('#tray');
+    b.onclick = (e) => { if (e.detail === 0) { Workspace.hideTools(); arm(k); } };
     let origin;
     b.onpointerdown = (e) => {
       if (e.button !== 0 || !e.isPrimary) return;
@@ -1294,18 +1507,20 @@ const Lab = (() => {
     };
     b.onpointermove = (e) => {
       if (origin?.pointer !== e.pointerId || delta(origin, { x: e.clientX, y: e.clientY }) < 6) return;
+      drawer?.classList.add('lifting');
       if (tool !== k) arm(k);
       guide(Plate.pos(e), e);
     };
     b.onpointerup = (e) => {
       if (origin?.pointer !== e.pointerId) return;
       const onPaper = document.elementFromPoint(e.clientX, e.clientY)?.closest('#plate');
+      Workspace.hideTools();
       if (delta(origin, { x: e.clientX, y: e.clientY }) < 6) arm(k);
       else if (onPaper) {
         if (tool !== k) arm(k);
         const p = Plate.pos(e);
         const part = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-part]')?.dataset.part;
-        if (k === 'ball' || k === 'pin' || k === 'pulley') place(k, p, part ?? nearest(p, e), e.altKey, e);
+        if (k === 'ball' || k === 'pin' || k === 'pulley' || k === 'gear') place(k, p, part ?? nearest(p, e), e.altKey, e);
         else if (k === 'motor') {
           const peg = level.pins.find((q) => q.id === (part ?? nearest(p, e)));
           if (peg) fromPeg(peg, 'motor');
@@ -1323,6 +1538,7 @@ const Lab = (() => {
     };
     b.onlostpointercapture = b.onpointercancel = (e) => {
       if (origin?.pointer !== e.pointerId) return;
+      drawer?.classList.remove('lifting');
       origin = null;
       Plate.clearGuide();
     };
@@ -1368,5 +1584,6 @@ const Lab = (() => {
       return run.sim ? watched : level.observe;
     },
     get probe() { return probe; },
+    get observed() { return manualWatch ? probe ?? watched : probe; },
   };
 })();
