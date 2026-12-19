@@ -30,7 +30,7 @@ async function openGame({ page, click, text }) {
   await click('#audio');
   assert.equal(await page.getAttribute('#audio', 'aria-pressed'), 'false');
   await page.reload();
-  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => document.fonts.status === 'loaded');
   assert.equal(await page.getAttribute('#audio', 'aria-pressed'), 'false');
   await click('#start');
   assert.equal(await page.locator('.questionNode:enabled').count(), 10);

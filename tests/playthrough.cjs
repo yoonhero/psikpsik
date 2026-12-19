@@ -42,7 +42,11 @@ async function play(browser, width, height, scenario, phone = width < 680) {
   const text = (id) => page.locator(id).innerText();
   const click = (id) => phone ? page.locator(id).tap() : page.locator(id).click();
   await page.goto(url);
-  await page.evaluate(() => document.fonts.ready);
+  // A live FontFaceSet returned through evaluate() can leave Firefox
+  // waiting indefinitely. Poll after layout under the same UI timeout.
+  await page.waitForFunction(() => document.fonts.status === 'loaded');
+  assert.deepEqual(await page.evaluate(() =>
+    [...document.fonts].filter((font) => font.status === 'error').map((font) => font.family)), []);
   await scenario({ page, width, phone, click, text });
   await page.close();
   assert.deepEqual(errors, []);
