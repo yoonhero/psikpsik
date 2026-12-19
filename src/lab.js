@@ -19,14 +19,12 @@ const Lab = (() => {
     spring: '<path d="M3 16h7c-7-14 10-14 4 0s11 14 5 0 11-14 5 0 11 14 5 0 11-14 5 0 11 14 5 0h6"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
     damper: '<path d="M3 16h12m17-9H15v18h17m-10-15v12m0-6h23"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
     strut: '<path d="M4 2h16M12 2v5l13 11 14 8" stroke-width="2.5"/><circle cx="12" cy="7" r="3" fill="white"/><circle cx="25" cy="18" r="4" fill="white"/><circle cx="39" cy="26" r="5" fill="currentColor"/>',
-    gear: '<path fill="#8fd8fb" d="M21 0h6l.5 4.5L31 6l4-2 4 4-2.5 4 1 3 4 1v5l-5 1-1.5 3 1.5 3-4 3-4-3-3.5 1-1 3h-5l-1-4-3-2-4 1-3-4 3-4-1-3-4-1v-5l5-1 2-3-1-3 5-2 2 3 2-.5Z"/><circle cx="24" cy="16" r="7" fill="white"/><circle cx="24" cy="16" r="2"/>',
-    ball: `<circle cx="17" cy="16" r="10" fill="#f9573b"/><circle cx="14" cy="12" r="3.1" fill="white" stroke="none"/><path d="M31 5h12m-6-6v12" stroke-width="2.5"/>`,
-    rope: `<path d="M6 6Q14 31 26 25Q36 20 43 5M8 6Q15 28 25 23Q35 18 41 5"/><path d="m8 9 4-2m0 9 4-3m0 8 4-3m1 8 1-4m6 3 -2-4m8-1 -3-3m7-3 -3-2m7-4 -3-3"/><circle cx="6" cy="5" r="3" fill="#84e7b0"/><circle cx="42" cy="5" r="3" fill="#84e7b0"/>`,
-    rod: `<path d="M6 22 41 5l2 5L8 27Z" fill="#6bc9f2"/><circle cx="7" cy="24" r="5" fill="white"/><circle cx="42" cy="7" r="5" fill="white"/><circle cx="7" cy="24" r="1.4" fill="#222"/><circle cx="42" cy="7" r="1.4" fill="#222"/>`,
-    pin: `<path d="M8 23H40M16 23l4-12h8l4 12M9 28l5-5m1 5 5-5m1 5 5-5m1 5 5-5m1 5 5-5"/><circle cx="24" cy="10" r="7" fill="#ffc970"/><circle cx="24" cy="10" r="2.7" fill="#222"/>`,
-    pulley: `<path d="M14 24V12a10 10 0 0 1 20 0v9M24 4v16m-8-8h16m-14-6 12 12M18 18 30 6"/><circle cx="24" cy="12" r="8"/><circle cx="24" cy="12" r="2" fill="#222"/><circle cx="14" cy="26" r="3.6" fill="#ff6f52"/><circle cx="34" cy="22" r="3.6" fill="#72c5ef"/>`,
+    gear: '<path fill="#ddd" d="M21 0h6l.5 4.5L31 6l4-2 4 4-2.5 4 1 3 4 1v5l-5 1-1.5 3 1.5 3-4 3-4-3-3.5 1-1 3h-5l-1-4-3-2-4 1-3-4 3-4-1-3-4-1v-5l5-1 2-3-1-3 5-2 2 3 2-.5Z"/><circle cx="24" cy="16" r="7" fill="white"/><circle cx="24" cy="16" r="2"/>',
+    ball: `<g stroke="none" transform="translate(17 16)">${Plate.sphere(10, 6)}</g><path d="M31 5h12m-6-6v12" stroke-width="2.5"/>`,
+    rope: `<path d="M6 6Q14 31 26 25Q36 20 43 5M8 6Q15 28 25 23Q35 18 41 5"/><path d="m8 9 4-2m0 9 4-3m0 8 4-3m1 8 1-4m6 3 -2-4m8-1 -3-3m7-3 -3-2m7-4 -3-3"/><circle cx="6" cy="5" r="3"/><circle cx="42" cy="5" r="3"/>`,
+    pulley: `<path d="M14 24V12a10 10 0 0 1 20 0v9M24 4v16m-8-8h16m-14-6 12 12M18 18 30 6"/><circle cx="24" cy="12" r="8"/><circle cx="24" cy="12" r="2" fill="#222"/><circle cx="14" cy="26" r="3.6" fill="#ccc"/><circle cx="34" cy="22" r="3.6" fill="#ccc"/>`,
   };
-  const names = { ball: '공', rod: '막대', pin: '회전축', motor: '모터', pulley: '도르래', rope: '실',
+  const names = { ball: '공', rod: '막대', pin: '회전축', motor: '전원', pulley: '도르래', rope: '실',
     ...Couplings.names, gear: '기어',
     joint: '연결축', unhook: '연결 풀기', reroute: '실 경로', copy: '조립 복제' };
   const hints = {
@@ -35,11 +33,11 @@ const Lab = (() => {
     strut: '양끝이 자유롭게 도는 봉입니다. 두 점을 이으세요.',
     gear: '기어의 테두리가 닿으면 서로 맞물립니다.',
     ball: '공을 놓으세요. 막대나 도르래에 달 수도 있습니다.',
-    rod: '두 점을 이으세요. 공에 연결하면 질량 없는 연결봉이 됩니다.',
+    rod: '끌어 놓거나 종이 위에 두 끝점을 찍으세요.',
     pin: '막대 위를 눌러 축을 다세요. 빈 곳에는 고정점을 놓습니다.',
-    motor: '막대나 축, 기어 위를 누르세요.',
+    motor: '회전축에 전원을 놓으면 모터가 됩니다.',
     pulley: '빈 곳에 고정하거나 공·막대에 달고 실을 거세요.',
-    rope: '공이나 막대를 누르세요. 빈 곳은 고정점이 됩니다.',
+    rope: '공이나 막대에서 다른 끝으로 끌어 이으세요.',
     reroute: '실을 걸거나 뺄 도르래를 누르세요.',
     copy: '복제할 장치의 중심을 찍으세요. 끌어서 위치를 맞출 수 있습니다.',
     joint: '축을 달 다른 막대의 한 점을 누르세요.',
@@ -84,7 +82,7 @@ const Lab = (() => {
     draft = null;
     mine = null;
     const experiment = resume || new Experiment(level);
-    if (example) {
+    if (example?.world) {
       experiment.world = example.world;
       experiment.nextId = example.nextId;
     }
@@ -93,9 +91,11 @@ const Lab = (() => {
     else if (!example) tone(455, 0.08);
     if (fromMap) Workspace.returnLink('문항 선택으로', Atlas.show);
   }
+  const blankLevel = () => A.terrestrial({ h: 0, balls: [], observe: null });
   function linkedExample() {
     if (phase !== 'cover' || !location.hash.startsWith('#lab=')) return;
     const slug = location.hash.slice(5);
+    if (slug === 'blank') return open({ level: blankLevel() });
     const example = practiceExamples().find((entry) => entry.slug === slug);
     if (example) open(example);
   }
@@ -181,7 +181,7 @@ const Lab = (() => {
   function fromPeg(peg, kind) {
     if (kind === 'motor') {
       const arm = A.attached(level, peg.id).find((j) => j.kind === 'rod');
-      if (arm) return DriveEditor.install(arm.id, arm.a === peg.id ? 0 : 1, toolList.motors.defaults);
+      if (arm) return DriveEditor.power(arm.id, toolList.motors.defaults);
     }
     Editor.select([]);
     tool = kind;
@@ -236,6 +236,7 @@ const Lab = (() => {
       return false;
     }
     const adjusting = id && id === selected && $('#partMore')?.getAttribute('aria-expanded') === 'true';
+    const added = typeof id === 'string' && !A.get(level, id) && A.get(next, id);
     run.remember(run.snapshot());
     Object.assign(level, next);
     if (layout !== run.world) Object.assign(run.world, layout);
@@ -249,6 +250,7 @@ const Lab = (() => {
       $('#partDetails').hidden = false;
     }
     if (typeof id === 'number') Editor.select([id]);
+    if (added) fitSound(A.isPin(added) ? 'pin' : added.kind);
     return true;
   }
   function alter(fn) {
@@ -346,7 +348,7 @@ const Lab = (() => {
     let title = '', fine = '', actions = '', caption = '';
     const option = (id, name, t) => `<button type="button" id="${id}"><i data-icon="${name}"></i>${t}</button>`;
     const action = (id, t) => `<button type="button" id="${id}" class="wordButton">${t}</button>`;
-    const tie = action('partTie', o?.kind === 'wheel' ? '실 걸기' : '연결');
+    const tie = action('partTie', o?.kind === 'wheel' ? '실 걸기' : '실 묶기');
     const companion = isBall(o) ? level.wheels.find((w) => w.hub === o.id)
       : o?.kind === 'wheel' && typeof o.hub === 'string' ? A.node(level, o.hub) : null;
     if (tool) {
@@ -402,7 +404,7 @@ const Lab = (() => {
       if (mesh.length) caption += ' · ' + mesh.map((g) => Connections.name(g.id) + '와 ' + o.teeth + '∶' + g.teeth).join(', ');
       if (o.rack) caption += ' · 가로 레일에서 미끄러지지 않고 구릅니다.';
       else content += action('meshGear', '맞물리기');
-      content += action('partMotor', Motors.mounted(level, run.world, o.id) ? '모터 선택' : '모터 달기') + tie;
+      content += action('partMotor', Motors.mounted(level, run.world, o.id) ? '모터 선택' : '전원 연결') + tie;
       fine = field('gearTeeth', '잇수', o.teeth, '개', 8, 72, 1) +
         field('gearMass', '질량', o.mass, 'kg', 0.1, 50) +
         field('partX', '가로', round(o.x), 'm', -limit, limit) +
@@ -421,7 +423,7 @@ const Lab = (() => {
         if (o.hub) content += action('partMove', '다시 달기');
         if (canHang(o)) content += action('partWeight', '추 달기');
         actions = option('partCopy', 'copy', '도르래 복제');
-      } else content += action('partArm', '막대 달기') + action('partMotor', '모터 달기');
+      } else content += action('partArm', '막대 달기') + action('partMotor', '전원 연결');
       content += tie;
     } else if (Couplings.has(o)) {
       const length = Couplings.span(level, run.world, o);
@@ -448,6 +450,7 @@ const Lab = (() => {
       caption = Connections.caption(o) + ' · ' + (fixed ? '여유 ' + decimal(spec.slack) : decimal(spec.length)) + ' m';
       fine = fixed ? field('fixedLength', '전체', o.fixedLength, 'm', 0, limit) :
         field('slack', '여유', o.slack, 'm', 0, limit);
+      content += '<span class="cordLength">' + decimal(spec.length) + ' m</span>';
       if (level.wheels.length) content += action('partWrap', o.via?.length ? '걸기·빼기' : '도르래 걸기');
       content += action('partRoute', '연결 편집');
       actions = option('partCopy', 'copy', '장치째 복제');
@@ -464,7 +467,9 @@ const Lab = (() => {
           if (o.axis != null) fine += field('armRatio', '축 위치', round(o.axis * 100), '%', 0, 100);
           content += action('partToggle', o.axis == null ? '축 달기' : '축 풀기');
         }
-        content += action('partMotor', Motors.mounted(level, run.world, o.id) ? '모터 선택' : '모터 달기') + tie;
+        if (Motors.bearing(level, run.world, o.id))
+          content += action('partMotor', Motors.mounted(level, run.world, o.id) ? '모터 선택' : '전원 연결');
+        content += tie;
         const drive = A.isPin(b) ? a : b;
         fine += field('torqueForce', drive.id + ' 접선력', drive.drive, 'N', -60, 60);
       } else {
@@ -512,6 +517,8 @@ const Lab = (() => {
         [...controls].every((f) => bar.querySelector('#' + f.id))
       ) {
         for (const f of controls) bar.querySelector('#' + f.id).value = f.value;
+        if (bar.querySelector('.cordLength') && draft.content.querySelector('.cordLength'))
+          bar.querySelector('.cordLength').textContent = draft.content.querySelector('.cordLength').textContent;
         const note = bar.querySelector('#partDetails p');
         if (note) note.textContent = caption;
         return;
@@ -597,7 +604,7 @@ const Lab = (() => {
     if ($('#partArm')) $('#partArm').onclick = () => fromPeg(get(), 'rod');
     if ($('#partPeg')) $('#partPeg').onclick = () => choose(A.ends(level, get()).find(A.isPin).id);
     if ($('#partMotor')) $('#partMotor').onclick = () =>
-      A.isPin(get()) ? fromPeg(get(), 'motor') : DriveEditor.install(get().id, 0.5, toolList.motors.defaults);
+      A.isPin(get()) ? fromPeg(get(), 'motor') : DriveEditor.power(get().id, toolList.motors.defaults);
     if ($('#partToggle'))
       $('#partToggle').onclick = () =>
         alter((o) => {
@@ -778,9 +785,9 @@ const Lab = (() => {
         Editor.notice('기어에는 이미 중심축이 있습니다.');
         return false;
       }
-      if (o?.mount) return DriveEditor.install(o.mount.rod, o.mount.t, null, null, false);
+      if (o?.mount) return DriveEditor.attach(o.mount.rod, o.mount.t);
       const hit = DriveEditor.near(p, event);
-      if (hit && !isBall(o)) return DriveEditor.install(hit.id, hit.t, null, null, false);
+      if (hit && !isBall(o)) return DriveEditor.attach(hit.id, hit.t);
       if (isBall(o)) o.fixed = !o.fixed;
       else if (!o) {
         const why = DriveEditor.curved(p, event?.pointerType === 'touch', exact);
@@ -809,13 +816,6 @@ const Lab = (() => {
       A.connect(next, 'rope', a, b, [o]);
     } else return false;
     return commit(next, o.id);
-  }
-  function ratio(l, j, p) {
-    const [a, b] = A.ends(l, j),
-      dx = b.x - a.x,
-      dy = b.y - a.y;
-    const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
-    return Math.abs(t - 0.5) < 0.025 ? 0.5 : round(clamp(t, 0, 1));
   }
   function nearest(p, e) {
     // Keep selection generous, but don't pull a new endpoint across two
@@ -983,7 +983,7 @@ const Lab = (() => {
       const peg = level.pins.find((q) => q.id === nearest(p, e));
       if (peg && !a) {
         Plate.buildGuide('pin', peg);
-        Plate.note(e, '고정점에 모터 달기');
+        Plate.note(e, '이 축에서 돌릴 막대 선택');
         return;
       }
       return DriveEditor.draw(a ?? p, a ? snap(p, false, e.altKey) : null, toolList.motors.defaults, false, e);
@@ -1000,7 +1000,7 @@ const Lab = (() => {
       const hit = DriveEditor.near(p, e);
       if (hit) {
         Plate.buildGuide('pin', hit.pin);
-        Plate.note(e, (hit.board ? '판을 막대로 전환 · ' : '') + '축 위치 ' + round(hit.t * 100) + '%');
+        Plate.note(e, (hit.board ? '판을 막대로 전환 · ' : '회전축 달기 · ') + round(hit.t * 100) + '%', false, hit.pin);
         return;
       }
       const why = DriveEditor.curved(p, e.pointerType === 'touch', e.altKey);
@@ -1015,17 +1015,17 @@ const Lab = (() => {
       const note = positionBall(q, p, e, e.altKey);
       Plate.buildGuide('ball', q);
       Plate.alignment(guides);
-      Plate.note(e, note);
+      Plate.note(e, note, false, q.mount && q);
       return;
     }
     let q = tool === 'pair' ? snap(p, false, e.altKey) : anchor(p, e, tool, a);
     const weight = a && newWeight(tool, q);
     if (weight) q = snap(p, true, e.altKey, null, a);
-    Plate.buildGuide(tool === 'pair' ? 'pulley' : tool, weight ? { ...q, m: 1 } : q, a, via);
+    const length = Plate.buildGuide(tool === 'pair' ? 'pulley' : tool, weight ? { ...q, m: 1 } : q, a, via);
     Plate.alignment(guides);
     let note = '';
     if (linkTool(tool)) note = (weight ? '새 추 1 kg' : Connections.label(q)) +
-      (a ? ' · ' + decimal(delta(a, q)) + ' m' : '');
+      (length != null && q.kind !== 'wheel' ? ' · ' + decimal(length) + ' m' : '');
     if (tool === 'rod' && a) {
       const link = (isBall(a) || isBall(q)) && a.rod == null && q.rod == null;
       note = (link ? '연결봉 ' : '막대 ') + decimal(delta(a, q)) + ' m';
@@ -1033,7 +1033,7 @@ const Lab = (() => {
       if (bearing) note += ' · 축 위치 ' + round(100 * bearing.t) + '%';
     }
     if (tool === 'rod' && q.rod != null) note = Connections.label(q) + '에 연결축';
-    Plate.note(e, note);
+    Plate.note(e, note, false, q.rod != null && q);
   }
   function begin(p, e, hit) {
     const id = hit?.closest('[data-part]')?.dataset.part ?? nearest(p, e);
@@ -1190,7 +1190,7 @@ const Lab = (() => {
       o.v = clamp(Math.round(speedFor(d * g.part.gain) * 10) / 10, 0, limit);
       caption = o.v + ' m/s · ' + o.angle + '°';
     } else if (action === 'axis') {
-      o.axis = ratio(next, o, p);
+      o.axis = DriveEditor.ratio(...A.ends(next, o), p, e);
       caption = round(o.axis * 100) + '%';
     } else {
       const dx = p.x - g.origin.x,
@@ -1207,7 +1207,19 @@ const Lab = (() => {
       } else if (!o.kind) {
         const to = { x: o.x + dx, y: o.y + dy };
         if (isBall(o)) caption = positionBall(o, to, e, e.altKey, next);
-        else Object.assign(o, snap(to, false, e.altKey, o.id));
+        else {
+          // A peg that already holds a thread must keep its identity and load.
+          const hit = !e.altKey && !A.attached(level, id).length && DriveEditor.near(to, e);
+          if (hit) {
+            if (commitNow) return DriveEditor.attach(hit.id, hit.t, o);
+            Object.assign(o, hit.pin);
+            caption = '회전축 달기 · ' + round(hit.t * 100) + '%';
+            Plate.buildGuide('pin', hit.pin);
+          } else {
+            Plate.guide();
+            Object.assign(o, snap(to, false, e.altKey, o.id));
+          }
+        }
         caption ||= 'x ' + decimal(o.x) + ' m　y ' + decimal(height(next, o)) + ' m';
       } else {
         offset(next, o, dx, dy);
@@ -1221,7 +1233,7 @@ const Lab = (() => {
     const issue = Physics.layoutError(next, run.world);
     Plate.drawMatter(next);
     Plate.alignment(guides);
-    Plate.note(e, issue || caption, !!issue);
+    Plate.note(e, issue || caption, !!issue, !o.kind && !isBall(o) && o);
   }
 
   const fields = form.elements;
@@ -1460,7 +1472,7 @@ const Lab = (() => {
   };
   $('#plainLab').onclick = () => {
     $('#shelf').close();
-    loadPaper(A.terrestrial({ h: 0, balls: [], observe: null }));
+    loadPaper(blankLevel());
   };
   $('#emptyPaper').onclick = () => $('#plainLab').click();
   $('#originalLab').onclick = () => {
@@ -1509,16 +1521,23 @@ const Lab = (() => {
   form.oninput = launchGuide;
   form.onsubmit = apply;
   const buildTool = (kind) =>
-    `<button type="button" data-build="${kind}" title="${hints[kind]}" aria-pressed="false"><svg viewBox="0 -2 48 34" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${glyph[kind] ?? ''}</svg><span>${kind === 'rope' ? '실·연결' : names[kind]}</span></button>`;
+    `<button type="button" data-build="${kind}" title="${hints[kind]}" aria-pressed="false"><svg viewBox="0 -2 48 34" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${glyph[kind] ?? ''}</svg><span>${names[kind]}</span></button>`;
   tools.innerHTML = ['ball', 'rod', 'pin', 'motor', 'pulley', 'rope'].map(buildTool).join('');
   $('#linkTools').innerHTML = ['strut', 'spring', 'damper', 'gear'].map(buildTool).join('');
   const builders = document.querySelectorAll('[data-build]');
-  tools.querySelector('[data-build=motor] svg').outerHTML = toolArt.motor;
+  for (const key of ['rod', 'pin', 'motor'])
+    tools.querySelector('[data-build=' + key + '] svg').outerHTML = toolArt[key];
   for (const b of builders) {
     const k = b.dataset.build;
     const drawer = b.closest('#tray');
     b.onclick = (e) => { if (e.detail === 0) { Workspace.hideTools(); arm(k); } };
     let origin;
+    function cancelDrop() {
+      if (origin.activated && tool === k) Editor.select([]);
+      drawer?.classList.remove('lifting');
+      origin = null;
+      Plate.clearGuide();
+    }
     b.onpointerdown = (e) => {
       if (e.button !== 0 || !e.isPrimary) return;
       e.preventDefault();
@@ -1526,21 +1545,30 @@ const Lab = (() => {
       b.setPointerCapture(e.pointerId);
     };
     b.onpointermove = (e) => {
-      if (origin?.pointer !== e.pointerId || delta(origin, { x: e.clientX, y: e.clientY }) < 6) return;
-      drawer?.classList.add('lifting');
-      if (tool !== k) arm(k);
-      guide(Plate.pos(e), e);
+      if (origin?.pointer !== e.pointerId) return;
+      if (!origin.dragged) {
+        if (delta(origin, { x: e.clientX, y: e.clientY }) < 6) return;
+        origin.dragged = true;
+        drawer?.classList.add('lifting');
+        origin.activated = tool !== k;
+        if (origin.activated) arm(k);
+      }
+      const p = Plate.pos(e);
+      if (k === 'rod') DriveEditor.dropBar(p, e, false, snap(p, false, e.altKey));
+      else guide(p, e);
     };
     b.onpointerup = (e) => {
       if (origin?.pointer !== e.pointerId) return;
       const onPaper = document.elementFromPoint(e.clientX, e.clientY)?.closest('#plate');
       Workspace.hideTools();
-      if (delta(origin, { x: e.clientX, y: e.clientY }) < 6) arm(k);
-      else if (onPaper) {
+      if (!origin.dragged && delta(origin, { x: e.clientX, y: e.clientY }) < 6) arm(k);
+      else if (!onPaper) return cancelDrop();
+      else {
         if (tool !== k) arm(k);
         const p = Plate.pos(e);
         const part = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-part]')?.dataset.part;
         if (k === 'ball' || k === 'pin' || k === 'pulley' || k === 'gear') place(k, p, part ?? nearest(p, e), e.altKey, e);
+        else if (k === 'rod') DriveEditor.dropBar(p, e, true, snap(p, false, e.altKey));
         else if (k === 'motor') {
           const peg = level.pins.find((q) => q.id === (part ?? nearest(p, e)));
           if (peg) fromPeg(peg, 'motor');
@@ -1557,10 +1585,7 @@ const Lab = (() => {
       Plate.clearGuide();
     };
     b.onlostpointercapture = b.onpointercancel = (e) => {
-      if (origin?.pointer !== e.pointerId) return;
-      drawer?.classList.remove('lifting');
-      origin = null;
-      Plate.clearGuide();
+      if (origin?.pointer === e.pointerId) cancelDrop();
     };
   }
   return {

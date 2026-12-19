@@ -1,17 +1,25 @@
 // The bearing belongs to the bar. A drive is an optional load on that bearing.
 const DriveEditor = (() => {
+  // All insertion and sliding gestures share the same projection and
+  // detents. Coordinate entry keeps the exact fraction, Alt disables snap.
+  function ratio(a, b, p, e) {
+    const length = delta(a, b);
+    if (!length) return 0;
+    const t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length ** 2, 0, 1);
+    if (e?.coordinates) return t;
+    const mark = Math.round(t * 4) / 4;
+    const reach = (e?.pointerType === 'touch' ? 10 : 6) / Plate.ppm;
+    if (!e?.altKey && Math.abs(t - mark) < Math.min(0.07, reach / length)) return mark;
+    return Math.round(t * 10000) / 10000;
+  }
   function near(p, e, { fixed = true, accept } = {}) {
     const touch = e?.pointerType === 'touch';
     let answer = null,
       best = e?.coordinates ? 1e-6 : clamp((touch ? 20 : 13) / Plate.ppm, 0.18, 0.9);
     const test = (id, a, b, board = false) => {
       if (accept && !accept(id)) return;
-      const length = delta(a, b);
-      if (!length) return;
-      let t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length ** 2, 0, 1);
-      const mark = Math.round(t * 4) / 4;
-      if (!e?.altKey && Math.abs(t - mark) < Math.min(0.07, (touch ? 10 : 6) / Plate.ppm / length)) t = mark;
-      if (!e?.coordinates) t = Math.round(t * 10000) / 10000;
+      if (!delta(a, b)) return;
+      const t = ratio(a, b, p, e);
       const pin = Assembly.between(a, b, t);
       const d = delta(p, pin);
       if (d < best) {
@@ -48,20 +56,57 @@ const DriveEditor = (() => {
     if (d2 < 0.25) return;
     let answer;
     for (const peg of level.pins) {
-      const t = (x * (peg.x - a.x) + y * (peg.y - a.y)) / d2;
-      if (t <= 0 || t >= 1 || Assembly.attached(level, peg.id).length) continue;
+      if (Assembly.attached(level, peg.id).length) continue;
+      const t = clamp((x * (peg.x - a.x) + y * (peg.y - a.y)) / d2, 0, 1);
       if (delta(peg, Assembly.between(a, b, t)) > tolerance) continue;
       if (answer) return;
       answer = { peg, t };
     }
     return answer;
   }
-  function install(id, t, settings, create, power = true, peg) {
+  function onPeg(o, e, reach) {
+    if (!level.free || run.sim || o.kind !== 'rod' || o.pivot != null || (e.altKey && !e.coordinates)) return;
+    const support = bearingBetween(...Objects.ends(o), e.coordinates ? 1e-6 : reach);
+    if (!support) return;
+    const { t, peg } = support;
+    return { peg, item: { ...Hinges.anchor(o, t, peg), pivot: t } };
+  }
+  // The exam and a running experiment can accept an axle on a
+  // player-drawn bar, but cannot acquire new ground nodes mid-run.
+  function pinOnBar(p, e, commit) {
+    const hit = near(p, e, { accept: (id) => typeof id === 'number' });
+    if (!hit) {
+      if (commit) Editor.notice('회전축을 놓을 막대를 고르세요.');
+      else {
+        Plate.buildGuide('pin', p);
+        Plate.note(e, '막대 위에 놓으세요.');
+      }
+      return false;
+    }
+    if (commit) return attach(hit.id, hit.t);
+    Plate.buildGuide('pin', hit.pin);
+    Plate.note(e, (hit.board ? '판을 막대로 전환 · ' : '회전축 달기 · ') + round(hit.t * 100) + '%', false, hit.pin);
+  }
+  function attach(id, t, peg) {
+    return install(id, { t, peg });
+  }
+  function power(id, settings) {
+    return install(id, { settings });
+  }
+  // A bearing can be fitted or moved independently. Power always
+  // uses the existing bearing, except for a crank drawn from a peg.
+  function install(id, { t, peg, settings, create }) {
     prepareEdit();
-    const w = run.world,
+    const driven = !!settings,
+      w = run.world,
       l = Assembly.design(level);
-    const existing = Motors.mounted(l, w, id);
-    if (power && existing) {
+    const bearing = !create && Motors.bearing(l, w, id, run.sim);
+    if (driven && !create && !bearing) {
+      Editor.notice('막대에 회전축을 먼저 놓으세요.');
+      return false;
+    }
+    const existing = driven && !create && Motors.mounted(l, w, id);
+    if (existing) {
       Editor.select([existing.id]);
       return true;
     }
@@ -77,12 +122,11 @@ const DriveEditor = (() => {
       rod.id = run.nextId++;
       w.lines.push(rod);
       id = rod.id;
-      usePeg(peg);
     } else if (typeof id === 'number') {
-      const i = w.lines.findIndex((o) => o.id === id && (o.kind === 'rod' || (level.free && !o.bend)));
+      const i = w.lines.findIndex((o) => o.id === id && (o.kind === 'rod' || !o.bend));
       if (i < 0) return false;
       rod = w.lines[i];
-      if (!power || rod.pivot == null) {
+      if (!driven) {
         const next = { ...Objects.withLineMode(Physics.pose(rod, run.sim), 'pivot'), pivot: t };
         const group = [{ key: 'lines', item: next }];
         const edits = run.sim ? group : Hinges.edit(w.lines, group);
@@ -94,7 +138,7 @@ const DriveEditor = (() => {
         for (const { item } of edits) w.lines[w.lines.findIndex((o) => o.id === item.id)] = item;
       }
     } else if (Gears.get(l, id)) {
-      if (!power) return false;
+      if (!driven) return false;
     } else {
       const j = Assembly.get(l, id);
       if (j?.kind !== 'rod') return false;
@@ -103,7 +147,7 @@ const DriveEditor = (() => {
         Editor.notice('고정점이 둘이라 돌 수 없습니다.', true);
         return false;
       }
-      if (!group.pivot || !power) {
+      if (!driven) {
         if (run.sim || !level.free) {
           Editor.notice('배치 화면에서 이 막대에 먼저 축을 찍으세요.', true);
           return false;
@@ -115,14 +159,16 @@ const DriveEditor = (() => {
         j.axis = t;
       }
     }
-    if (power) {
+    if (peg) usePeg(peg);
+    if (driven) {
       const m = Motors.drive(run.nextId++, id, settings.spin, settings.torque);
       w.motors.push(m);
       id = m.id;
     }
     run.remember(before);
     run.change();
-    if (!power && typeof id === 'string') Lab.choose(id);
+    if (driven || !bearing) fitSound(driven ? 'motor' : 'pin');
+    if (!driven && typeof id === 'string') Lab.choose(id);
     else Editor.select([id]);
     if (run.sim) {
       updateTransport();
@@ -154,118 +200,155 @@ const DriveEditor = (() => {
     Object.assign(level, l);
     const m = Motors.drive(run.nextId++, link.id, settings.spin, settings.torque);
     run.world.motors.push(m);
+    fitSound('motor');
     Editor.select([m.id]);
     return true;
   }
   function move(m, p, e, commit) {
     const l = Assembly.design(level);
-    if (typeof m.target === 'string') {
-      if (Gears.get(l, m.target)) {
-        if (commit) Editor.notice('모터가 기어 중심에 달려 있습니다. 테두리를 끌어 기어를 옮기세요.');
-        return;
-      }
-      if (run.sim || !level.free) {
-        if (commit) Editor.notice('문항에 표시된 회전축은 고정되어 있습니다.');
-        return;
-      }
-      const group = Motors.frames(l).find((g) => g.links.some((j) => j.id === m.target));
-      const link = group.links.find((j) => j.axis != null);
-      const next = structuredClone(l);
-      let to = p;
-      if (link) {
-        const [a, b] = Assembly.ends(l, link);
-        const t = Motors.ratio(a, b, p);
-        to = Assembly.between(a, b, t);
-        Assembly.get(next, link.id).axis = t;
-      } else {
-        const pin = group.pivot;
-        if (!pin?.id || !Assembly.isPin(pin)) return;
-        Object.assign(Assembly.get(next, pin.id), to);
-      }
-      if (!commit) {
-        Plate.guide(to, 'snap');
-        return;
-      }
-      const issue = Physics.layoutError(next, run.world);
-      if (issue) {
-        Editor.notice(issue, true);
-        return;
-      }
-      run.remember(run.snapshot());
-      Object.assign(level, next);
-      Editor.select([m.id]);
+    if (Gears.get(l, m.target)) {
+      if (commit) Editor.notice('모터가 기어 중심에 달려 있습니다. 테두리를 끌어 기어를 옮기세요.');
       return;
     }
-    const rod = run.world.lines.find((o) => o.id === m.target);
-    if (!rod) return;
-    const [a, b] = Objects.ends(Physics.pose(rod, run.sim));
-    const t = typeof p === 'number' ? p : Motors.ratio(a, b, p);
+    if (run.sim || !level.free) {
+      if (commit) Editor.notice('문항에 표시된 회전축은 고정되어 있습니다.');
+      return;
+    }
+    const group = Motors.frames(l).find((g) => g.links.some((j) => j.id === m.target));
+    const link = group.links.find((j) => j.axis != null);
+    const next = structuredClone(l);
+    let to = p;
+    if (link) {
+      const [a, b] = Assembly.ends(l, link);
+      const t = ratio(a, b, p, e);
+      to = Assembly.between(a, b, t);
+      Assembly.get(next, link.id).axis = t;
+    } else {
+      const pin = group.pivot;
+      if (!pin?.id || !Assembly.isPin(pin)) return;
+      Object.assign(Assembly.get(next, pin.id), to);
+    }
     if (!commit) {
-      Plate.guide(Assembly.between(a, b, t), 'snap');
-      Plate.note(e, '축 위치 ' + Math.round(t * 100) + '%');
-    } else if (rod.pivot !== t && install(rod.id, t, null, null, false)) Editor.select([m.id]);
+      Plate.guide(to, 'snap');
+      return;
+    }
+    const issue = Physics.layoutError(next, run.world);
+    if (issue) {
+      Editor.notice(issue, true);
+      return;
+    }
+    run.remember(run.snapshot());
+    Object.assign(level, next);
+    Editor.select([m.id]);
+  }
+  // The *bearing*, not the nearest edge under the pointer, owns the
+  // motor. Prefer an actual hub at a crossing; dropping on its arm is
+  // also fine. A powered hinge still moves with the supporting arm.
+  function outlet(p, e) {
+    const l = Assembly.design(level), w = run.world;
+    const reach = e?.coordinates ? 1e-6 : clamp((e?.pointerType === 'touch' ? 22 : 14) / Plate.ppm, 0.18, 0.9);
+    let best = Infinity, result;
+    const consider = (id, radius) => {
+      const axis = Motors.bearing(l, w, id, run.sim);
+      if (!axis) return;
+      const d = delta(axis, p);
+      if (d <= radius && d < best - 1e-8) {
+        best = d;
+        result = { id, axis };
+      }
+    };
+    for (const o of w.lines.slice().reverse()) if (o.pivot != null) consider(o.id, reach);
+    for (const j of l.links) if (j.kind === 'rod') consider(j.id, reach);
+    for (const g of l.gears ?? []) consider(g.id, Gears.radius(g));
+    if (result) return result;
+    const hit = near(p, e, { fixed: false });
+    return hit && { id: hit.id, axis: Motors.bearing(l, w, hit.id, run.sim) };
   }
   function draw(start, end, settings, commit, e) {
-    const hit = near(start, e, { fixed: level.free });
-    const gear = level.free && level.gears.find((g) => delta(start, Motors.bearing(level, run.world, g.id, run.sim)) < Gears.radius(g));
-    if (gear && !hit) {
-      if (commit) return install(gear.id, 0, settings);
-      Plate.guide(Motors.bearing(level, run.world, gear.id, run.sim), 'snap');
-      Plate.note(e, '기어 중심에 모터 달기');
+    const hit = outlet(start, e);
+    if (hit?.axis) {
+      if (commit) return power(hit.id, settings);
+      const m = Motors.mounted(Assembly.design(level), run.world, hit.id);
+      Plate.buildGuide('motor', hit.axis);
+      Plate.note(e, m ? '모터 선택' : '전원 연결 · 모터로 돌리기', false, hit.axis);
       return;
     }
-    if (hit) {
-      if (commit) return install(hit.id, hit.t, settings);
-      const axis = Motors.bearing(Assembly.design(level), run.world, hit.id, run.sim);
-      Plate.guide(axis ?? hit.pin, 'snap');
-      Plate.note(e, axis ? '기존 축에 모터 달기' : (hit.board ? '판을 막대로 바꾸고 ' : '') + '축과 모터 달기 · ' + round(hit.t * 100) + '%');
-      return;
-    }
-    if (level.free && !run.sim && end) {
+    if (!hit && level.free && !run.sim && end && start.id) {
+      // An explicit stroke from a peg can build a crank in one motion.
       const target = run.bodyAt(end, Math.max(0.53, 14 / Plate.ppm));
       if (target) return crank(start, target, settings, commit, e);
-      const source = run.bodyAt(start, Math.max(0.53, 14 / Plate.ppm));
-      if (source) return crank(end, source, settings, commit, e);
+      const arm = Hinges.bar(run.nextId, start, end);
+      arm.pivot = 0;
+      if (commit) return install(arm.id, { peg: start, settings, create: arm });
+      const issue = Editor.placementIssue([{ key: 'lines', item: arm }]);
+      Plate.ghost([{ key: 'lines', item: arm }], !!issue);
+      Plate.buildGuide('motor', start);
+      Plate.note(e, issue || '모터와 막대 ' + decimal(delta(start, end)) + ' m', !!issue);
+      return;
     }
-    if (level.free && !end) {
-      const why = curved(start, e?.pointerType === 'touch', e?.altKey);
-      if (why) {
-        if (commit) Editor.notice(why, true);
-        else if (e) Plate.note(e, why, true);
-        return false;
-      }
-      if (commit) Editor.notice('막대나 축을 누르세요. 새 막대는 축에서부터 끌어 그립니다.');
-      else if (e) Plate.note(e, '막대 위를 누르거나 축에서 끌기');
-      return false;
+    const why = hit ? '먼저 막대에 회전축을 놓으세요.' : '전원을 회전축에 놓으세요.';
+    if (commit) Editor.notice(why);
+    else if (e) {
+      Plate.buildGuide('power', start);
+      Plate.note(e, why);
     }
-    const b = end ?? { x: round(start.x + 2.5), y: start.y };
-    const arm = Hinges.bar(run.nextId, start, b);
-    arm.pivot = 0;
-    if (commit) return install(arm.id, 0, settings, arm, true, start);
-    const issue = Editor.placementIssue([{ key: 'lines', item: arm }]);
-    Plate.ghost([{ key: 'lines', item: arm }], !!issue);
-    Plate.guide(start, 'snap');
-    if (e) Plate.note(e, issue || '막대 ' + decimal(delta(start, b)) + ' m', !!issue);
+    return false;
   }
-  function bar(a, b, pivot, e = {}) {
-    let o = Hinges.bar(run.nextId, a, b);
-    const bearing = pivot == null && (e.coordinates || !e.altKey) &&
-      bearingBetween(a, b, e.coordinates ? 1e-6 : undefined);
-    if (bearing) {
-      pivot = bearing.t;
-      o = Hinges.anchor(o, pivot, bearing.peg);
+  // A tray drag always carries a whole bar. A stroke on paper still
+  // defines both ends and retains its exact dimensions at any zoom.
+  function dropBar(p, e, commit, center = p) {
+    const { left, right, top } = Plate.camera.bounds;
+    const lo = Plate.worldPoint({ x: left, y: top });
+    const hi = Plate.worldPoint({ x: right, y: top });
+    const margin = 14 / Plate.ppm;
+    const length = Math.max(0.5, Math.min(4, hi.x - lo.x - 2 * margin));
+    const x = clamp(center.x, lo.x + margin + length / 2, hi.x - margin - length / 2);
+    const y = level.plan ? center.y : Math.max(0, center.y);
+    const mount = level.free && !run.sim && !e.altKey &&
+      near(p, e, { fixed: false, accept: (id) => typeof id === 'number' });
+    let a = { x: x - length / 2, y }, b = { x: x + length / 2, y };
+    if (mount) {
+      // Start a new link perpendicular to the parent, on the side
+      // with room. A separate stroke can give it any initial angle.
+      const parent = run.world.lines.find((o) => o.id === mount.id);
+      const dx = parent.x2 - parent.x1, dy = parent.y2 - parent.y1;
+      const s = length / Math.hypot(dx, dy);
+      a = { ...mount.pin, rod: mount.id, t: mount.t };
+      const ends = [-1, 1].map((k) => ({ x: a.x - k * dy * s, y: a.y + k * dx * s }));
+      b = ends.find((q) => (level.plan || q.y >= 0) && Plate.visible(q)) ?? ends.find((q) => q.y >= 0) ?? ends[0];
     }
-    if (pivot != null) o.pivot = pivot;
-    const issue = Editor.placementIssue([{ key: 'lines', item: o }]);
+    return bar(a, b, undefined, e, commit, Math.min(0.5, 12 / Plate.ppm));
+  }
+  function bar(a, b, pivot, e = {}, commit = true, reach) {
+    const base = Hinges.bar(run.nextId, a, b);
+    if (pivot != null) base.pivot = pivot;
+    const bearing = onPeg(base, e, reach);
+    const o = bearing?.item ?? base;
+    const group = [{ key: 'lines', item: o }];
+    const issue = Editor.placementIssue(group);
+    if (!commit) {
+      Plate.ghost(group, !!issue);
+      const note = o.parent != null ? '연결축 · ' : bearing ? '축에 고정 · ' : '';
+      Plate.note(e, issue || note + '막대 ' + decimal(delta(a, b)) + ' m', !!issue);
+      return;
+    }
     if (issue) {
       Editor.notice(issue, true);
       return false;
     }
+    prepareEdit();
     run.remember(run.snapshot());
-    if (pivot != null) usePeg(bearing?.peg ?? (pivot === 0 ? a : b));
+    if (bearing) usePeg(bearing.peg);
+    else if (pivot != null) usePeg(pivot === 0 ? a : b);
     run.nextId++;
     run.world.lines.push(o);
+    run.change();
+    fitSound(o.pivot == null ? 'rod' : 'pin');
     Editor.select([o.id]);
+    if (run.sim) {
+      updateTransport();
+      prepareBranch();
+    }
     return true;
   }
   function detach(m) {
@@ -275,5 +358,5 @@ const DriveEditor = (() => {
     else if (!run.sim && level.free) Lab.choose(target);
     Editor.notice('모터를 뗐습니다. 축은 그대로 남습니다.');
   }
-  return { install, draw, bar, near, curved, bearingBetween, move, detach };
+  return { attach, power, draw, bar, dropBar, onPeg, usePeg, pinOnBar, ratio, near, curved, bearingBetween, move, detach };
 })();

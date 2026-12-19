@@ -87,7 +87,7 @@ class Camera {
   }
   fit() {
     this.cancelMove();
-    this.locked = false;
+    this.locked = this.showTarget = false;
     this.zoom = 1;
     this.x = this.y = 0;
     this.atHome = true;
@@ -105,6 +105,7 @@ class Camera {
     this.paint();
   }
   pan(dx, dy) {
+    this.showTarget = false;
     this.framing = null;
     this.atHome = false;
     this.auto = false;

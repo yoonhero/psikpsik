@@ -2,12 +2,6 @@
 // the rod. Numeric targets name loose rods; string targets name frame links.
 const Motors = (() => {
   const drive = (id, target, spin = 120, torque = 24) => ({ id, target, spin, torque, enabled: true });
-  function ratio(a, b, p) {
-    const dx = b.x - a.x,
-      dy = b.y - a.y;
-    const f = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
-    return Math.abs(f - 0.5) < 0.035 ? 0.5 : round(clamp(f, 0, 1));
-  }
   function frames(l) {
     return Assembly.groups(l).filter((g) => g.links.length);
   }
@@ -60,5 +54,5 @@ const Motors = (() => {
       torque: joint.isMotorEnabled() ? joint.getMotorTorque(1 / step) : 0,
     };
   }
-  return { bar: Hinges.bar, drive, ratio, frames, bearing, mounted, prune, configure, read };
+  return { bar: Hinges.bar, drive, frames, bearing, mounted, prune, configure, read };
 })();

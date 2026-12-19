@@ -53,28 +53,6 @@ const Printing = (() => {
     return body;
   }
 
-  // Keep the engraving inside the exact same silhouette. Inline fills
-  // travel with the cloned diagram when a player saves a result.
-  const colors = [
-    ['#ffbb55', '#fa4626', '#9a1227', '#ff8950'],
-    ['#8be8ff', '#2f80ed', '#152977', '#61beff'],
-    ['#a4ffca', '#18ac8b', '#164c56', '#72ebc4'],
-    ['#ffeaa6', '#fbaa18', '#b95411', '#ffd459'],
-    ['#f3b6ff', '#9862e7', '#4d247f', '#df9aff'],
-  ];
-  const glass = colors.map(([light, base, dark, rim], i) =>
-    `<radialGradient id="glass${i}" cx=".37" cy=".28" r=".75">
-      <stop stop-color="white"/><stop offset=".085" stop-color="#fffce4"/>
-      <stop offset=".145" stop-color="${light}"/><stop offset=".38" stop-color="${base}"/>
-      <stop offset=".77" stop-color="${dark}"/><stop offset="1" stop-color="${rim}"/>
-    </radialGradient>`).join('');
-  const trail = i => colors[i % colors.length][2];
-  function tint(group, i) {
-    const surface = group.querySelector('circle:nth-of-type(2)');
-    surface.setAttribute('fill', 'url(#glass' + (i % colors.length) + ')');
-    group.querySelector('path').setAttribute('fill-opacity', '.25');
-  }
-
   // Trace a strip of parallel light rays across the ball's silhouette.
   // The first illuminated receiver may be sloped, curved, or moving.
   // A discontinuity at the edge of a table splits the strip in two.
@@ -130,5 +108,43 @@ const Printing = (() => {
     }
     return art;
   }
-  return { sphere, shadows, ink, glass, tint, trail };
+  // An ideal massless cord has no unique shape when slack. Draw a bow
+  // with the measured surplus length, outside the rim at either end.
+  // Taut strands and the wrapped arcs stay on the solver's exact path.
+  function drape(span, extra, left = 0, right = 0) {
+    const { a, b, u, v, length } = span;
+    const side = left || right;
+    const mid = Assembly.between(a, b, 0.5);
+    // With no wheel, hang downward. Give nearly vertical strands a
+    // smooth lateral offset so the two halves do not cover each other.
+    let x = side ? side * v : 0.7 * Math.max(0, 1 - 4 * u * u) ** 2;
+    let y = side ? -side * u : -1;
+    const norm = Math.hypot(x, y) || 1;
+    x /= norm;
+    y /= norm;
+    // For a quadratic Bezier with control mid + h*n, its derivative
+    // is (b-a) + 2h(1-2t)n. Integrate its norm along n, then invert
+    // the monotone arc length. The control height is at most the arc length.
+    const along = length * (u * x + v * y);
+    const across = length * Math.abs(u * y - v * x);
+    const primitive = (s) => (s * Math.hypot(s, across) +
+      (across ? across * across * Math.asinh(s / across) : 0)) / 2;
+    const target = length + extra;
+    let lo = 0, hi = target;
+    for (let i = 0; i < 24; i++) {
+      const h = (lo + hi) / 2, d = 2 * h;
+      const arc = (primitive(along + d) - primitive(along - d)) / (2 * d);
+      if (arc < target) lo = h;
+      else hi = h;
+    }
+    const bow = (t, k) => ({
+      x: a.x + t * (b.x - a.x) + k * hi * x,
+      y: a.y + t * (b.y - a.y) + k * hi * y,
+    });
+    // An internal common tangent has opposite outward normals. Two
+    // matching half-curves meet smoothly in the middle of the strand.
+    if (left && right && left !== right) return [[bow(0.25, 0.5), mid], [bow(0.75, -0.5), b]];
+    return [[bow(0.5, 1), b]];
+  }
+  return { sphere, shadows, ink, drape };
 })();

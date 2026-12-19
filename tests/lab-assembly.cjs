@@ -2,7 +2,7 @@
 // only in-page reads are coordinate conversion, measurements and assertions.
 const assert = require('node:assert/strict');
 const near = (actual, expected, eps = 1e-6) => assert(Math.abs(actual - expected) < eps, actual + ' vs ' + expected);
-async function controls({ page, phone, click }) {
+async function controls({ page, phone, click }, start = 'practice') {
   const cdp = phone && await page.context().newCDPSession(page);
   const build = (name) => click('[data-build="' + name + '"]');
   const screen = async (p) => {
@@ -60,16 +60,281 @@ async function controls({ page, phone, click }) {
     await page.waitForSelector('#transport:not([aria-busy])');
     assert.equal(await page.evaluate(() => run.tick), tick);
   };
+  const enableGrid = async () => {
+    if (await page.getAttribute('#grid', 'aria-pressed') !== 'true') await click('#grid');
+  };
   const blank = async () => {
     await click('#labShelf');
     await click('#plainLab');
-    if (await page.getAttribute('#grid', 'aria-pressed') !== 'true') await click('#grid');
+    await enableGrid();
   };
-  await click('#practice');
+  if (start === 'exam') {
+    await click('#start');
+    await click('[data-question="1"]');
+  } else if (start === 'lever' || start === 'blank') {
+    await page.goto(new URL('#lab=' + start, page.url()).href);
+    await page.waitForSelector('#workbench.lab');
+    if (start === 'blank') await enableGrid();
+  } else await click('#practice');
   assert.deepEqual(await page.locator('#builders [data-build]').evaluateAll((buttons) => buttons.map((b) => b.dataset.build)),
     ['ball', 'rod', 'pin', 'motor', 'pulley', 'rope']);
   return { build, tap, drag, read, number, seek, blank, screen };
 }
+// Using the same three parts on a printed question must not require
+// dismissing a popover, closing an inspector or changing a mode.
+async function printedAssembly(ctx) {
+  const { page, click, text } = ctx;
+  const { drag, read, screen } = await controls(ctx, 'exam');
+  const where = [4, 3.5], axis = [3, 3.5];
+  const origin = await screen(where);
+  const place = async (name, target) => {
+    const selector = '[data-tool=' + name + ']';
+    assert.ok(await page.isVisible(selector), 'still reachable: ' + selector);
+    await drag(selector, target);
+    const center = await screen(where);
+    near(center[0], origin[0], 1);
+    near(center[1], origin[1], 1);
+  };
+  await place('rod', where);
+  const [rod] = (await read()).bars;
+  assert.equal(rod.kind, 'rod');
+  near(rod.x2 - rod.x1, 4);
+  assert.equal(rod.pivot, undefined);
+  assert.equal(await text('#selectionName'), '막대');
+  await place('pin', axis);
+  near((await read()).bars[0].pivot, 0.25);
+  assert.equal(await text('#selectionName'), '막대');
+  await place('motor', axis);
+  const powered = await read();
+  assert.equal(powered.motors[0].target, rod.id);
+  near(powered.bars[0].pivot, 0.25);
+  await click('#motorOff');
+  near((await read()).bars[0].pivot, 0.25);
+  await click('#lineAxis');
+  assert.equal((await read()).bars[0].pivot, undefined);
+  await click('#detail');
+  await click('#extras [data-action=toBoard]');
+  assert.equal(await text('#selectionName'), '고무판');
+  assert.equal((await read()).bars[0].kind, undefined);
+  await click('#detail');
+  await click('#extras [data-action=toRod]');
+  assert.equal((await read()).bars[0].kind, 'rod');
+}
+
+async function placeInEitherOrder(ctx) {
+  const { page, click } = ctx;
+  const { drag, read, blank, tap } = await controls(ctx, 'blank');
+  const h = 3.57;
+  const rod = '[data-build=rod]', pin = '[data-build=pin]';
+  const empty = await read();
+  assert.equal(empty.balls.length + empty.bars.length + empty.pins.length + empty.links.length, 0);
+  assert.ok(await page.isDisabled('#labPlay'));
+  await drag(rod, [1, h], rod);
+  assert.deepEqual(await read(), empty, 'returning a bar to the tray cancels the gesture');
+  await drag(pin, [0, h]);
+  await drag(rod, [1, h]);
+  const anchored = await read();
+  assert.equal(anchored.pins.length, 0);
+  near(anchored.bars[0].pivot, 0.25);
+  await click('#undo');
+  await drag(rod, [1, h + 2]);
+  const before = await read();
+  assert.equal(before.bars[0].pivot, undefined);
+  await drag([1, h + 2], [1, h]);
+  assert.equal((await read()).pins.length, 0);
+  near((await read()).bars[0].pivot, 0.25);
+  await click('#undo');
+  assert.deepEqual(await read(), before);
+  await click('#redo');
+  await drag(rod, [3, h]);
+  const family = await read();
+  assert.equal(family.bars[1].parent, family.bars[0].id);
+  near(family.bars[1].seat, 1);
+  near(family.bars[1].pivot, 0);
+  // Adding power to the travelling hinge must leave its gesture and
+  // pivot on the child unchanged. Slide it along the supporting bar.
+  await drag('[data-build=motor]', [3, h]);
+  assert.equal((await read()).motors[0].target, family.bars[1].id);
+  await tap(1.5, h);
+  await drag([3, h], [1, h]);
+  const moved = await read();
+  near(moved.bars[1].seat, 0.5);
+  near(moved.bars[1].pivot, 0);
+  near(moved.bars[1].x1, 1);
+  near(moved.bars[1].x2, 1);
+  assert.deepEqual(moved.bars[0], family.bars[0]);
+  await click('#undo');
+  await click('#undo');
+  assert.deepEqual(await read(), family);
+  await click('#undo');
+
+  // A second peg in use as a ceiling anchor must not be silently
+  // consumed when a rod is placed across it.
+  await blank();
+  await drag(pin, [0, h + 2]);
+  await drag('[data-build=ball]', [0, h - 1]);
+  await drag('[data-build=rope]', [0, h + 2]);
+  await tap(0, h - 1);
+  await drag(rod, [1, h + 2]);
+  const separate = await read();
+  assert.equal(separate.pins.length, 1);
+  assert.equal(separate.links[0].a, separate.pins[0].id);
+  assert.equal(separate.bars[0].pivot, undefined);
+  assert.ok(await page.isVisible('#lineAxis'));
+}
+
+async function paperAssembly(ctx) {
+  const { page, click, text } = ctx;
+  const { drag, tap, read, blank, seek } = await controls(ctx);
+  await blank();
+  const h = 3.57;
+  const rod = '[data-build=rod]', pin = '[data-build=pin]', power = '[data-build=motor]';
+  const shaft = () => page.evaluate(() => {
+    const o = run.world.lines[0];
+    return Hinges.at(Physics.pose(o, run.sim), o.pivot);
+  });
+  await drag(rod, [1, h]);
+  const initial = await read();
+  assert.equal(await text('#selectionName'), '막대');
+  assert.equal(initial.bars.length, 1);
+  assert.equal(initial.tool, null);
+  const bar = initial.bars[0];
+  near(bar.x1, -1);
+  near(bar.x2, 3);
+  assert.equal(bar.pivot, undefined);
+  await drag(power, [1, h]);
+  assert.match(await text('#notice'), /회전축/);
+  assert.deepEqual((await read()).bars, initial.bars);
+  assert.equal((await read()).motors.length, 0);
+
+  // Use the peg itself as the draggable part, including undoing its
+  // consumption. A tap on the paper never needs a type picker.
+  await drag(pin, [0, h + 2]);
+  const peg = await read();
+  assert.equal(peg.pins.length, 1);
+  await drag([0, h + 2], [0, h]);
+  const mounted = await read();
+  assert.equal(mounted.pins.length, 0);
+  near(mounted.bars[0].pivot, 0.25);
+  assert.equal(mounted.motors.length, 0);
+  await click('#undo');
+  assert.deepEqual(await read(), peg);
+  await click('#redo');
+  assert.deepEqual(await read(), mounted);
+  await drag([1.6, h], [0, h + 2]);
+  const turned = (await read()).bars[0];
+  near(turned.y2 - turned.y1, 4);
+  near(turned.x2, 0);
+  near((await shaft()).y, h);
+  await click('#undo');
+  await drag([0, h], [1, h]);
+  near((await read()).bars[0].pivot, 0.5);
+  await click('#undo');
+
+  await drag('[data-build=ball]', [6, h]);
+  await drag('[data-build=pulley]', [4.5, h + 3]);
+  await drag('[data-build=rope]', [3, h]);
+  assert.ok(await page.isVisible('#partBack'));
+  await tap(4.5, h + 3);
+  await tap(6, h);
+  const tied = await read();
+  assert.equal(tied.links.length, 1);
+  assert.deepEqual(tied.links[0].a, { rod: bar.id, t: 1 });
+  assert.deepEqual(tied.links[0].via, [{ id: 'w1' }]);
+  assert.equal(tied.links[0].b, 'A');
+  await drag(power, [0, h]);
+  const powered = await read();
+  assert.equal(powered.motors.length, 1);
+  assert.equal(powered.motors[0].target, bar.id);
+  assert.deepEqual(powered.bars, tied.bars);
+  assert.deepEqual(powered.links, tied.links);
+  await click('#toggle');
+  await click('#menu');
+  await click('#zoomIn');
+  const view = () => page.evaluate(() => {
+    const { x, y, zoom } = Plate.camera;
+    return [x, y, zoom];
+  });
+  const framed = await view();
+  await click('#labPlay');
+  await click('#pause');
+  await seek(40);
+  const sample = () => page.evaluate(() => ({
+    tension: run.sim.cords.j1.tension,
+    slack: run.sim.cords.j1.slack,
+    speed: run.sim.rotors[1].speed,
+    torque: Object.values(run.sim.motors)[0].torque,
+  }));
+  const free = await sample();
+  near(free.torque, 0);
+  assert.ok(free.tension > 0 && free.speed > 0);
+  assert.match(await text('#reading'), /장력/);
+  assert.ok(await page.locator('[data-pull]').count() > 0, 'a tension vector should be visible');
+  near((await shaft()).x, 0, 1e-5);
+  near((await shaft()).y, h, 1e-5);
+  await click('#answer');
+  assert.deepEqual(await view(), framed, 'the zoomed-in bearing must remain in place between runs');
+  await tap(0, h);
+  await click('#toggle');
+  await click('#labPlay');
+  await click('#pause');
+  await seek(40);
+  const driven = await sample();
+  assert.ok(driven.torque > 0 && driven.speed > free.speed);
+  near(driven.tension, 0);
+  assert.ok(driven.slack > 0);
+  assert.match(await text('#reading'), /느슨함/);
+  assert.equal(await page.locator('[data-pull]').count(), 0);
+  near((await shaft()).x, 0, 1e-5);
+  near((await shaft()).y, h, 1e-5);
+  await click('#answer');
+  await tap(0, h);
+  await click('#motorOff');
+  assert.deepEqual(await read(), tied);
+  await click('#lineAxis');
+  assert.deepEqual((await read()).links, tied.links);
+  assert.equal((await read()).bars[0].pivot, undefined);
+  await click('#undo');
+  await click('#undo');
+  assert.deepEqual(await read(), powered);
+}
+
+// A viewer following the example link can reverse the drive without
+// rebuilding the rope. Check the printed values at the same instant.
+async function leverExample(ctx) {
+  const { page, click, text } = ctx;
+  const { drag, tap, read, seek } = await controls(ctx, 'lever');
+  const initial = await read();
+  const axle = [0, 3.57];
+  near(initial.bars[0].pivot, 0.25);
+  const measure = async (expected, upwards) => {
+    await click('#labPlay');
+    await click('#pause');
+    await seek(48); // 0.10 s
+    assert.equal(await text('#reading'), expected);
+    assert.equal(await page.evaluate(() => run.at('A').vy > 0), upwards);
+    // The picture includes the wrapped arc and all of the spare length.
+    const ink = await page.evaluate(() => ({
+      drawn: document.querySelector('.tie[data-part="j1"] path').getTotalLength() / Plate.scale,
+      rope: run.sim.cords.j1.length,
+    }));
+    near(ink.drawn, ink.rope, 0.002);
+    await click('#answer');
+    assert.deepEqual((await read()).links, initial.links);
+  };
+  await measure('장력 4.62 N', false);
+  await drag('[data-build=motor]', axle);
+  await measure('느슨함 · 0 N', false);
+  await tap(...axle);
+  await click('#detail');
+  await click('#extras [data-action=reverse]');
+  assert.equal((await read()).motors[0].spin, -120);
+  await measure('장력 10.97 N', true);
+  await tap(...axle);
+  await click('#motorOff');
+  assert.deepEqual(await read(), initial);
+}
+
 async function assemble(ctx) {
   const { page, click, text } = ctx;
   const { tap, drag, build, read, number, seek } = await controls(ctx);
@@ -92,6 +357,19 @@ async function assemble(ctx) {
   const motor = await read();
   near(motor.bars[0].pivot, 0.25);
   assert.equal(motor.motors[0].target, motor.bars[0].id);
+  // Precisely reposition the bearing while adjusting its motor. Keep
+  // the panel open and the drive selected between successive entries.
+  await click('#detail');
+  const pivotField = page.locator('#fields [data-field=pivot]');
+  for (const percent of [37, 25]) {
+    await pivotField.fill(String(percent));
+    await pivotField.press('Enter');
+    near((await read()).bars[0].pivot, percent / 100);
+    assert.ok(await pivotField.isVisible(), 'the motor adjustment must stay open');
+    assert.equal(await text('#selectionName'), '모터');
+    assert.deepEqual((await read()).motors, motor.motors);
+  }
+  await click('#closeDetail');
   await click('#motorOff');
   assert.equal((await read()).motors.length, 0);
   near((await read()).bars[0].pivot, 0.25);
@@ -350,7 +628,7 @@ async function pendulum(ctx) {
   await tap(4, 2.57);
   assert.equal((await read()).bars[1].parent, undefined);
   await click('#detail');
-  await page.selectOption('#lineMode', 'joint');
+  await click('#extras [data-action="joinBar"]');
   await tap(2, 5.57);
   const again = (await read()).bars[1];
   assert.equal(again.parent, a.id);
@@ -588,7 +866,8 @@ async function workbenchFlow(ctx) {
   await build('rod');
   await tap(-1, 3.57);
   await tap(3, 3.57);
-  for (const id of ['#lineAxis', '#toggle', '#lineTie', '#detail', '#remove']) assert.ok(await shown(id), id);
+  for (const id of ['#lineAxis', '#lineTie', '#detail', '#remove']) assert.ok(await shown(id), id);
+  assert.ok(!await shown('#toggle'), 'a bare bar cannot accept power');
   assert.ok(!await shown('#powerValue'));
   await stable();
   await click('#detail');
@@ -597,6 +876,7 @@ async function workbenchFlow(ctx) {
   await click('#closeDetail');
   near((await read()).bars[0].mass, 3);
   await click('#lineAxis');
+  assert.ok(await shown('#toggle'), 'the bearing can now be powered');
   await click('#lineTie');
   await tap(3, 3.57);
   await click('#toolbox');
@@ -636,7 +916,8 @@ async function workbenchFlow(ctx) {
   assert.ok(!await shown('#tray'));
   await click('#toolbox');
   await click('[data-tool=pad]');
-  assert.equal(await page.inputValue('#lineMode'), 'fixed');
+  assert.equal(await page.innerText('#selectionName'), '고무판');
+  assert.ok(!await shown('#lineAxis'));
 }
 
 async function suspension(ctx) {
@@ -1111,5 +1392,5 @@ async function rollingLift(ctx) {
   near(s.cords.j1.tension, 24.525, 0.005);
 }
 
-module.exports = { workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
+module.exports = { printedAssembly, placeInEitherOrder, paperAssembly, leverExample, workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
   precisePlacement, suspension, crankDrive, coupledLab, combineSheets, comparison, compareRuns, rollingLift };

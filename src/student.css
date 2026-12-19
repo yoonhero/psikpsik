@@ -1,61 +1,71 @@
-/* The illustration fills whatever space remains above the controls.
-   The art zooms between cuts, the buttons stay in the player's reach. */
+/* A wider establishing panel, then a closer cut. Lettering never moves
+   between the first and last character on a line. */
 #reaction {
-  padding: 0;
-  align-items: start;
-  font-family: var(--sans);
-  background: var(--ink);
+  padding: 16px 3.9vw;
+  animation: emerge 0.24s ease-out;
 }
 .stage {
-  width: 100%;
-  height: 100dvh;
-  display: grid;
-  grid-template-rows: minmax(230px,1fr) auto;
+  width: min(1090px, 92vw, calc((100svh - 185px) * 2.02));
+  container-type: inline-size;
 }
 #say {
   position: relative;
+  display: block;
   width: 100%;
+  aspect-ratio: 2.02;
+  isolation: isolate;
   overflow: hidden;
-  container-type: size;
-  -webkit-tap-highlight-color: transparent;
+  border: 2.3px solid #121212;
+  background: #fff;
   white-space: normal;
-  background: #fef9ed;
+  color: #121212;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
 }
-#say:focus-visible { outline-offset: -6px; }
-#say:active { transform: none; }
-#say.done { cursor: default; }
-#say > * { pointer-events: none; }
-.room, .screentone, .portrait, .actor, #accents, .balloon {
+#say:active {
+  transform: none;
+}
+#say.done {
+  cursor: default;
+}
+#say > * {
+  pointer-events: none;
+}
+.room,
+.portrait,
+.screentone,
+.actor,
+#accents,
+.balloon {
   position: absolute;
   display: block;
 }
 .room {
   inset: 0;
-  background: var(--classroom) center 63% / cover no-repeat;
+  background: url('/*CLASSROOM*/') left bottom / cover no-repeat;
   transform-origin: 20% 60%;
+  mask-image: linear-gradient(90deg, black 52%, transparent 77%);
 }
-#say[data-cut=near] .room { filter: blur(1.5px) saturate(.91); }
-#say[data-pose=shock] .room { filter: saturate(1.3) contrast(1.06); }
-#say[data-pose=annoyed] .room { filter: saturate(.47) brightness(.87); }
-#reaction[data-kind=ending] .room { filter: sepia(.27) saturate(1.4); }
 .screentone {
   inset: 0;
-  background: radial-gradient(#15254154 .92px,transparent 1.2px) 0 0/5px 5px, #31569440;
-  mask-image: linear-gradient(135deg, #000, transparent 50%);
-}
-#say.answered .screentone, #reaction[data-kind=ending] .screentone {
-  background: radial-gradient(circle, white 1.5px, transparent 2px) 0 0/14px 14px, #ffb777a6;
-  mask-image: linear-gradient(35deg, #000, transparent 57%);
+  background: radial-gradient(circle, #262626 0.75px, transparent 0.9px) 0 0/4px 4px;
+  opacity: 0;
+  mask-image: linear-gradient(140deg, #000 5%, transparent 49%);
 }
 .portrait {
-  width: min(55cqw, 106cqh, 960px);
+  width: 47.4%;
   aspect-ratio: 1;
-  right: max(26cqw, 50cqw - 450px);
-  translate: 50% 0;
-  bottom: -2%;
+  bottom: -1.7%;
+  right: 0;
 }
-#say[data-cut=near] .portrait { width: min(58cqw, 119cqh, 1090px); bottom: -12%; }
-#say.answered[data-cut=near] .portrait { width: min(62cqw, 131cqh, 1220px); bottom: -19%; }
+.portrait::before {
+  content: '';
+  position: absolute;
+  inset: -9%;
+  background:
+    radial-gradient(ellipse 43% 47% at 50% 40%, #fff 56%, transparent 93%),
+    radial-gradient(ellipse 58% 51% at 50% 100%, #fff 76%, transparent 98%);
+}
 .actor,
 #accents {
   inset: 0;
@@ -64,8 +74,9 @@
   transform-origin: 50% 37%;
 }
 .actor {
-  background: url('/*JEONGSEOK*/') no-repeat 0 0/300% 200%;
-  clip-path: inset(0.3% 0.8% 0.5%);
+  mix-blend-mode: multiply;
+  background: #fff url('/*JEONGSEOK*/') no-repeat 0 0/300% 200%;
+  clip-path: polygon(17% 0.35%, 90% 0.35%, 90% 52%, 99% 61%, 99% 98.7%, 0.8% 98.7%, 0.8% 55%, 16% 53%);
 }
 .actor[data-mood='normal'] {
   background-position: 0 0;
@@ -85,336 +96,428 @@
 .actor[data-mood='confused'] {
   background-position: 100% 100%;
 }
-
-#say .actor { filter: drop-shadow(0 0 2px #fff7dc) drop-shadow(4px 8px 0 #12193233); }
+.actor[data-mood='happy'],
+.actor[data-mood='confused'] {
+  clip-path: polygon(9% 0.35%, 90% 0.35%, 90% 52%, 99.4% 58%, 99.4% 98.7%, 0.8% 98.7%, 0.8% 55%, 9% 53%);
+}
 #accents {
   overflow: visible;
-  color: var(--ink);
-  filter: drop-shadow(0 0 1px white) drop-shadow(1px 1px white);
 }
-#accents .rays { opacity: .66; }
-#say[data-pose=annoyed] .rays { opacity: .25; }
+#accents .rays {
+  opacity: 0.85;
+}
+#say[data-cut='near'] .portrait {
+  width: 55%;
+  bottom: -14.9%;
+  right: -4.3%;
+}
+#say[data-cut='near'] .room {
+  background-size: 110% auto;
+  mask-image: linear-gradient(90deg, black 39%, transparent 59%);
+}
+#say[data-pose='shock'] .room {
+  opacity: 0.27;
+}
+#say[data-pose='annoyed'] .room {
+  opacity: 0.54;
+}
+#say[data-pose='shock'] .screentone,
+#say[data-pose='annoyed'] .screentone {
+  opacity: 0.45;
+}
+#say[data-pose='annoyed'] #accents .rays {
+  opacity: 0.34;
+}
 .balloon {
-  top: 45%;
-  left: max(6vw, 50vw - 805px);
-  translate: 0 -50%;
-  width: min(42cqw,740px);
-  min-height: min(26cqh,20cqw);
-  padding: 1.7em 1.36em 1.45em;
+  left: 17%;
+  top: 11%;
+  width: 40%;
+  height: 49%;
   display: grid;
   place-items: center;
-  background: white;
-  border: 3px solid;
-  border-radius: 7% 5% 6% 4% / 14% 11% 13% 10%;
-  box-shadow: 6px 7px var(--ink);
-  font: 800 clamp(21px,min(2.15cqw,5.5cqh),42px)/1.45 var(--sans);
-  letter-spacing: -.03em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  transform-origin: 90% 70%;
+  padding-right: 4%;
+  transform-origin: 85% 62%;
 }
-.balloon::after {
-  content: '';
+#say[data-cut='near'] .balloon {
+  left: 13.5%;
+  top: 13%;
+  width: 41%;
+}
+.balloon svg {
   position: absolute;
-  right: -1.25em;
-  top: 61%;
-  width: 1.3em;
-  height: .94em;
-  background: white;
-  border: solid var(--ink);
-  border-width: 0 3px 3px 0;
-  transform: skew(48deg,10deg);
-  transform-origin: bottom right;
-  box-shadow: 2px 4px var(--ink);
-}
-.speaker {
-  position: absolute;
-  left: 7%;
-  top: 0;
-  translate: 0 -52%;
-  rotate: -4deg;
-  color: white;
-  background: var(--blue);
-  font-size: max(.76em,15px);
-  line-height: 1.25;
-  letter-spacing: .06em;
-  border: 2px solid var(--ink);
-  border-radius: 5px;
-  padding: .32em 1.05em;
-  box-shadow: 2px 3px var(--ink);
-}
-#say[data-pose=shock] .speaker { background: var(--red); }
-#say.answered .speaker { background: var(--gold); color: var(--ink); }
-#say:not(.done) .balloon::before {
-  content: '';
-  position: absolute;
-  right: 8%;
-  bottom: .66em;
-  border: solid transparent;
-  border-width: .35em .3em 0;
-  border-top-color: var(--blue);
-  animation: waitReply .65s alternate infinite;
-}
-@keyframes waitReply { to { translate: 0 4px; } }
-.belowComic {
-  position: relative;
-  padding: clamp(12px,2.3svh,28px) var(--margin) max(18px,env(safe-area-inset-bottom));
-  background: radial-gradient(#ffffff14 .9px,transparent 1px) 0 0/5px 5px, linear-gradient(112deg,#203766 47%,#192c56 47%);
-  color: white;
-  border-top: 4px solid #101d37;
-}
-#advance, #endline { width: min(1260px,100%); margin: 0 auto; }
-#advance, .nextActions, #replies, #marksheet, #comparison,
-#advance button, .nextActions button, #saveCut small {
-  display: flex;
-  align-items: center;
-}
-#advance, .nextActions { gap: clamp(8px,1.4vw,24px); }
-#advance span { font-size: clamp(15px,1.6vw,24px); font-weight: 800; }
-#advance #skipLines { margin-left: auto; order: 1; color: #d9e9ff; }
-#advance #continueLine { order: 2; }
-#advance button, .nextActions button {
-  justify-content: center;
-  color: white;
-  gap: 6px;
-  padding: 10px;
-  min-height: 45px;
-  font: 800 clamp(15px,1.3vw,19px)/1.2 var(--sans);
-}
-#advance svg, .nextActions svg { width: 1em; height: 1em; }
-#endline {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(385px,40%);
-  gap: clamp(9px,2.1svh,20px) clamp(15px,3vw,50px);
-  align-items: center;
-}
-#replies { gap: clamp(9px,1.2vw,22px); }
-#reaction[data-kind=chat] #endline { grid-template-columns: minmax(0,1fr) auto; }
-#replies button {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: .36em;
-  min-height: 64px;
-  align-self: stretch;
-  font: 800 clamp(15px,1.4vw,20px)/1.35 var(--sans);
-  text-wrap: balance;
-  white-space: normal;
-  padding: .58em;
-  background: var(--paper);
-  color: var(--ink);
-  border: 2px solid #0d182d;
-  border-radius: 9px;
-  box-shadow: 2px 4px #0d182d;
-}
-#replies button::before { content: '❯'; color: var(--blue); font-size: .89em; }
-#replies span { font-size: clamp(15px,1.6vw,23px); font-weight: 800; color: #fff1ac; }
-#marksheet, #termNote {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 3px 4px #0d182d;
-  border-radius: 6px;
-  padding: 10px;
-  gap: 6px;
-}
-#comparison { flex: 1; justify-content: space-around; text-align: center; gap: 5px; }
-#comparison span { font-size: 13px; color: #445478; }
-#comparison b {
-  display: block;
-  font-size: clamp(15px,1.5vw,21px);
-  line-height: 1.38;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-#comparison span:nth-child(2) b { color: var(--blue); }
-#saveCut { display: grid; justify-items: center; min-width: 23%; gap: 7px; }
-#verdict {
-  color: var(--red);
-  font: 400 clamp(22px,2.1vw,32px)/1 var(--pen);
-  rotate: -6deg;
-  border-bottom: 2px solid;
-  animation: checkInk .32s var(--punch) both;
-}
-#verdict[data-win=true] {
-  padding: 2px .26em;
-  background: linear-gradient(transparent 64%, #ffea7c 64%);
-}
-@keyframes checkInk { from { scale: 1.9; opacity: 0; } }
-#saveCut small { color: #3a465e; gap: 4px; font-size: 12px; }
-#saveCut svg { width: 15px; height: 15px; }
-#termNote {
-  text-align: center;
-  background: repeating-linear-gradient(#fffced 0 23px,#d9e5eb 23px 24px);
-  rotate: -1.3deg;
-  animation: checkInk .4s var(--punch) both;
-}
-#termNote strong { color: var(--red); margin-right: 1em; }
-#termNote span { font-size: 15px; }
-#termNote small {
-  display: flex;
-  gap: .4em;
-  justify-content: center;
-  align-items: center;
-  margin-top: .3em;
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--blue);
-}
-#termNote svg { width: 1.22em; height: 1.22em; }
-#termNote:hover small { text-decoration: underline; }
-#lastPhoto { display: none; }
-#reaction[data-kind=ending] #say[data-cut=near] :is(.portrait,.room,.screentone) { display: none; }
-#reaction[data-kind=ending] #say[data-cut=near] #lastPhoto {
-  position: absolute;
-  display: block;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 82% 52%;
-  animation: finalBell .76s ease-out both;
+  fill: #fff;
+  stroke: #161616;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
 }
-@media (min-width: 985px) and (orientation:landscape) {
-  #reaction[data-kind=ending] #endline { grid-template-columns: minmax(0,1fr) minmax(308px,32%) auto; }
-  #reaction[data-kind=ending] .nextActions { grid-column: auto; }
-  #termNote { font-size: 19px; }
+.balloon .down {
+  display: none;
 }
-@keyframes finalBell {
-  from { opacity: .3; scale: 1.05; }
-  to { opacity: 1; scale: 1; }
+#speech {
+  position: relative;
+  display: block;
+  width: 79%;
+  color: #111;
+  font: 500 clamp(16px, 2.43cqw, 27px)/1.48 var(--sans);
+  letter-spacing: -0.032em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  white-space: pre-line;
 }
-#reaction:not([data-kind=chat]) .nextActions { grid-column: 1/-1; }
-.nextActions #next { margin-left: auto; }
-#atMoment { color: #ffe883; }
-#atMoment::before { content: '↶'; }
-.nextActions .primary, #nextRound, #advance #continueLine {
-  border: 2px solid #0c1428;
-  border-radius: 8px;
-  padding-inline: clamp(22px,3.1vw,48px);
-  min-height: 50px;
-  box-shadow: 2px 3px #0c1428;
-  background: var(--gold);
-  color: var(--ink);
+#say[data-pose='shock'] #speech {
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
-@media (hover: hover) {
-  #replies button:hover { background: #fff3a4; translate: 0 -2px; }
-  #saveCut:hover small { color: var(--red); }
-  .nextActions button:hover { text-decoration: underline; text-underline-offset: 4px; }
-  .nextActions .primary:hover, #nextRound:hover, #advance #continueLine:hover { background: #ffeb86; text-decoration: none; }
+
+.belowComic {
+  min-height: 146px;
 }
-#advance #continueLine:active, .nextActions button:active, #replies button:active {
-  box-shadow: none; transform: translateY(2px);
+#advance,
+#marksheet,
+.nextActions,
+#comparison,
+#advance button,
+.nextActions button {
+  display: flex;
+  align-items: center;
 }
-@media (max-width: 955px) {
-  #endline { gap: 12px 18px; grid-template-columns: minmax(0,1fr) minmax(338px,45%); }
-  #advance, .nextActions { gap: 7px; }
-  #replies button { font-size: 14px; }
-  #marksheet { padding: 9px 7px; gap: 3px; }
+#advance {
+  justify-content: space-between;
+  padding: 15px 1px 0;
 }
-@media (orientation: portrait), (max-width: 740px) and (min-height: 596px) {
-  .portrait, #say[data-cut=near] .portrait, #say.answered[data-cut=near] .portrait {
-    width: min(109cqw, 71cqh);
-    right: 50%;
-    bottom: -1%;
+#advance span {
+  font: 400 26px var(--pen);
+  transform: rotate(-3deg);
+  color: #444;
+}
+#advance button {
+  font-size: 16px;
+  gap: 9px;
+  padding: 12px 2px 12px 24px;
+}
+#advance svg {
+  width: 14px;
+  height: 14px;
+}
+#marksheet {
+  justify-content: space-between;
+  gap: 3%;
+  height: 74px;
+  border-bottom: 1px solid;
+}
+#comparison {
+  gap: 4.4cqw;
+  font: 500 16px var(--sans);
+  white-space: nowrap;
+}
+#comparison b {
+  font: 700 22px var(--serif);
+  margin-left: 10px;
+}
+#verdict {
+  position: relative;
+  font: 400 clamp(28px, 4.1cqw, 45px)/1 var(--pen);
+  color: var(--red);
+  transform: rotate(-6deg);
+  white-space: nowrap;
+  animation: checkInk 0.24s ease-out;
+  margin-right: 1%;
+}
+#verdict::after {
+  content: '';
+  position: absolute;
+  left: -6%;
+  right: -7%;
+  bottom: -3px;
+  height: 5px;
+  border-top: 2px solid;
+  border-radius: 50%;
+  transform: rotate(-2deg);
+}
+.nextActions {
+  gap: 32px;
+  margin-top: 14px;
+}
+.nextActions button {
+  font-size: 16px;
+  gap: 6px;
+  min-height: 42px;
+}
+.nextActions svg {
+  width: 18px;
+  height: 18px;
+}
+.nextActions button:not(.solid):hover {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.nextActions .solid {
+  font-size: 17px;
+  margin-left: auto;
+  padding: 13px 26px;
+}
+@keyframes checkInk {
+  from {
+    opacity: 0.15;
+    transform: rotate(-10deg) scale(1.13);
   }
-  #say[data-cut=near] .portrait { width: min(118cqw, 78cqh); bottom: -7%; }
-  #say.answered[data-cut=near] .portrait { width: min(126cqw, 88cqh); bottom: -15%; }
-  .balloon {
-    top: max(17.4cqh, 49cqh - 50cqw);
-    left: 8%;
-    width: 84%;
-    min-height: 19cqh;
-    font-size: clamp(16px,min(5.35cqw,4.9cqh),36px);
+}
+@media (orientation: portrait), (min-height: 596px) and (max-width: 740px) {
+  #reaction {
+    padding: 14px 3.7vw max(14px, env(safe-area-inset-bottom));
+  }
+  .stage {
+    width: min(92.6vw, 685px, calc((100svh - 176px) * 0.87));
+  }
+  #say {
+    aspect-ratio: auto;
+    height: min(152cqw, calc(100svh - 180px));
     border-width: 2px;
-    box-shadow: 4px 5px;
-    padding: 1.12em .89em 1em;
   }
-  .speaker { left: 5%; font-size: max(13px,.75em); padding: .2em .86em; }
-  .balloon::after {
-    top: auto;
-    bottom: -1em;
-    right: 28%;
-    transform: skew(17deg,32deg);
-    width: 1em;
-    height: 1.15em;
-    border-width: 0 2px 2px 0;
-    box-shadow: 2px 3px;
+  .room {
+    bottom: 0;
+    background-position: 11% 25%;
+    background-size: auto 100%;
+    mask-image: linear-gradient(110deg, #000 3%, #111 21%, transparent 55%);
   }
-  #say:not(.done) .balloon::before { bottom: .44em; }
-  .belowComic { padding: 14px var(--margin) max(16px,env(safe-area-inset-bottom)); }
-  #endline, #reaction[data-kind=chat] #endline { grid-template-columns: 1fr; }
-  #advance button, .nextActions button { font-size: clamp(12px,3.35vw,18px); padding: 5px 3px; }
-  .nextActions .primary, #nextRound, #advance #continueLine { padding-inline: clamp(11px,3.6vw,30px); min-height: 44px; }
-  #advance span { font-size: clamp(13px,3.75vw,19px); }
-  #replies button { padding: 8px 6px; min-height: 52px; font-size: clamp(14px,3.9vw,19px); }
-  #replies span { min-height: 52px; padding: 10px 0; }
-  #reaction:not([data-kind=mark]) #next { flex: 1; }
-  #comparison span { font-size: clamp(12px,3vw,16px); }
-  #comparison b { font-size: clamp(14px,4.15vw,22px); }
-  #verdict { font-size: clamp(21px,5.8vw,30px); }
-  #reaction[data-kind=ending] #say[data-cut=near] { background: #252e55; }
-  #reaction[data-kind=ending] #say[data-cut=near] #lastPhoto { height: 74%; object-position: 88% 54%; }
-  #reaction[data-kind=ending] #say[data-cut=near] .balloon {
-    top: 85%;
-    width: 89%;
-    left: 5.5%;
-    min-height: 22%;
-    padding-block: 1.15em .8em;
+  #say[data-cut='near'] .room {
+    background-position: 12% 55%;
+    background-size: auto 111%;
+    mask-image: linear-gradient(121deg, #000 3%, #111 15%, transparent 52%);
   }
-  #reaction[data-kind=ending] #say[data-cut=near] .balloon::after {
-    top: -.51em;
-    transform: rotate(222deg) skew(10deg,10deg);
-    transform-origin: center;
-    box-shadow: none;
+  .portrait {
+    width: auto;
+    height: 72%;
+    right: -2.7%;
+    bottom: -1.8%;
+  }
+  #say[data-cut='near'] .portrait {
+    width: auto;
+    height: 81%;
+    bottom: -10.5%;
+    right: -8.5%;
+  }
+  .balloon,
+  #say[data-cut='near'] .balloon {
+    left: 10%;
+    top: 2.45%;
+    width: 79%;
+    height: 29%;
+    padding-right: 0;
+    transform-origin: 62% 82%;
+  }
+  .balloon .down {
+    display: block;
+  }
+  .balloon .across {
+    display: none;
+  }
+  .balloon svg {
+    stroke-width: 1.55;
+  }
+  #speech {
+    top: -6.6%;
+    width: 79%;
+    font-size: clamp(15px, 5.35cqw, 27px);
+    line-height: 1.42;
+  }
+  .belowComic {
+    min-height: 136px;
+  }
+  #comparison {
+    gap: 4.7cqw;
+    font-size: clamp(12px, 3.5cqw, 17px);
+  }
+  #comparison b {
+    margin: 4px 0 0;
+    display: block;
+    font-size: clamp(14px, 4.45cqw, 21px);
+  }
+  #verdict {
+    font-size: clamp(19px, 6.8cqw, 37px);
+  }
+  .nextActions {
+    gap: 5cqw;
+    margin-top: 10px;
+  }
+  .nextActions button {
+    font-size: clamp(14px, 3.7cqw, 17px);
+  }
+  .nextActions .solid {
+    padding: 10px 4cqw;
+    font-size: clamp(14px, 3.7cqw, 17px);
+  }
+  .nextActions i {
+    display: none;
+  }
+  #advance {
+    padding-top: 6px;
+  }
+  #advance span {
+    font-size: clamp(21px, 6cqw, 29px);
+  }
+  #advance button {
+    font-size: clamp(14px, 4cqw, 17px);
   }
 }
-@media (max-width: 520px) {
-  .nextActions { display: grid; grid-template-columns: repeat(3,auto); gap: 6px; }
-  .nextActions .primary, #nextRound { grid-column: span 2; }
-  .nextActions #next { margin: 0; }
-  #reaction:not([data-kind=mark]) #next,
-  .nextActions #retry.primary { grid-column: 1/-1; }
-  .nextActions button { padding: 3px; min-height: 36px; font-size: 14px; }
-  #endline { gap: 8px; }
-  .belowComic { padding-top: 10px; padding-bottom: max(12px,env(safe-area-inset-bottom)); }
-  .nextActions #replay:last-child { margin-left: 0; }
-  #saveCut { gap: 5px; }
-  #saveCut small { font-size: 11px; }
-  #atMoment, .nextActions #replay { gap: 2px; }
+@media (max-width: 360px) and (orientation: portrait) {
+  #comparison {
+    gap: 3cqw;
+  }
+  #speech {
+    font-size: 5.1cqw;
+  }
+  #marksheet {
+    height: 66px;
+  }
 }
-@media (max-width: 360px) {
-  .nextActions button { font-size: 13px; }
-  #advance span { font-size: 12px; }
-  #advance { gap: 4px; }
-  #replies button { font-size: 13px; padding: 6px 3px; }
-  #comparison b { font-size: 13px; }
-  #verdict { font-size: 19px; }
-  #termNote strong { font-size: 16px; }
-  #termNote span { font-size: 13px; }
+@media (max-height: 595px) and (orientation: landscape) {
+  #reaction {
+    padding: 6px 3vw;
+  }
+  .stage {
+    width: min(94vw, (100svh - 75px) * 2.02);
+  }
+  .belowComic {
+    min-height: 58px;
+  }
+  #endline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 58px;
+  }
+  #marksheet {
+    border: none;
+    height: auto;
+    gap: 2.2cqw;
+  }
+  #comparison {
+    font-size: 12px;
+    gap: 2.3cqw;
+  }
+  #comparison b {
+    font-size: 14px;
+    display: block;
+    margin: 3px 0 0;
+  }
+  #verdict {
+    font-size: clamp(17px, 3.3cqw, 27px);
+  }
+  .nextActions {
+    margin: 0;
+    gap: 2cqw;
+  }
+  .nextActions button,
+  .nextActions .solid {
+    font-size: 12px;
+    min-height: 34px;
+  }
+  .nextActions .solid {
+    padding: 8px 12px;
+  }
+  .nextActions i {
+    display: none;
+  }
+  #speech {
+    font-size: clamp(13px, 2.65cqw, 17px);
+  }
+  #advance {
+    padding-top: 3px;
+  }
 }
-@media (orientation: landscape) and (max-height: 595px) {
-  .stage { grid-template-rows: minmax(162px,1fr) auto; }
-  .belowComic { padding: 7px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)); }
-  .balloon { font-size: clamp(15px,min(3.1cqw,8cqh),24px); padding: 1.27em .95em 1.1em; border-width: 2px; box-shadow: 3px 4px; }
-  .speaker { font-size: max(13px,.72em); }
-  #endline { gap: 5px 12px; grid-template-columns: minmax(0,1fr) 44%; }
-  #replies { gap: 5px; }
-  #replies button, #replies span { min-height: 40px; padding: 6px; font-size: clamp(12px,1.84vw,16px); }
-  #replies span { display: grid; align-items: center; }
-  .nextActions button, #advance button { font-size: clamp(12px,1.85vw,16px); padding: 5px; min-height: 36px; }
-  .nextActions .primary, #nextRound, #advance #continueLine { padding-inline: 16px; min-height: 39px; }
-  #marksheet { padding: 5px 4px; }
-  #comparison { gap: 3px; }
-  #comparison span, #saveCut small { font-size: 11px; }
-  #comparison b { font-size: clamp(12px,1.82vw,17px); }
-  #saveCut { gap: 4px; }
-  #saveCut svg { width: 12px; height: 12px; }
-  #verdict { font-size: clamp(17px,2.55vw,25px); }
-  #termNote { padding: 4px; font-size: 15px; }
-  #termNote span { font-size: 12px; }
-  #termNote small { font-size: 12px; }
+/* His speech stays in the balloon. My two replies sit in the margin,
+   with the score and exit always available without replying. */
+#advance #skipLines { margin-left: auto; color: #555; font-size: 14px; order: 1; }
+#advance #continueLine { order: 2; }
+#replies {
+  display: flex;
+  gap: 2.8cqw;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  font: 500 16px/1.4 var(--sans);
+  border-bottom: 1px dashed #b0ada8;
 }
+#replies button {
+  white-space: normal;
+  padding: 10px 4px;
+  font-size: clamp(15px, 1.75cqw, 18px);
+  line-height: 1.4;
+  min-height: 44px;
+  text-wrap: balance;
+}
+#replies button::before { content: '〉'; color: var(--red); font-weight: 800; }
+#replies button:hover { color: var(--red); text-decoration: underline; text-underline-offset: 5px; }
+#replies span { font: 400 clamp(22px, 3cqw, 29px)/1.3 var(--pen); color: var(--red); }
+#replies:not(:has(button)) { justify-content: flex-start; }
+#reaction:not([data-kind=mark]) #replies { border-bottom: 1px solid; min-height: 70px; }
+#reaction[data-kind=ending] #say { box-shadow: 4px 4px var(--ink); }
+#comparison { min-width: 0; }
+#comparison span { min-width: 0; }
+#comparison b { overflow-wrap: anywhere; white-space: normal; }
+#atMoment { color: var(--red); }
+#atMoment::before { content: '↶'; font-weight: 800; }
+@media (orientation: landscape) and (min-height: 596px) and (min-width: 741px) {
+  .stage { width: min(1090px, 92vw, calc((100svh - 226px) * 2.02)); }
+  .belowComic { min-height: 189px; }
+}
+@media (orientation: portrait), (min-height: 596px) and (max-width: 740px) {
+  .stage { width: min(92.6vw, 685px, max(290px, (100svh - 220px) * .94)); }
+  #say { height: min(152cqw, calc(100svh - 220px)); }
+  #replies { gap: 1.5cqw; }
+  #replies button { font-size: clamp(13px, 3.7cqw, 17px); flex: 1; }
+  #replies span { font-size: clamp(20px, 5.6cqw, 26px); }
+  .belowComic { min-height: 182px; }
+  .nextActions { gap: 3.4cqw; }
+  .nextActions button, .nextActions .solid { font-size: clamp(12px, 3.75cqw, 17px); gap: 2px; }
+  .nextActions .solid { padding: 10px 3.3cqw; }
+  #advance #skipLines { font-size: 13px; padding-left: 10px; }
+}
+@media (max-height: 595px) and (orientation: landscape) {
+  /* Keep the comic's aspect ratio, but let the answers and controls
+     use the space on either side of a short landscape panel. */
+  .stage { width: min(94vw, max(620px, (100svh - 119px) * 2.02)); }
+  #say {
+    width: min(100%, (100svh - 119px) * 2.02);
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  .belowComic { min-height: 100px; }
+  #replies { flex-basis: 100%; min-height: 40px; }
+  #replies button { min-height: 38px; font-size: 13px; padding: 4px; }
+  #replies span { font-size: 18px; }
+  #endline { flex-flow: wrap; height: auto; }
+  #marksheet, .nextActions { height: 51px; }
+  #marksheet { flex: 1; min-width: 0; margin-right: 14px; }
+  #comparison { gap: 1.9cqw; }
+  #verdict { font-size: 17px; }
+  .nextActions { gap: 1.8cqw; margin-left: auto; flex-shrink: 0; }
+  .nextActions button { gap: 2px; }
+  .nextActions i, #atMoment::before { display: none; }
+  #reaction:not([data-kind=mark]) #replies { min-height: 45px; }
+}
+/* Bring him closer after the player's line. Keep his eyes clear of
+   the speech balloon even on a short phone. */
+#say.answered[data-cut="near"] .room { opacity: .3; }
+#say.answered[data-cut="near"] .portrait { width: 60%; bottom: -20%; right: -4%; }
+#say.answered[data-pose="happy"] .screentone {
+  opacity: .32;
+  background-image: radial-gradient(circle, #8a201b 1px, transparent 1.2px);
+  mask-image: linear-gradient(32deg, black, transparent 42%);
+}
+@media (orientation: portrait), (min-height: 596px) and (max-width: 740px) {
+  #say.answered[data-cut="near"] .portrait { width: auto; height: 88%; right: -12%; bottom: -17%; }
+}
+#saveCut { display: grid; place-items: center; margin-inline-end: 1%; min-height: 54px; gap: 7px; }
+#saveCut small { display: flex; align-items: center; color: #52504c; font-size: 13px; gap: 5px; }
+#saveCut svg { width: 16px; height: 16px; }
+#saveCut:hover small { color: var(--red); }
 #cutPreview { width: min(510px, 94vw); text-align: center; }
 #cutPhoto {
   display: block;
@@ -441,4 +544,45 @@
   #cutPhoto { grid-row: span 2; width: min(100%, 44svh); }
   #cutStatus { align-self: end; }
   #cutDownload { align-self: start; }
+}
+
+/* The bell leaves the classmate on the last panel and a signed slip below. */
+#termNote {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 1em;
+  min-height: 48px;
+  padding: 6px 0;
+  font: 500 15px/1.25 var(--sans);
+  border-block: 1px solid #888;
+}
+#termNote strong { color: var(--red); font: 400 1.8em/1 var(--pen); }
+#termNote small { display: inline-flex; gap: .35em; align-items: center; margin-left: auto; }
+#termNote svg { height: 1.4em; width: 1.4em; }
+@media (max-height: 595px) and (orientation: landscape) {
+  #reaction #termNote { width: auto; flex: 1; margin-right: 12px; font-size: clamp(11px,2vw,14px); gap: 8px; }
+  #termNote strong { font-size: 1.5em; }
+  #termNote svg { display: none; }
+}
+@media (max-width: 800px) {
+  .nextActions { gap: clamp(8px,2.1vw,16px); justify-content: space-between; }
+  .nextActions button, .nextActions .solid { font-size: clamp(12px,3vw,15px); }
+  .nextActions .solid { padding-inline: 11px; }
+  #termNote { gap: .7em; font-size: clamp(11px,3.1vw,14px); }
+  #termNote strong { font-size: 1.5em; }
+  #termNote small { font-size: 1em; }
+}
+@media (max-width: 570px) and (orientation: portrait) {
+  .nextActions:has(#nextRound:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 0 8px;
+    margin-top: 4px;
+  }
+  .nextActions:has(#nextRound:not([hidden])) #next { grid-area: 1 / 3; justify-self: end; }
+  .nextActions #retry { justify-self: start; }
+  #nextRound { grid-area: 2 / 2 / auto / 4; justify-self: end; min-width: 45%; justify-content: center; }
+  .stage:has(#nextRound:not([hidden])) #say { height: min(152cqw, calc(100svh - 251px)); }
+  #termNote svg { display: none; }
 }

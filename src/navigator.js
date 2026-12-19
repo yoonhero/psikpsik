@@ -40,7 +40,8 @@ const PaperView = (() => {
   }
   function readout() {
     const on = $('#grid').getAttribute('aria-pressed') === 'true';
-    note.hidden = !on && !cam.locked;
+    // A pinch or pan locks playback too, but does not request a crosshair.
+    note.hidden = !on && !(cam.locked && cam.showTarget);
     if (note.hidden) return;
     const p = center();
     const y = p.y + (level.plan ? 0 : Physics.radius);
@@ -55,7 +56,7 @@ const PaperView = (() => {
   function go(p, lock = true) {
     if (Sky.visible && lock) Sky.detail();
     const pos = Plate.paperPoint(p);
-    cam.locked = lock;
+    cam.locked = cam.showTarget = lock;
     cam.travel(pos.x, pos.y, cam.zoom, refresh);
   }
   function follow() {
@@ -98,10 +99,9 @@ const PaperView = (() => {
     form.elements.y.min = allowBelow ? -limit : 0;
     $('#coordName').textContent = level.plan || run.sim?.sky ? '세로' : '높이';
     for (const opt of drop.options)
-      if (['ball', 'pin', 'pulley', 'rope', 'gear', ...Object.keys(Couplings.names)].includes(opt.value))
+      if (['ball', 'pulley', 'rope', 'gear', ...Object.keys(Couplings.names)].includes(opt.value))
         opt.hidden = opt.disabled = !(level.free && !run.sim);
-    drop.querySelector('[value="rod"]').textContent = level.free && !run.sim ? '막대' : '자유 막대';
-    drop.value = Lab.tool === 'motor' ? 'motors' : Lab.tool ?? Editor.armed ?? '';
+    drop.value = Lab.tool === 'motor' ? 'motors' : Lab.tool ?? Editor.placementTool ?? '';
     if (drop.selectedIndex < 0 || drop.selectedOptions[0].disabled) drop.value = '';
     endSet = false;
     if (span() && Lab.start) {
@@ -190,7 +190,8 @@ const PaperView = (() => {
     const k = drop.value;
     if (k) {
       const ok = span() ? Lab.placeSpan(k, p, { x: +x2.value, y: y2.value - (level.plan ? 0 : Physics.radius) })
-        : ['ball', 'pin', 'pulley', 'gear'].includes(k) ? Lab.place(k, p, null, true) : Editor.placeAt(k, p);
+        : level.free && !run.sim && ['ball', 'pin', 'pulley', 'gear'].includes(k)
+          ? Lab.place(k, p, null, true) : Editor.placeAt(k, p);
       if (!ok) {
         $('#placeError').textContent = $('#notice').textContent;
         $('#notice').hidden = true;

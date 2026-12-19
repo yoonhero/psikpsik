@@ -26,6 +26,20 @@ function tone(freq, time = 0.065, delay = 0, gain = 0.06, kind = 'sine') {
   osc.start(t);
   osc.stop(t + time + 0.02);
 }
+// Short, quiet cues for completed actions. A preview or a refused
+// placement stays silent. The cover's sound switch controls them too.
+function fitSound(part) {
+  if (part === 'motor') {
+    tone(385, 0.042, 0, 0.045, 'triangle');
+    tone(790, 0.075, 0.032, 0.03, 'triangle');
+  } else if (part === 'pin') {
+    tone(690, 0.062, 0, 0.05, 'triangle');
+    tone(1680, 0.045, 0.005, 0.018);
+  } else if (part === 'rope') {
+    tone(340, 0.16, 0, 0.036);
+    tone(682, 0.074, 0, 0.015);
+  } else tone(235, 0.074, 0, 0.048, 'triangle');
+}
 function pencil() {
   if (!unmuted || !window.AudioContext) return;
   audio ??= new AudioContext();
@@ -153,8 +167,14 @@ function submit() {
   run.start();
   film();
 }
+// Remember a deliberate close-up separately from the playback camera:
+// following the moving load must not take the hinges out of reach on return.
+let drawingView;
 function film(play = true) {
-  const target = Assembly.hasMachine(level) ? Lab.selected ?? Editor.selected?.target ??
+  const cam = Plate.camera;
+  drawingView = level.free && !cam.atHome ? { x: cam.x, y: cam.y, zoom: cam.zoom } : null;
+  const selectedCord = level.free && level.links.some((j) => j.id === Lab.selected && j.kind === 'rope');
+  const target = Assembly.hasMachine(level) || selectedCord ? Lab.selected ?? Editor.selected?.target ??
     (Editor.selected?.kind === 'rod' ? 'r' + Editor.selected.id : null) : null;
   cancelSeek();
   screen('workbench');
@@ -183,9 +203,9 @@ function film(play = true) {
 }
 function revise(world, { keep = false, fromHere = false } = {}) {
   if (run.inkSource) return edit(run.inkSource, false);
-  const cam = Plate.camera,
-    pinned = level.free && cam.locked && !run.sim?.sky;
-  const position = pinned ? { x: cam.x, y: cam.y, zoom: cam.zoom } : null;
+  const cam = Plate.camera;
+  const position = level.free && cam.locked && !run.sim?.sky
+    ? { x: cam.x, y: cam.y, zoom: cam.zoom, locked: true, showTarget: cam.showTarget } : drawingView;
   const timed = !level.free && !keep && !fromHere && run.log.length;
   const next = timed ? run.answerDraft() : new Experiment(level);
   const count = world.lines.length + world.springs.length;
@@ -205,8 +225,8 @@ function revise(world, { keep = false, fromHere = false } = {}) {
   Workspace.history(path.length ? [points(run.poses[0]), ...path, points(run.ball)] : null);
   if (!keep) Editor.clearSelection();
   edit(next, false);
-  if (pinned) {
-    Object.assign(cam, position, { auto: false, locked: true });
+  if (position) {
+    Object.assign(cam, position, { auto: false, atHome: false });
     cam.paint();
     Editor.refresh();
   }
@@ -588,4 +608,5 @@ $('#start').onclick = () => {
   tone(530, 0.12);
   Atlas.show();
 };
+Plate.cover();
 screen('cover');

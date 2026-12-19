@@ -91,8 +91,8 @@ const Desk = (() => {
     $('#retry').textContent = mine === null ? '답 고르기' : '다시 풀기';
     $('#next').textContent = '문항 선택';
     const won = exam && $('#verdict').dataset.win === 'true';
-    $('#next').classList.toggle('primary', !exam);
-    $('#retry').classList.toggle('primary', exam && !won);
+    $('#next').classList.toggle('solid', !exam);
+    $('#retry').classList.toggle('solid', exam && !won);
     nextRound.hidden = !won;
     if (won) {
       const n = Atlas.nextOpen(level.no);

@@ -1,396 +1,126 @@
-/* The worksheet remains the play surface. Its frame and status effects
-   must not affect the coordinate system or intercept pointer events. */
-#workbench {
-  background:
-    linear-gradient(#101d4299,#10234d9e),
-    var(--classroom) center/cover no-repeat;
-}
-#workbench .sheet { isolation: isolate; position: relative; }
-#workbench .sheet::before {
-  content: '';
-  position: absolute;
-  inset: -16px;
-  z-index: -1;
-  border: 2px solid var(--ink);
-  border-radius: 13px;
-  box-shadow: 5px 6px var(--ink), 0 16px 65px #08103550;
-  background: #fff;
-}
-#workbench #bench { margin-top: 9px; }
-#workbench.focused #bench { margin-top: 0; }
-#workbench.focused .sheet::before { inset: 0; border: none; box-shadow: none; }
-@media (min-width: 1001px) and (min-height: 572px) {
-  #workbench.focused { background: white; }
-}
-@media (max-width: 1000px) and (orientation: portrait) {
-  #workbench.focused { padding-block: 8px; }
-}
-#workbench:not(.focused) .stem {
-  display: grid;
-  grid-template-columns: minmax(0,1.21fr) minmax(0,1fr);
-  align-items: center;
-  gap: 12px;
-  font: 800 16px/1.3 var(--sans);
-  color: var(--ink);
-}
-.roundTask {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-#qn, #labExit {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: 800 22px/1 var(--sans);
-  background: var(--ink);
-  color: #fff;
-  min-width: 58px;
-  min-height: 48px;
-  border-radius: 7px;
-}
-#qn::before {
-  content: '';
-  width: .34em;
-  height: .34em;
-  border: solid var(--gold);
-  border-width: 0 0 2.5px 2.5px;
-  transform: rotate(45deg);
-  margin: 0 .26em 0 .12em;
-}
+/* Leave the drawing and paper margins unframed. The original problem
+   is printed at reading size wherever there is room for it. */
+#workbench:not(.focused) .stem { display: block; }
+.roundTask { display: flex; align-items: baseline; gap: 12px; }
+#qn { text-align: left; }
 #readProblem {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 6px;
-  text-align: left;
   flex: 1;
   white-space: normal;
+  font: inherit;
+  text-align: left;
+  letter-spacing: inherit;
+  line-break: strict;
+  word-break: keep-all;
 }
-#objective { font: 800 clamp(18px,1.8vw,25px)/1.25 var(--sans); letter-spacing: -.042em; }
-#givens { grid-row: 2; color: #4a5165; font-size: clamp(13px,1.2vw,16px); }
-.readTab {
-  grid-area: 1 / 2 / 3;
-  display: flex;
-  align-items: center;
-  gap: .38em;
-  padding: .54em;
-  font: 800 14px/1.3 var(--sans);
-  background: #eaf1ff;
-  color: #1d469d;
-  border-radius: 6px;
-}
-.readTab svg, #playHint svg { width: 1.24em; height: 1.24em; }
-#examText { width: min(560px,calc(100vw - 24px)); }
-#examText #problem { font: 400 clamp(17px, 3vw, 20px)/1.72 var(--serif); }
-#problem small { margin-top: 12px; }
+#readProblem:active { transform: none; }
+#printedStem span { white-space: nowrap; }
+#printedStem small { display: block; margin-top: 4px; font-size: .8em; color: #434343; }
+#givens, #objective, .readTab { display: none; }
+#examText { width: min(580px,calc(100vw - 24px)); }
+#examText #problem { font: 400 clamp(17px,3vw,20px)/1.72 var(--serif); }
 #examText .returnToDesk { position: static; text-align: right; margin-top: 20px; }
+#examText .returnToDesk button { padding: 11px 22px; }
 #rival {
   position: relative;
   display: flex;
   align-items: center;
-  gap: .85em;
-  min-height: 86px;
-  background: var(--dots), #eaf4ff;
-  padding-right: .76em;
-  border-radius: 9px;
-  overflow: hidden;
-  color: var(--ink);
-}
-.rivalPortrait { flex: none; width: 89px; aspect-ratio: 1.06; position: relative; align-self: end; }
-.rivalPortrait .actor { height: auto; aspect-ratio: 1; }
-.rivalLines { display: grid; min-width: 0; gap: .24em; padding-block: .3em; }
-#rivalName { font-size: .88em; color: var(--blue); }
-#asideLine { overflow-wrap: anywhere; }
-#faceReply { position: absolute; inset: 0; border-radius: inherit; }
-#faceReply:hover { box-shadow: inset 0 0 0 2px var(--blue); }
-#faceReply:focus-visible { outline-offset: -3px; }
-#rival[data-grade] { background-color: #f1ecff; }
-#rival[data-grade] #rivalName { font-size: 1.14em; }
-#rival[data-grade=win] { background-color: #fff2a5; }
-#rival[data-grade=win] #rivalName {
-  display: block;
+  margin-left: auto;
+  gap: 8px;
   width: fit-content;
-  font-size: 1.35em;
-  line-height: 1.12;
-  letter-spacing: -.05em;
-  color: #ba2116;
-  transform: rotate(-3deg);
+  max-width: 100%;
+  color: #3c3c3c;
+  font: 500 15px/1.38 var(--sans);
 }
-#rival.celebrate #rivalName { animation: scoreHit .3s var(--punch); }
-@keyframes scoreHit {
-  from { opacity: .25; scale: 1.8; rotate: -11deg; }
-  70% { scale: .96; }
-}
-#plate {
-  background:
-    radial-gradient(#29539c14 .82px,transparent 1px) center / 15px 15px,
-    linear-gradient(#f2f8ff80,transparent 45%);
-  box-shadow: inset 0 2px 0 #d6dfef, inset 0 -2px 0 #d6dfef;
-}
-#diagram { color: var(--ink); }
-#diagram #lastPath { stroke: #656c7d; }
-#playHint {
-  display: flex;
-  align-items: center;
-  gap: .56em;
-  font: 500 clamp(14px,1.2vw,17px)/1.42 var(--sans);
-  color: #434f6d;
-}
-#playHint i { color: var(--blue); }
+.rivalPortrait { position: relative; width: 39px; height: 39px; flex: none; }
+.rivalLines { display: flex; align-items: baseline; gap: .64em; }
+#rivalName { font-weight: 800; white-space: nowrap; }
+#rival[data-grade=win] #rivalName { font: 400 1.66em/1 var(--pen); color: var(--red); transform: rotate(-4deg); }
+#rival[data-grade] #asideLine { white-space: normal; overflow-wrap: anywhere; }
+#faceReply { position: absolute; inset: 0; }
+#faceReply:hover { border-bottom: 1px dotted currentColor; }
+#workbench:not(.lab) #bench { margin-top: 4px; }
+#playHint { display: flex; gap: 8px; align-items: center; color: #545454; font: 500 15px/1.4 var(--sans); }
+#playHint i svg { height: 17px; width: 17px; }
 #workbench:is(.lab,:has(#filmline:not([hidden]),#inspector:not([hidden]))) #playHint { display: none; }
-#answerLine, #filmline, #labLine { border-top: 2px solid var(--ink); }
-#workbench #answerLine { padding-top: 0; }
-#choices { gap: clamp(5px,.82vw,12px); }
-#choices button {
-  flex: 1;
-  height: 54px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 800 clamp(18px,1.84vw,24px)/1 var(--sans);
-  border: 1.7px solid var(--ink);
-  border-radius: 8px;
-  box-shadow: 0 2px var(--ink);
-  transition: background .15s;
+#labHead #labExit { width: 34px; height: 38px; }
+#workbench.focused #bench { margin: 0; }
+@media (min-width:1001px) and (min-height:742px) {
+  #workbench:not(.lab,.focused) #plate { max-height: calc(100svh - 350px); }
 }
-#choices button span { font: 500 .77em/1 var(--sans); width: 1.22em; height: 1.22em; }
-#choices button[aria-pressed=true] { background: #ffe867; transform: translateY(2px); box-shadow: none; }
-#choices button[aria-pressed=true] .bubble { color: white; }
-#choices button[aria-pressed=true] .bubble svg { stroke: var(--ink); }
-#handwrite, #answer {
-  background: #eaf1ff;
-  font: 800 15px/1.25 var(--sans);
-  color: var(--blue);
-  border: none;
-  border-radius: 6px;
-  min-height: 44px;
-  padding: 5px 10px;
-}
-#answer span { font-family: var(--sans); }
-#handwrite.written { background: #ffe867; color: var(--ink); font-family: var(--sans); }
-#workbench #skip.solid, #workbench #submit, #workbench #labPlay {
-  min-height: 46px;
-  border-radius: 7px;
-  border: 2px solid;
-  background: var(--gold);
-  color: var(--ink);
-  font-weight: 800;
-  box-shadow: 2px 3px;
-}
-#workbench #submit::before { content: ''; display: inline-block; margin-right: .55em; border: .38em solid transparent; border-left: .6em solid; border-right: 0; }
-#workbench #labPlay:disabled { background: #e3e8ee; color: #626979; box-shadow: 1px 2px; }
-#workbench #tray:not(.drawer), #utilities {
-  background: #fffdf7;
-  color: var(--ink);
-  border-radius: 10px;
-  box-shadow: 0 0 0 2px var(--ink), 2px 5px var(--ink);
-}
-#workbench #tray button, #toolRow button { border-radius: 7px; transition: background .14s; }
-#workbench #tray button[aria-pressed=true], #labLine :is(button[aria-pressed=true],#toolbox:is(.active,[aria-expanded=true])) {
-  color: var(--ink);
-  background: var(--gold);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-}
-#tray button[aria-pressed=true] span::after, #toolbox::before { display: none; }
-#builders [aria-pressed='true'] span { border-bottom: none; }
-#utilities { padding: 5px; }
-@media (min-width: 1001px) {
-  #utilities .history:not(:has(:enabled)) { display: none; }
-  #utilities .history button:disabled { display: none; }
-  #utilities .history:not(:has(:enabled)) + .viewActions { border-top: 0; padding-top: 0; }
-}
-#utilities button { border-radius: 6px; }
-#utilities button[aria-pressed=true] { color: #1b4197; background: #dceaff; border-radius: 5px; }
-#utilities #menu { background: var(--ink); color: white; border-radius: 6px; }
-#workbench #tray.drawer, .paperMenu { border: 2px solid; border-radius: 10px; box-shadow: 3px 4px; }
-#workbench #tray.drawer { background: var(--paper); }
-.paperMenu button { border-radius: 5px; }
-#toolRow { background: #f0f4fc; border-radius: 9px; }
-#toolbox { color: var(--blue); }
-#labLine #labShelf { font-weight: 800; }
-#labHead { padding-bottom: 3px; border-bottom: 0; }
-#labHead > div:first-child { gap: 13px; }
-#labHead #labExit { min-width: 40px; min-height: 40px; }
-#labHead h2 {
-  transform: none;
-  color: var(--ink);
-  font: 800 clamp(18px,2.1vw,28px)/1.3 var(--sans);
-  letter-spacing: -.04em;
-}
-#labHead .labActions button, #emptyPaper {
-  border-radius: 6px;
-  padding: 6px 10px;
-  background: #e9f1ff;
-  color: var(--blue);
-  font-weight: 800;
-}
-#labHead #labData { font-family: var(--sans); color: #4a5774; }
-#context #emptyPaper { padding-inline: .7em; }
-#labHead #partsBook { background: var(--ink); color: white; }
-#toolRow :is(#builders,#toolbox) button, #labLine #toolbox { font-weight: 800; }
-#transport #pause { color: var(--blue); }
-#reading { color: #3d4b6c; }
-#meter.measured { font-family: var(--sans); font-weight: 800; font-size: clamp(18px,1.85vw,24px); transform: none; }
-#workbench #notice { border-width: 2px; border-radius: 7px; box-shadow: 2px 2px var(--ink); }
-@media (hover:hover) {
-  #workbench :is(#submit,#labPlay,#skip.solid):not(:disabled):hover { background-color: #ffe978; }
-  #workbench :is(#qn,#labExit,#menu,#partsBook):hover { background-color: var(--blue); color: white; }
-  #readProblem:hover .readTab, #handwrite:hover, #answer:hover,
-  #choices button:not([aria-pressed=true]):hover,
-  #tray button:not([aria-pressed=true]):hover, #toolRow button:not([aria-pressed=true]):hover { background-color: #cce7ff; }
-}
-#workbench :is(#submit,#labPlay,#skip.solid):not(:disabled):active { box-shadow: none; transform: translate(1px,2px); }
-@media (min-width: 1001px) and (min-height: 571px) {
-  #workbench:not(.focused) { padding-block: 25px; }
-  #workbench #tray:not(.drawer) { right: calc(100% + 31px); }
-  #utilities { left: calc(100% + 37px); }
-  #workbench #tray:not(.drawer) { top: 0; }
-}
-@media (min-width:1001px) and (min-height: 571px) and (max-height: 740px) {
-  #workbench:not(.focused) { padding-block: 17px; }
-  #rival { min-height: 71px; }
-  .rivalPortrait { width: 75px; }
-  #workbench:not(.focused) .stem { font-size: 15px; }
-}
-@media (max-width:1140px) {
-  #readProblem { gap: 4px; }
-  .roundTask { gap: 8px; }
-  #qn { font-size: 19px; min-width: 47px; }
-  .readTab { font-size: 13px; }
-  #labHead .labActions button { padding-inline: 8px; }
-  #workbench:not(.focused) .stem { font-size: 15px; }
-}
-@media (max-width: 1000px) {
-  #workbench { background: #d9eaff; }
-  #workbench .sheet::before { inset: -13px; border-radius: 8px; box-shadow: 3px 4px; }
-  #workbench:not(.lab) #bench { margin-top: 5px; }
-  #workbench #tray:not(.drawer), #utilities { border-radius: 0; box-shadow: none; padding: 0; background: none; }
-  #workbench #tray:not(.drawer) { background: #f0f4fc; border-radius: 8px; }
-  #playHint { display: none; }
-  #rival { min-height: 73px; gap: .65em; }
-  .rivalPortrait { width: 74px; }
-  #choices button { height: 48px; font-size: 18px; gap: 6px; }
-  #handwrite, #answer { font-size: 14px; padding-inline: 7px; }
-  #labHead > div:first-child { gap: 10px; }
-  #labHead .labActions button { padding-inline: 6px; }
-}
-@media (max-width: 860px) and (min-height: 571px) {
-  #workbench:not(.focused) .stem { grid-template-columns: minmax(0,1fr); gap: 7px; }
-  #rival { min-height: 60px; }
-  .rivalPortrait { width: 63px; }
-  .rivalLines { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .64em; }
-  #rivalName { white-space: nowrap; }
-  #labHead > div:first-child { gap: 8px; }
-  #labHead #labData { font-size: 13px; }
-}
-@media (max-width: 745px) {
-  #labHead > div:first-child { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; }
-  #labHead #labExit { grid-row: 1 / 3; }
-  #labData { grid-column: 2; }
-  #labHead .labActions { gap: 5px; }
-  #labHead .labActions button { padding-inline: 7px; }
-  #choices button { gap: 5px; }
-  #workbench .sheet::before { border: none; box-shadow: none; inset: 0; }
-  #workbench { background: white; }
-}
-@media (max-width: 570px) and (orientation: portrait) {
-  #workbench:not(.focused) .stem { grid-template-columns: minmax(0,1fr); font-size: 14px; gap: 7px; }
-  #workbench .sheet::before { display: none; }
-  #workbench:not(.lab) .sheet { height: calc(100svh - 16px); }
-  #qn { min-width: 43px; min-height: 46px; font-size: 17px; }
-  #objective { font-size: clamp(15px,4.42vw,21px); }
-  #givens { font-size: clamp(12px,3.16vw,14px); }
-  .readTab { flex-direction: column; gap: 0; font-size: 12px; padding: .44em .53em; }
-  #readProblem { min-height: 50px; align-content: center; }
-  #rival { min-height: 62px; line-height: 1.32; }
-  .rivalLines { grid-template-columns: minmax(0,1fr); gap: .22em; }
-  .rivalPortrait { width: 68px; }
-  #rival[data-grade=win] #rivalName { font-size: 1.24em; }
-  #choices { gap: 5px; min-width: 0; }
-  #workbench #choices button { height: 43px; width: auto; min-width: 0; font-size: clamp(14px,4.22vw,19px); gap: 3px; }
-  #workbench #choices button span { font-size: .76em; }
-  #handwrite { min-height: 44px; }
-  #submit { padding-inline: 10px; }
-  #skip.solid { white-space: normal; }
-  #labHead #labData { font-size: 12px; }
-  #labHead #labExit { width: 35px; min-width: 35px; }
-  #labHead > div:first-child { gap: 1px 5px; }
-  #labHead .labActions button { padding: 5px 7px; font-size: 13px; }
-  #labHead #watch { font-size: 12px; }
-  #labLine #toolRow { border: none; border-radius: 7px; }
-  #labHead #labData span { margin-left: 4px; }
-}
-/* The spare margin below a new drawing is available for a single cue.
-   Free the whole paper once the player starts drawing or zooms in. */
-@media (max-width: 570px) and (min-height: 695px) and (max-aspect-ratio: 3/5) {
-  #workbench:where(:not(.focused):has(#fit[hidden]):not(:has(#diagram.dragging))) #playHint.emptySheet {
-    position: absolute;
-    display: flex;
-    bottom: calc(100% + 16px);
-    pointer-events: none;
-    color: #30456b;
-    font-size: clamp(12px,3.6vw,16px);
-    background: linear-gradient(transparent 65%, #ffed947a 65%);
+@media (max-width: 1000px), (max-height: 741px) {
+  #readProblem {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    column-gap: 8px;
+    align-items: center;
   }
-}
-@media (min-width: 358px) and (max-width: 570px) and (orientation: portrait) {
-  #workbench:not(.lab):has(#filmline[hidden]) #focus {
+  #printedStem { display: none; }
+  #objective { display: block; font: 700 clamp(17px,2.6vw,22px)/1.37 var(--serif); }
+  #givens { display: block; font: 400 clamp(13px,1.8vw,16px)/1.4 var(--serif); color: #4a4a4a; }
+  .readTab {
+    grid-area: 1 / 2 / 3;
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: auto;
-    gap: 3px;
-    padding-inline: 7px;
-    font: 800 12px/1 var(--sans);
-    background: #eaf1ff;
-    color: var(--blue);
+    gap: .27em;
+    min-height: 40px;
+    padding-inline: 4px;
+    font: 500 14px/1.25 var(--sans);
   }
-  #focus[aria-pressed=false]::after { content: '확대'; }
-  #focus[aria-pressed=true]::after { content: '축소'; }
-  #workbench:is(.lab,:has(#filmline:not([hidden]))) #focus::after { content: none; }
+  .readTab svg { width: 17px; height: 17px; }
+  #rival { font-size: 14px; }
+  .rivalPortrait { width: 34px; height: 34px; }
 }
-@media (max-width: 390px) and (orientation: portrait) {
-  #labHead .labActions button { padding: 4px 6px; font-size: 12px; }
-  #labHead #watch select { max-width: 70px; }
+@media (max-width: 1000px) {
+  #playHint { display: none; }
+  #workbench.focused { padding-block: 8px; }
+}
+@media (max-width: 745px) {
+  #labHead > div:first-child { display: grid; grid-template-columns: auto 1fr; gap: 0 5px; align-items: center; }
+  #labHead #labExit { grid-row: 1 / 3; width: 27px; }
+  #labHead #labData { grid-column: 2; }
+  .roundTask { gap: 7px; }
+  #qn { min-width: 29px; min-height: 37px; font-size: 22px; }
+  #readProblem { column-gap: 4px; }
+  #objective { font-size: clamp(15px,4.35vw,21px); }
+  #givens { font-size: clamp(12px,3.5vw,15px); }
+  .readTab { font-size: 12px; flex-direction: column; justify-content: center; }
+  #rival { margin-top: 5px; font-size: 13px; min-height: 34px; }
+  .rivalLines { gap: .54em; }
+  .rivalPortrait { width: 32px; height: 32px; }
+  #rival[data-grade=win] #rivalName { font-size: 1.55em; }
+}
+@media (max-width: 570px) and (orientation: portrait) {
+  #workbench:not(.lab) .sheet { height: calc(100svh - 16px); }
+  #workbench #labHead .labActions { gap: 7px; }
+  #workbench #labHead .labActions button { font-size: 12px; }
   #labHead #labData { font-size: 11px; }
 }
-@media (max-height: 571px) and (orientation: landscape) {
-  #workbench { background: #e5efff; }
-  #workbench .sheet::before { inset: -4px -7px; border-radius: 5px; }
-  #workbench:not(.focused) .stem { font-size: 12px; gap: 5px; grid-template-columns: minmax(0,1.24fr) minmax(0,1fr); }
-  #workbench #bench { margin-top: 2px; }
-  #qn { min-height: 36px; min-width: 34px; font-size: 15px; }
-  #objective { font-size: clamp(13px,1.91vw,17px); }
+@media (orientation: portrait) and (min-height: 724px) and (max-width: 1000px) {
+  #readProblem { display: block; }
+  #printedStem { display: block; font-size: clamp(16px,4.3vw,21px); line-height: 1.65; }
+  #printedStem small { line-height: 1.55; }
+  #objective, #givens, .readTab { display: none; }
+  #rival { margin-top: 10px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #workbench:not(.focused) .stem { display: grid; grid-template-columns: 1.35fr 1fr; align-items: center; gap: 8px; }
+  .roundTask { gap: 4px; }
+  #readProblem { column-gap: 3px; }
+  #qn { min-width: 26px; font-size: 18px; }
+  #objective { font-size: clamp(13px,1.9vw,17px); }
   #givens { font-size: 11px; }
-  #readProblem { gap: 1px; }
-  .readTab { flex-direction: column; gap: 0; font-size: 11px; padding: 3px; }
-  #rival { min-height: 46px; }
+  #rival { margin: 0; font-size: 12px; gap: 5px; }
   #rivalName { display: none; }
-  #rival[data-grade] #rivalName { display: block; font-size: 1.1em; }
-  .rivalPortrait { width: 45px; }
-  .roundTask { gap: 5px; }
-  #workbench #tray:not(.drawer) { box-shadow: 0 0 0 1px var(--ink); background: #fff; }
-  #workbench #tray:not(.drawer) button { min-height: 30px; }
-  #labHead #labExit { min-width: 33px; width: 33px; min-height: 32px; height: 32px; }
-  #labHead .labActions button { min-height: 32px; }
-  #labHead #labData { font-size: 11px; }
-  #labHead > div:first-child { gap: 1px 6px; }
-  #workbench :is(#submit,#skip.solid,#labPlay) { min-height: 36px; font-size: 14px; padding: 7px; }
-  #workbench #choices { gap: 4px; }
-  #workbench #choices button { height: 36px; gap: 3px; font-size: clamp(13px,1.95vw,17px); }
-  #workbench #choices button span { font-size: .79em; }
-  #workbench #handwrite { min-height: 35px; padding-inline: 5px; }
+  #rival[data-grade] #rivalName { display: block; font-size: 1.15em; }
+  #rival[data-grade] .rivalLines { display: block; }
+  .readTab { font-size: 11px; flex-direction: column; justify-content: center; }
+  #workbench:not(.lab) #bench { margin-top: 0; }
+  #workbench #labHead .labActions button { min-height: 30px; }
+  #labHead #labExit { height: 32px; }
 }
-@media (max-width: 680px) and (orientation: landscape) {
-  .rivalPortrait { display: none; }
-  #rival { padding: 2px 6px; }
-  #givens { font-size: 10px; }
-  #workbench #choices button { flex-direction: column; gap: 1px; }
-  #workbench #skip.solid, #workbench #submit { font-size: 12px; flex-basis: 89px; }
+@media (max-width: 660px) and (orientation: landscape) {
+  #rival .rivalPortrait { display: none; }
 }
-/* Only the first finish of a paper gets the ink flourish. It does not
-   move the plot or intercept input while the player rewinds. */
 #earnedMark {
   pointer-events: none;
   position: absolute;
@@ -399,8 +129,8 @@
   z-index: 2;
   translate: -50% -50%;
   rotate: -11deg;
-  font: 400 clamp(32px,min(5vw,7.2svh),70px)/1 var(--pen);
-  color: #d32116;
+  font: 400 clamp(30px,min(4.3vw,6.4svh),62px)/1 var(--pen);
+  color: var(--red);
   padding: .49em .72em;
   white-space: nowrap;
   background: radial-gradient(closest-side,white 82%, transparent);

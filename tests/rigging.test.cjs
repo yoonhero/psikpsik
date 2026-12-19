@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Assembly: A, Experiment, Motors, Physics: P, Rigging: R, Measures, questions } = require('./test-env.cjs');
+const { Assembly: A, Experiment, Motors, Physics: P, Rigging: R, Printing, Measures, questions, practiceExamples } = require('./test-env.cjs');
 const near = (a, b, eps = 1e-6) => assert(Math.abs(a - b) <= eps, a + ' vs ' + b);
 const blank = (g = 10) => new Experiment(A.paper({ balls: [], h: 0, g }));
 function run(r) {
@@ -166,6 +166,116 @@ test('the tension peak as a lever passes dead centre agrees with an independent 
     near((I * speed ** 2 + r.sim.vy ** 2) / 2 + g * (y - 3.32), 0, 0.06);
   }
   near(peak, expected, expected * 0.003);
+});
+
+test('an offset bar, motor and payload obey the torque balance until the string goes slack', () => {
+  // Both tangents start vertical. CCW lifts the knot and lowers the
+  // payload. A rigid two-way constraint would incorrectly push the
+  // payload down for high positive torques.
+  for (const pivot of [0.25, 0.5, 0.75]) {
+    for (const torque of [0, 5, 24, -24, -64]) {
+      const r = blank(), l = r.level;
+      const bar = { ...Motors.bar(1, { x: -1, y: 4 }, { x: 3, y: 4 }), mass: 1, pivot };
+      r.world.lines.push(bar);
+      const wheel = A.addWheel(l, 4, 7, 1);
+      const load = A.addBall(l, 5, 4, 1);
+      const rope = A.connect(l, 'rope', { rod: 1, t: 1 }, load, [wheel]);
+      if (torque) r.world.motors.push(Motors.drive(2, 1, Math.sign(torque) * 120, Math.abs(torque)));
+      const d = 2 - 4 * pivot, arm = 4 * (1 - pivot);
+      const I = bar.mass * ((16 + (2 * P.rubberRadius) ** 2) / 12 + d * d);
+      const applied = torque - bar.mass * l.g * d;
+      const coupled = (applied + load.m * l.g * arm) / (I + load.m * arm * arm);
+      const tension = Math.max(0, load.m * (l.g - coupled * arm));
+      const alpha = tension ? coupled : applied / I;
+      run(r).seek(1);
+      near(r.sim.rotors[1].speed / P.dt, alpha, 0.0002);
+      near(r.sim.cords[rope.id].tension, tension, 0.0004);
+      near(r.at(load.id).vy / P.dt, tension / load.m - l.g, 0.0005);
+      if (torque) near(r.sim.motors[2].torque, torque);
+      r.seek(48);
+      const hub = Motors.bearing(l, r.world, 1, r.sim);
+      near(hub.x, -1 + pivot * 4, 0.00001);
+      near(hub.y, 4, 0.00001);
+      assert(r.sim.cords[rope.id].tension >= 0);
+      if (!tension) {
+        near(r.sim.cords[rope.id].tension, 0);
+        assert(r.sim.cords[rope.id].slack > 0);
+      }
+    }
+  }
+});
+
+test('the lever example releases a weight, then picks it up with the measured impulse', () => {
+  const driven = (limit) => {
+    const example = practiceExamples().find((e) => e.slug === 'lever');
+    const r = new Experiment(example.level);
+    r.world = example.world;
+    r.world.motors.push(Motors.drive(example.nextId, r.world.lines[0].id, 120, limit));
+    return run(r);
+  };
+  const r = driven(24);
+  const { g, balls: [load], links: [link] } = r.level;
+  const [bar] = r.world.lines;
+  const cord = (trial) => trial.sim.cords[link.id];
+  // The knot starts 3 m from the bearing. The last positive tension
+  // occurs when the knot's upward acceleration reaches g at release.
+  const length = bar.x2 - bar.x1;
+  const offset = length * (0.5 - bar.pivot), arm = length * (1 - bar.pivot);
+  const inertia = bar.mass * ((length ** 2 + (2 * P.rubberRadius) ** 2) / 12 + offset ** 2);
+  const limit = bar.mass * g * offset + inertia * g / arm;
+  near(limit, 17.48, 0.005);
+  for (const torque of [17.4, 17.5]) {
+    const trial = driven(torque);
+    trial.seek(Math.round(0.1 / P.dt));
+    assert.equal(cord(trial).tension > 0, torque < limit);
+    assert.equal(cord(trial).slack > 0.0001, torque > limit);
+  }
+  r.seek(Math.round(0.35 / P.dt));
+  near(cord(r).slack, 0.479, 0.001);
+  near(r.at(load.id).vy, -g * 0.35, 0.0001);
+  // The load is vertically below the right tangent. At take-up the
+  // impulse of the rope minus the weight impulse must equal Δp_y.
+  let vy;
+  for (let tick = r.tick + 1; tick * P.dt <= 0.65 && !cord(r).tension; tick++) {
+    vy = r.at(load.id).vy;
+    r.seek(tick);
+  }
+  near(r.tick * P.dt, 0.61, 0.005);
+  near(cord(r).slack, 0);
+  assert(vy < 0 && r.at(load.id).vy > 0);
+  near((cord(r).tension - load.m * g) * P.dt, load.m * (r.at(load.id).vy - vy), 1e-6);
+});
+
+test('drawn slack keeps its arc length outside the pulley rims', () => {
+  const rim = { x: 0, y: 4, r: 1, side: -1 };
+  for (const [a, b] of [
+    [{ x: -1, y: 0 }, rim],
+    [rim, { x: 1, y: 0 }],
+    [rim, { x: 5, y: 3, r: 0.75, side: -1 }],
+    [rim, { x: 5, y: 3, r: 0.75, side: 1 }],
+    [{ x: 3, y: 0 }, { x: -1, y: 0 }],
+    [{ x: 0, y: 5 }, { x: 0, y: 0 }],
+    [{ x: 0, y: 0 }, { x: 3, y: 4 }],
+  ]) {
+    const span = R.tangent(a, b);
+    for (const extra of [0.002, 0.5, 2]) {
+      let length = 0, last = span.a;
+      // Independent polygonal approximation of the painted curve.
+      for (const [control, end] of Printing.drape(span, extra, a.side, b.side)) {
+        const start = last;
+        for (let i = 1; i <= 1024; i++) {
+          const t = i / 1024;
+          const p = A.between(A.between(start, control, t), A.between(control, end, t), t);
+          for (const w of [a, b]) if (w.r) assert(Math.hypot(p.x - w.x, p.y - w.y) >= w.r - 1e-8);
+          length += Math.hypot(p.x - last.x, p.y - last.y);
+          last = p;
+        }
+      }
+      near(length, span.length + extra, 0.00001);
+      near(last.x, span.b.x);
+      near(last.y, span.b.y);
+    }
+  }
 });
 
 test('a loose strand neither pushes the mass nor moves the lever before take-up', () => {

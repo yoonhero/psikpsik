@@ -1,6 +1,6 @@
 // The saved closing scene keeps the actual circles from the paper. The
 // same player can finish with ten shared answers or ten solo victories.
-async function makeYearbook(picture, marks, lines, answer) {
+async function makeYearbook(room, actor, marks, lines, answer) {
   const wins = marks.filter(mark => mark === 'me').length;
   const shared = marks.length - wins;
   const result = '내 승리 ' + wins + '　공동 정답 ' + shared;
@@ -10,16 +10,16 @@ async function makeYearbook(picture, marks, lines, answer) {
   const signature = '짝꿍 한정석';
   const transcript = conversation.map(([who, line]) => who + '　' + line).join('　');
   await Promise.all([
-    picture.decode(),
+    room.decode(), actor.decode(),
     document.fonts.load('800 60px ExamSans', title + '종례 열 문제 완주! 0123456789 ' + result + transcript),
     document.fonts.load('500 48px ExamSans', transcript),
-    document.fonts.load('400 64px Writing', signature),
+    document.fonts.load('400 64px Writing', title + signature + '열 문제 완주!'),
   ]);
   const page = document.createElement('canvas');
   page.width = 1080;
   page.height = 1920;
   const c = page.getContext('2d', { alpha: false });
-  const ink = '#17213e', gold = '#ffdf46', crimson = '#d13220', blue = '#254eb7';
+  const ink = '#161514', crimson = '#ae261e';
   c.textBaseline = 'middle';
   c.lineCap = c.lineJoin = 'round';
 
@@ -43,38 +43,42 @@ async function makeYearbook(picture, marks, lines, answer) {
     c.ellipse(x + 1, y - 1, width - 7, height - 6, -.45, .1, Math.PI * 2.13);
     c.stroke();
   }
-  box(0, 0, 1080, 1920, '#fffbee');
-  for (let y = 1065; y < 1920; y += 68) box(0, y, 1080, 2, '#cfddec');
-  // Crop the landscape scene toward the desk, keeping the pencil
-  // drawing, red marble and his smile together in the print.
-  const h = 1000, w = h * picture.naturalWidth / picture.naturalHeight;
-  c.drawImage(picture, 1080 - w, 0, w, h);
+  box(0, 0, 1080, 1920, '#fff');
+  text('제 4 교시', 56, 85, 32, ink, 196);
+  c.textAlign = 'center';
+  text('물리학Ⅰ　채점표', 540, 79, 54, ink, 540);
+  c.textAlign = 'right';
+  text('종례', 1024, 85, 33, ink, 140);
+  box(54, 137, 972, 4, ink);
+  box(54, 146, 972, 2, ink);
   c.save();
-  c.translate(52, 98);
-  c.rotate(-.095);
-  c.font = '800 87px ExamSans,sans-serif';
-  for (const [i, part] of title.split(' ').entries()) {
-    const y = 100 * i;
-    c.lineWidth = 20;
-    c.strokeStyle = 'white';
-    c.strokeText(part, 0, y);
-    c.lineWidth = 10;
-    c.strokeStyle = ink;
-    c.strokeText(part, 0, y + 5);
-    c.strokeText(part, 0, y);
-    c.fillStyle = i ? '#ff5130' : 'white';
-    c.fillText(part, 0, y);
-  }
+  c.beginPath();
+  c.rect(54, 200, 972, 786);
+  c.clip();
+  c.drawImage(room, -342, 200, 1572, 786);
+  const pale = c.createLinearGradient(54, 200, 952, 550);
+  pale.addColorStop(0, '#ffffff1f');
+  pale.addColorStop(.62, '#ffffffaa');
+  pale.addColorStop(1, '#fff');
+  c.fillStyle = pale;
+  c.fillRect(54, 200, 972, 786);
+  c.globalCompositeOperation = 'multiply';
+  const mood = ['normal', 'smug', 'shock', 'annoyed', 'happy', 'confused'].indexOf(lines.at(-1)[0]);
+  c.drawImage(actor, mood % 3 * 512 + 8, Math.floor(mood / 3) * 512 + 4, 496, 496, 246, 233, 806, 806);
   c.restore();
-  box(0, 994, 1080, 7, ink);
+  c.strokeStyle = ink;
+  c.lineWidth = 4;
+  c.strokeRect(54, 200, 972, 786);
   c.save();
-  c.translate(46, 989);
-  c.rotate(-.047);
-  box(0, -44, 386, 94, ink);
-  box(-6, -50, 384, 90, gold);
-  text('열 문제 완주!', 20, -5, 56, ink, 334);
+  c.translate(100, 385);
+  c.rotate(-.19);
+  c.textAlign = 'left';
+  text(title, 0, 0, 73, crimson, 501, 400, 'Writing');
   c.restore();
-  text(result, 445, 1098, 43, ink, 575);
+  c.textAlign = 'left';
+  text('열 문제 완주!', 55, 1098, 57, crimson, 348, 400, 'Writing');
+  c.textAlign = 'right';
+  text(result, 1024, 1098, 41, ink, 547);
   c.textAlign = 'center';
   marks.forEach((mark, i) => {
     const x = 104 + i * 97;
@@ -84,7 +88,7 @@ async function makeYearbook(picture, marks, lines, answer) {
   c.textAlign = 'left';
   conversation.forEach(([who, line], i) => {
     const y = 1420 + i * 164;
-    const color = who === '나' ? blue : ink;
+    const color = who === '나' ? crimson : ink;
     box(54, y - 39, 168, 78, color);
     c.textAlign = 'center';
     text(who, 138, y, 37, 'white', 144);
@@ -95,8 +99,8 @@ async function makeYearbook(picture, marks, lines, answer) {
   c.translate(1024, 1784);
   c.rotate(-.09);
   c.textAlign = 'right';
-  text(signature, 0, 0, 76, blue, 518, 400, 'Writing');
-  c.strokeStyle = blue;
+  text(signature, 0, 0, 76, crimson, 518, 400, 'Writing');
+  c.strokeStyle = crimson;
   c.lineWidth = 4;
   c.beginPath();
   c.moveTo(-340, 57);
@@ -105,7 +109,7 @@ async function makeYearbook(picture, marks, lines, answer) {
   c.restore();
   return {
     page, name: 'psikpsik-after-school.png',
-    alt: '해 질 무렵 정석이가 둘이 그린 시험지를 건넨다. ' + result + '. ' + transcript,
+    alt: '한정석과 함께 쓴 물리학 채점표. ' + result + '. ' + transcript,
     caption: answer ? '두 사람의 마지막 대화까지 담았어요.' : '대답을 고르면 마지막 한마디도 담을 수 있어요.',
   };
 }

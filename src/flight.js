@@ -66,6 +66,7 @@ const Flight = (() => {
   function reset(svg, cam, level, edge, ground, scale) {
     status.hidden = true;
     const apparatus = Assembly.hasMachine(level);
+    const rigged = apparatus || (level.free && level.links.some((j) => j.kind === 'rope'));
     const X = (x) => edge + x * scale;
     const ruler = svg.querySelector('#ruler');
     const terrain = svg.querySelector('#terrain');
@@ -296,7 +297,7 @@ const Flight = (() => {
         point.setAttribute('r', clamp(1.28 / z, 0.34, 1.7));
         gridScale(t, z);
       } else if (graduation.childElementCount) graduation.replaceChildren();
-      if (altitude < 4 || gridOn || (globe && altitude > 100000) || (apparatus && !run.sim?.inFlight)) {
+      if (altitude < 4 || gridOn || (globe && altitude > 100000) || (rigged && !run.sim?.inFlight)) {
         ruler.setAttribute('display', 'none');
         return;
       }

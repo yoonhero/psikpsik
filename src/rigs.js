@@ -95,6 +95,19 @@ function springRig(px, scale, selected, rough) {
   </g>`;
 }
 
+// The support is fixed to the paper. Two rings without a foot mean
+// a joint between moving bars. The same marks are used while dragging.
+function bearingRig(hot = false, joint = false) {
+  const ink = hot ? 'var(--red)' : '#161616';
+  const support = joint
+    ? '<circle r="11" stroke-width="1.7"/>'
+    : '<g data-foot data-handle="base"><title>받침을 끌어 막대와 함께 옮기기</title>' +
+      '<rect x="-14" y="12" width="28" height="14" fill="transparent" stroke="none"/><path d="M-9 16 -3 1H3L9 16ZM-16 16H16" stroke-width="1.6"/>' +
+      '<path d="M-15 21l4-5m2 5 4-5m2 5 4-5m2 5 4-5m2 5 4-5" stroke-width="1.1"/></g>';
+  return `<g fill="white" stroke="${ink}" stroke-linejoin="round">${support}
+    <circle r="${joint ? 6.8 : 9}" stroke-width="1.8"/>
+    <circle r="${joint ? 2.1 : 3}" fill="${ink}"/></g>`;
+}
 // A shaft on a bearing, with the rotating collar distinct from the fixed motor case.
 function motorRig(m, picked) {
   const colour = picked ? 'var(--red)' : '#191919';
@@ -110,7 +123,7 @@ function motorRig(m, picked) {
     <circle r="13.5" stroke-width="${picked ? 2.35 : 1.75}"/>
     <circle r="10.4" stroke-width=".92"/>
     <g data-spindle stroke-width="2.6"><path d="M0 -10.3V-13M0 10.3V13"/></g>
-    <path d="M-5 5V-5L0 2L5-5V5" stroke-width="2" fill="none"/>
+    <path d="M2-8 -5 2H0L-2 8 5-2H0Z" fill="${colour}" stroke-width="1"/>
     ${m.enabled ? '' : '<path d="M-10 10L10-10" stroke="white" stroke-width="4"/><path d="M-10 10L10-10" stroke-width="1.7"/>'}
   </g>${way}`;
 }

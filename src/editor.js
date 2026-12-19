@@ -62,7 +62,7 @@ const Editor = (() => {
       }
       if (k === 'lines' && o.kind === 'rod') {
         const length = delta(...Objects.ends(o)).toFixed(2) + ' m';
-        tip = length + (o.pivot == null ? ' · 반발 ' + decimal(o.e) : ' · 축 위치 ' + Math.round(o.pivot * 100) + '%');
+        tip = length + (o.pivot == null ? ' · 원하는 곳에 축을 놓으세요' : ' · 축 ' + Math.round(o.pivot * 100) + '% · 몸통을 끌어 회전');
       }
       if (k === 'motors')
         tip = !o.enabled ? '자유 회전' : o.spin > 0 ? '반시계 방향' : o.spin < 0 ? '시계 방향' : '제동';
@@ -78,7 +78,7 @@ const Editor = (() => {
       tip,
       stamping: !!clipboard,
     });
-    if (!level.free && !run.sim) Contest.plan(k);
+    if (!level.free && !run.sim) Contest.plan(k === 'lines' && o?.kind === 'rod' ? 'rods' : k);
     svg.dataset.mode = clipboard ? 'copy' : armed || 'pointer';
     $('#toolbox').classList.toggle('active', !!armed);
     const hand = $('#tray [data-tool=hand]');
@@ -89,7 +89,7 @@ const Editor = (() => {
     if (!$('#labQuick').hidden) {
       $('#emptyPaper').hidden = !level.balls.length && !level.h && !level.slope;
       $('#firstHint').textContent = !level.balls.length
-        ? '아래에서 부품을 골라 원하는 곳에 놓으세요.'
+        ? '아래 부품을 종이 위로 끌어 놓으세요.'
         : level.balls[0].fixed || level.balls[0].mount || !level.balls[0].v ? '공을 눌러 조건을 바꿔 보세요.'
           : '빨간 화살표를 끌어 속도를 바꿔 보세요.';
     }
@@ -133,7 +133,15 @@ const Editor = (() => {
     for (const id of list) ids.add(id);
     refresh();
   }
+  function toolActive(name) {
+    if (armed !== 'lines') return armed === name;
+    return name === (defaults.lines.kind === 'rod' ? 'rods' : 'lines');
+  }
   function arm(name) {
+    if (name === 'lines' || name === 'rods') {
+      defaults.lines = Objects.withLineMode(defaults.lines, name === 'rods' ? 'free' : 'fixed');
+      name = 'lines';
+    }
     if (name === 'kick' && run.kick) {
       eraseKick();
       return;
@@ -396,6 +404,12 @@ const Editor = (() => {
       case 'shaft':
         if (s && k === 'motors') typeof o.target === 'number' ? select([o.target]) : Lab.choose(o.target);
         break;
+      case 'joinBar':
+        return command('lineMode', 'joint');
+      case 'toRod':
+        return command('lineMode', 'free');
+      case 'toBoard':
+        return command('lineMode', 'fixed');
       case 'lineMode': {
         if (k !== 'lines' || !o) break;
         const mode = role;
@@ -441,7 +455,7 @@ const Editor = (() => {
           const { e, mu, kind, mass, pivot } = s.item;
           defaults.lines = { e, mu, kind, mass, pivot };
         }
-        if (s) arm(s.key);
+        if (s) arm(s.key === 'lines' && s.item.kind === 'rod' ? 'rods' : s.key);
         break;
       case 'chain':
         if (s?.key === 'lines') {
@@ -510,9 +524,10 @@ const Editor = (() => {
         if (k === 'motors' && s) {
           begin();
           apply([{ key: k, item: { ...o, enabled: !o.enabled } }]);
+          fitSound(o.enabled ? 'off' : 'motor');
         }
         if (k === 'lines' && s) {
-          if (o.kind === 'rod' || (level.free && !o.bend)) DriveEditor.install(o.id, o.pivot ?? o.lastPivot ?? 0.5, defaults.motors);
+          if (o.kind === 'rod' && o.pivot != null) DriveEditor.power(o.id, defaults.motors);
           else if (o.bend) set('bend', 0);
         } else if (k === 'lines') arm('pads');
         else if (k === 'pads') command('line');
@@ -540,16 +555,19 @@ const Editor = (() => {
     set(cfg.field, v);
   }
   function set(field, value) {
-    const k = key();
-    let o = subject();
+    let k = key(), o = subject();
+    // The motor inspector exposes its arm's bearing. Edit the same
+    // geometry as the arm inspector, without selecting a different part.
+    if (k === 'motors' && field === 'pivot') {
+      const target = o?.target;
+      k = 'lines';
+      o = run.world.lines.find((line) => line.id === target);
+      if (o?.pivot == null) return;
+    }
     const geometry = ['length', 'angle', 'x', 'y', 'pivot', 'seat', 'bend'].includes(field);
     if (geometry && k === 'lines' && o?.kind === 'rod') o = Physics.pose(o, run.sim);
     if (!o || !Number.isFinite(value)) return;
     const v = round(value);
-    if (k === 'motors' && field === 'pivot') {
-      DriveEditor.move(o, v / 100, null, true);
-      return;
-    }
     if (armed) {
       defaults[k][field] = field === 'pivot' ? v / 100 : v;
       controls();
@@ -576,7 +594,7 @@ const Editor = (() => {
             field === 'y' ? v - (level.plan ? 0 : Physics.radius) - a.y : 0,
           )[0].item,
         );
-      } else if (level.free && o.kind === 'rod') {
+      } else if (o.kind === 'rod') {
         const angle = field === 'angle' ? v * Math.PI / 180 : Math.atan2(b.y - a.y, b.x - a.x);
         Object.assign(next, Hinges.shape(o, angle, field === 'length' ? v : delta(a, b)));
       } else {
@@ -609,7 +627,7 @@ const Editor = (() => {
       controls();
       return;
     }
-    if (o[field] === next[field] && !geometry) return;
+    if (o[field] === next[field] && (!geometry || field === 'pivot' || field === 'seat')) return;
     if (!input) begin();
     apply(updates);
   }
@@ -705,23 +723,29 @@ const Editor = (() => {
         else delete o.bend;
         return [{ key: k, item: o }];
       }
+      if (role === 'swing') {
+        const pivot = Hinges.at(o, o.pivot);
+        return [{ key: k, item: Hinges.swing(o, origin, straight(pivot, p, e)) }];
+      }
+      if (role === 'base') {
+        const pivot = Hinges.at(o, o.pivot);
+        const dest = snap({ x: pivot.x + p.x - origin.x, y: pivot.y + p.y - origin.y }, e, 'move');
+        return [{ key: k, item: Hinges.anchor(o, o.pivot, dest) }];
+      }
       if (role === 'pin') {
         if (o.parent != null) {
           const parent = run.world.lines.find((q) => q.id === o.parent);
-          o.seat = Motors.ratio(...Objects.ends(parent), p);
+          o.seat = DriveEditor.ratio(...Objects.ends(parent), p, e);
           return [{ key: k, item: o }];
         }
-        const dx = o.x2 - o.x1,
-          dy = o.y2 - o.y1;
-        const t = ((p.x - o.x1) * dx + (p.y - o.y1) * dy) / (dx * dx + dy * dy);
-        o.pivot = Math.abs(t - 0.5) < 0.035 ? 0.5 : round(clamp(t, 0, 1));
+        o.pivot = DriveEditor.ratio(...Objects.ends(o), p, e);
         return [{ key: k, item: o }];
       }
       const first = role === 'first',
         i = first ? 1 : 2;
       const other = Objects.ends(o)[first ? 1 : 0],
         old = Objects.ends(o)[first ? 0 : 1];
-      if (level.free && o.kind === 'rod') {
+      if (o.kind === 'rod') {
         const pin = o.pivot != null ? Hinges.at(o, o.pivot) : other;
         p = snap(straight(pin, p, e), e, k, o.id);
         return [{ key: k, item: Hinges.tip(o, p, first) }];
@@ -770,8 +794,11 @@ const Editor = (() => {
   }
   function gestureObjects(g, p, e) {
     switch (g.type) {
-      case 'tray':
-        return [create(g.key, snap(p, e, g.key), null, e, run.nextId)];
+      case 'tray': {
+        const entry = create(g.key, snap(p, e, g.key), null, e, run.nextId);
+        if (g.key === 'lines') entry.item = Objects.withLineMode(entry.item, 'fixed');
+        return [entry];
+      }
       case 'paste':
         return pasted(p, e);
       case 'new':
@@ -800,7 +827,11 @@ const Editor = (() => {
       if (commit) deselectAfter();
       return;
     }
-    const group = align(gestureObjects(g, p, e));
+    const placed = gestureObjects(g, p, e);
+    const peg = g.type === 'move' && placed.length === 1 && placed[0].key === 'lines' &&
+      DriveEditor.onPeg(placed[0].item, e, Math.min(0.5, 12 / Plate.ppm));
+    if (peg) placed[0].item = peg.item;
+    const group = align(placed);
     if (g.chain && delta(...Objects.ends(group[0].item)) < 0.14) {
       if (commit) deselectAfter();
       return;
@@ -830,13 +861,18 @@ const Editor = (() => {
         }
         if (!add)
           for (const { item } of group) {
-            const original = svg.querySelector('[data-id="' + item.id + '"]');
-            if (original) original.setAttribute('opacity', '.24');
+            const fade = (id) => svg.querySelector('[data-id="' + id + '"]')?.setAttribute('opacity', '.24');
+            fade(item.id);
+            const drive = run.world.motors.find((m) => m.target === item.id);
+            if (drive) fade(drive.id);
           }
       }
-      const text =
+      const text = peg ? '회전축 달기 · ' + round(peg.item.pivot * 100) + '%' :
         g.role === 'bend'
           ? '굽힘 ' + (group[0].item.bend || 0) + '°'
+          : g.role === 'swing'
+            ? '각도 ' + degree(group[0].item.x2 - group[0].item.x1, group[0].item.y2 - group[0].item.y1) + '°'
+          : g.role === 'base' ? '회전축과 막대 옮기기'
           : g.role === 'pin'
             ? '축 위치 ' + Math.round((group[0].item.seat ?? group[0].item.pivot) * 100) + '%'
             : g.type === 'move' || g.type === 'paste'
@@ -844,7 +880,9 @@ const Editor = (() => {
                 ? group.length + '개'
                 : position(group[0])
               : description(group[0]);
-      Plate.note(e, issue || text, !valid);
+      const arm = group[0].item;
+      const focus = (g.role === 'pin' || peg) && Hinges.at(arm, arm.pivot);
+      Plate.note(e, issue || text, !valid, focus);
       return;
     }
     if (!valid) {
@@ -854,6 +892,7 @@ const Editor = (() => {
     }
     if (live && g.written) return;
     begin();
+    if (peg) DriveEditor.usePeg(peg.peg);
     if (add) run.nextId += group.length;
     const keepChain = g.chain && group[0].key === 'lines';
     if (keepChain) {
@@ -868,6 +907,8 @@ const Editor = (() => {
       }
     }
     apply(group, add);
+    if (peg) fitSound('pin');
+    else if (add && group[0].key === 'lines') fitSound('rod');
     if (keepChain) Plate.guide(chain, 'snap');
   }
   function position(entry) {
@@ -1099,6 +1140,7 @@ const Editor = (() => {
       Plate.guide(p, armed === 'paint' ? 'surface' : 'floor');
       return;
     }
+    if (armed === 'axis') return DriveEditor.pinOnBar(p, e, false);
     if (armed === 'motors') {
       DriveEditor.draw(p, null, defaults.motors, false, e);
       return;
@@ -1119,6 +1161,47 @@ const Editor = (() => {
     };
     gesture = g;
     return g;
+  }
+  function pickDevice(hit, p, e) {
+    const target = hit?.closest('[data-rig]');
+    let id = Number(target?.dataset.id);
+    let role = hit?.closest('[data-handle]')?.dataset.handle;
+    let entry = target && items().find((x) => x.item.id === id);
+    if (armed || Lab.tool || clipboard || e.button !== 0 || e.pointerType !== 'touch')
+      return { id, entry, role };
+    // A thin printed arm can be only a few pixels tall. Keep the
+    // ink and collision shape exact and enlarge only empty-paper hits.
+    if (!target && !role && !hit?.closest('[data-part],[data-ball],#marble,[data-vector]')) {
+      const arm = DriveEditor.near(p, e, { fixed: false, accept: (i) => typeof i === 'number' });
+      if (arm && delta(arm.pin, p) * Plate.ppm <= 13) {
+        id = arm.id;
+        entry = { key: 'lines', item: run.world.lines.find((o) => o.id === id) };
+      }
+    }
+    if (entry?.key !== 'lines' || entry.item.kind !== 'rod' || role === 'base')
+      return { id, entry, role };
+    // At small scales the invisible circles around the tips overlap.
+    // Choose by distance, leaving the middle of each arm for rotation.
+    const o = Physics.pose(entry.item, run.sim);
+    const [a, b] = Objects.ends(o);
+    const radius = clamp(delta(a, b) * 0.18 * Plate.ppm, 7, 18) / Plate.ppm;
+    const grips = [];
+    if (o.pivot != null) grips.push([Hinges.at(o, o.pivot), 'pin']);
+    if (ids.size === 1 && ids.has(id)) grips.push([a, 'first'], [b, 'second']);
+    let best = radius;
+    role = undefined;
+    for (const [point, name] of grips) {
+      const d = delta(point, p);
+      if (d < best) {
+        best = d;
+        role = name;
+      }
+    }
+    if (role === 'pin') {
+      const motor = run.world.motors.find((m) => m.target === id);
+      if (motor) return { id: motor.id, entry: { key: 'motors', item: motor } };
+    }
+    return { id, entry, role };
   }
   function startDrawing(e) {
     if (e.button > 2 || gesture) return;
@@ -1141,11 +1224,8 @@ const Editor = (() => {
     // For placement the user's exact coordinate wins over that enlarged tap target.
     const hit =
       e.pointerType === 'touch' && armed ? document.elementFromPoint(e.clientX, e.clientY) : e.target;
-    const target = hit?.closest('[data-rig]'),
-      id = Number(target?.dataset.id),
-      role = hit?.closest('[data-handle]')?.dataset.handle;
-    const entry = target && items().find((x) => x.item.id === id);
     const p = raw(e);
+    const { id, entry, role } = pickDevice(hit, p, e);
     Plate.clearGuide();
     Inspector.close();
     $('#notice').hidden = true;
@@ -1251,13 +1331,22 @@ const Editor = (() => {
       stripDrag(g, p, e);
       return;
     }
+    if (armed === 'axis') {
+      gestureStart(e, 'axis', { key: 'axis' });
+      return;
+    }
     if (armed === 'motors') {
-      gestureStart(e, 'motor', { origin: snap(p, e, 'motors'), key: 'motors' });
+      gestureStart(e, 'motor', { origin: p, key: 'motors' });
       return;
     }
     if (entry?.key === 'motors') {
       select([id]);
-      gestureStart(e, 'shaft', { motor: entry.item });
+      // Power changes the torque, never the way the hinge is positioned.
+      const bar = run.world.lines.find((o) => o.id === entry.item.target);
+      if (bar) gestureStart(e, 'handle', {
+        role: 'pin', key: 'lines', group: [pose({ key: 'lines', item: bar })],
+      });
+      else gestureStart(e, 'shaft', { motor: entry.item });
       return;
     }
     const extend =
@@ -1278,14 +1367,16 @@ const Editor = (() => {
         return;
       }
       if (!ids.has(id)) select([id]);
-      const group = structuredClone((role ? chosen() : family(chosen())).map(pose));
+      const swing = ids.size === 1 && entry.key === 'lines' && entry.item.pivot != null && !e.altKey;
+      const grip = role || (swing ? 'swing' : null);
+      const group = structuredClone((grip ? chosen() : family(chosen())).map(pose));
       if (Objects.stripKey(entry.key)) {
         gestureStart(e, 'strip', { group, role, key: entry.key });
         return;
       }
-      gestureStart(e, role ? 'handle' : 'move', {
+      gestureStart(e, grip ? 'handle' : 'move', {
         group,
-        role,
+        role: grip,
         key: entry.key,
         origin: role === 'bend' ? Plate.pos(e) : p,
       });
@@ -1314,7 +1405,7 @@ const Editor = (() => {
     }
     if (g.type === 'tray' && !g.moved) {
       if (commit) {
-        if (armed === g.key) deselectAfter();
+        if (toolActive(g.key)) deselectAfter();
         else arm(g.key);
       }
       return;
@@ -1322,6 +1413,11 @@ const Editor = (() => {
     // Let the player drop anywhere on the paper, including behind the drawer.
     if (g.type === 'tray') tray.classList.add('lifting');
     if (!commit) svg.classList.add('dragging');
+    if (g.type === 'axis' || (g.type === 'tray' && ['axis', 'rods'].includes(g.key))) {
+      if (outside(e)) return Plate.clearGuide();
+      if (g.key === 'axis') return DriveEditor.pinOnBar(p, e, commit);
+      return DriveEditor.dropBar(p, e, commit, snap(p, e, 'move'));
+    }
     if (g.type === 'shaft') {
       if (g.moved) DriveEditor.move(g.motor, p, e, commit);
       return;
@@ -1331,7 +1427,7 @@ const Editor = (() => {
         Plate.clearGuide();
         return;
       }
-      const a = g.type === 'tray' ? snap(p, e, 'motors') : g.origin;
+      const a = g.type === 'tray' ? p : g.origin;
       const b = g.type === 'motor' && g.moved ? straight(a, snap(p, e, 'motors'), e) : null;
       DriveEditor.draw(a, b, defaults.motors, commit, e);
       return;
@@ -1445,6 +1541,11 @@ const Editor = (() => {
     if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }
   svg.onpointerdown = (e) => {
+    // Selecting a device can replace its SVG path right here. Chromium
+    // still dispatches touchstart to that detached path, so the listener
+    // on the paper alone would miss it and the next tap can stop a fling.
+    if (e.pointerType === 'touch')
+      e.target.addEventListener('touchstart', claimTouch, { passive: false, once: true });
     track(e);
     if (touches.size > 1) {
       cancel();
@@ -1512,6 +1613,7 @@ const Editor = (() => {
     { passive: false },
   );
   function placeAt(k, p) {
+    if (k === 'pin') return DriveEditor.pinOnBar(p, { coordinates: true, altKey: true }, true);
     if (k === 'motors') return DriveEditor.draw(p, null, defaults.motors, true, { coordinates: true, altKey: true });
     const rod = k === 'rod';
     if (rod) k = 'lines';
@@ -1533,11 +1635,11 @@ const Editor = (() => {
   // the touch at the start: after a fast drag touchend may no longer be
   // cancelable, and the browser may swallow the next tap as a fling stop.
   // This also avoids a synthetic click on a newly revealed inspector.
-  for (const surface of [tray, svg, $('#builders')]) {
-    surface.addEventListener('touchstart', (e) => {
-      if (e.cancelable && !e.target.closest('#trayMore')) e.preventDefault();
-    }, { passive: false });
+  function claimTouch(e) {
+    if (e.cancelable && !e.target.closest('#trayMore')) e.preventDefault();
   }
+  for (const surface of [tray, svg, $('#builders')])
+    surface.addEventListener('touchstart', claimTouch, { passive: false });
   function toolName(e) {
     if (e.target.closest('button')?.disabled) return;
     const key = Object.keys(toolList).find(
@@ -1548,8 +1650,6 @@ const Editor = (() => {
   tray.onpointerdown = (e) => {
     const name = toolName(e);
     if (!name || gesture || e.button !== 0) return;
-    if (level.free && !run.sim && name === 'lines' && armed !== 'lines')
-      defaults.lines = Objects.withLineMode(defaults.lines, 'fixed');
     if (Sky.visible && !(name === 'kick' && run.kick)) Sky.detail();
     e.preventDefault();
     tray.setPointerCapture(e.pointerId);
@@ -1563,7 +1663,7 @@ const Editor = (() => {
     if (e.detail !== 0 || e.target.closest('#trayMore')) return;
     const name = toolName(e);
     Workspace.hideTools();
-    if (name) armed === name ? deselect() : arm(name);
+    if (name) toolActive(name) ? deselect() : arm(name);
   };
   return {
     start,
@@ -1589,6 +1689,9 @@ const Editor = (() => {
     },
     get armed() {
       return armed;
+    },
+    get placementTool() {
+      return toolActive('rods') ? 'rod' : armed === 'axis' ? 'pin' : armed;
     },
     get ids() {
       return ids;

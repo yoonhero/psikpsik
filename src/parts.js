@@ -33,7 +33,7 @@ const Parts = (() => {
     }
     if (j?.kind === 'rope') {
       const c = s.cords?.[id];
-      return c ? [decimal(c.tension) + ' N', c.slack > 0.0001 ? '여유 ' + decimal(c.slack) + ' m' : '장력 · ' + decimal(c.length) + ' m']
+      return c ? [tension(c), c.slack > 0.0001 ? '여유 ' + decimal(c.slack) + ' m' : '길이 ' + decimal(c.length) + ' m']
         : ['—', s.t ? '실 분리됨' : '장력 측정 전'];
     }
     const p = Measures.spin(run, s, j);

@@ -106,9 +106,8 @@ const Atlas = (() => {
     const button = document.createElement('button');
     button.className = 'questionNode';
     button.dataset.question = no;
-    button.innerHTML = `<b class="folioNumber">${String(no).padStart(2, '0')}${grade}</b>
-      <svg class="sketch" viewBox="0 0 160 94" aria-hidden="true">${sketches[i]}</svg>
-      <span class="itemTitle">${title}</span>`;
+    button.innerHTML = `<svg class="sketch" viewBox="0 0 160 94" aria-hidden="true">${sketches[i]}</svg>
+       <span class="itemTitle"><b>${no}.${grade}</b> ${title}</span>`;
     button.onclick = () => pick(no);
     button.onmouseenter = button.onfocus = () => explain(no);
     button.onmouseleave = button.onblur = () => explain();
@@ -119,7 +118,7 @@ const Atlas = (() => {
     if (n && drafts.has(n)) hint.textContent = n + '번을 풀던 곳에서 이어갑니다.';
     else if (n) hint.textContent = n + '번　' + (list[n - 1].measure || (n === 6 ? '두 번째 착지점' :
       n === 7 ? '첫 착지까지 걸린 시간' : '첫 착지점'));
-    else hint.textContent = '그림을 바꿔서 정석이보다 실측값에 가까운 답을 만들자!';
+    else hint.textContent = '정석이는 지문대로 풀어요. 내 답이 실측값에 더 가까우면 이겨요.';
   }
   function jacket() {
     const passed = Routes.completed(scores);
@@ -127,9 +126,6 @@ const Atlas = (() => {
     $('#start span').textContent = again ? '시험지 열기' : '시험 시작';
     $('#start small').hidden = !again;
     $('#start small').textContent = passed + ' / 10';
-    const quote = $('#shout');
-    if (passed === list.length) quote.innerHTML = '야, 종 쳤다!<br>잠깐만 기다려 봐.';
-    else if (again) quote.innerHTML = '오늘은 또 무슨<br>그림을 그리려고?';
   }
   jacket();
   function keepDraft() {

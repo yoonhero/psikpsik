@@ -28,6 +28,8 @@ const Contest = (() => {
     fans: ['confused', '공기 저항은 무시하랬는데… 바람은?'],
     springs: ['normal', '어디까지 눌릴까?'],
     lines: ['confused', '거기 원래 선이 있었어?'],
+    rods: ['normal', '받침을 어디에 둘 건데?'],
+    axis: ['normal', '거기가 회전 중심이구나.'],
     motors: ['shock', '시험지에 전기가 들어와?!'],
     magnets: ['smug', '잠깐만. 나 안경 좀 벗을게.'],
     paint: ['annoyed', '마찰이 없다고 밑줄까지 쳤는데…'],
@@ -68,7 +70,7 @@ const Contest = (() => {
     $('#objective').textContent = goal;
     $('#givens').textContent = givens;
     $('#printTitle').textContent = q.no + '. ' + q.title;
-    $('#problem').innerHTML = problemText(q);
+    $('#printedStem').innerHTML = $('#problem').innerHTML = problemText(q);
     lastLine = null;
   }
   function unmark() {
@@ -89,6 +91,7 @@ const Contest = (() => {
         '공을 끌어 튕기거나 도구로 그림을 바꿔 봐.';
     if (lastHint !== note) lastHint = hint.textContent = note;
     hint.parentElement.classList.toggle('emptySheet', !built && !tool);
+    if (tool === 'rods' && Editor.selected?.pivot != null) return say('confused', '그 축을 옮기면 어느 쪽으로 기울까?');
     if (tool && tools[tool]) return say(...tools[tool]);
     if (custom) return say('confused', '그 숫자, 보기에 없잖아?');
     if (run.kick) return say('confused', '그 화살표대로 튕겨 나간다고?');

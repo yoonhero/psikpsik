@@ -57,6 +57,12 @@ function practiceExamples() {
   Assembly.connect(twin, 'rope', a, b);
   const icon = (x, y) =>
     `<circle cx="${x}" cy="${y}" r="5.5" fill="#333"/><circle cx="${x - 2}" cy="${y - 2}" r="1.4" stroke="none" fill="white"/>`;
+  // A single fixed pulley. Both strands are vertical initially, so
+  // the effect of moving or powering the axle can be read directly.
+  const lift = Assembly.terrestrial({ h: 0, balls: [], earthX: 2 });
+  const weight = Assembly.addBall(lift, 5, 3.57, 1);
+  const sheave = Assembly.addWheel(lift, 4, 6.57, 1);
+  Assembly.connect(lift, 'rope', { rod: 1, t: 1 }, weight, [sheave]);
   const lever = Assembly.terrestrial({ h: 0, balls: [], earthX: 4.5 });
   const beam = { ...rotor(4.5, 3.57, 3), mass: 2 };
   for (const side of [-1, 1]) {
@@ -138,6 +144,16 @@ function practiceExamples() {
         lines: [line(12, -0.3, 12, 3)],
       },
     ),
+    {
+      ...preset(
+        '막대와 추',
+        '<path d="M11 43H72" stroke-width="4"/><path d="M72 43V16a11 11 0 0 1 22 0v27"/>' +
+          '<circle cx="83" cy="16" r="8.5"/><circle cx="83" cy="16" r="1.8" fill="#333"/>' +
+          '<path d="M26 43 19 55h14ZM14 55h24"/><circle cx="26" cy="43" r="4"/>' + icon(94, 43),
+        lift, { lines: [{ ...line(-1, 3.57, 3, 3.57, 0.55), kind: 'rod', pivot: 0.25, mass: 1 }] },
+      ),
+      slug: 'lever',
+    },
     preset(
       '지레와 도르래',
       '<path d="M9 48V16a10 10 0 0 1 20 0v22h62V16a10 10 0 0 1 20 0v32"/>' +

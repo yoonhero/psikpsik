@@ -84,6 +84,16 @@ const Hinges = (() => {
     return { ...o, x1: pin.x - t * x, y1: pin.y - t * y,
       x2: pin.x + (1 - t) * x, y2: pin.y + (1 - t) * y };
   }
+  // Grabbing either side of the arm turns it about the same world
+  // bearing. Only the separate end grips can change the length.
+  function swing(o, from, to) {
+    const pin = at(o, o.pivot);
+    if (delta(pin, to) < 1e-6) return o;
+    const dx = o.x2 - o.x1, dy = o.y2 - o.y1;
+    const side = (from.x - pin.x) * dx + (from.y - pin.y) * dy < 0 ? -1 : 1;
+    const angle = Math.atan2(side * (to.y - pin.y), side * (to.x - pin.x));
+    return shape(o, angle, Math.hypot(dx, dy));
+  }
   function tip(o, p, first) {
     const t = o.pivot ?? (first ? 1 : 0);
     const pin = at(o, t), arm = (first ? 0 : 1) - t;
@@ -134,5 +144,5 @@ const Hinges = (() => {
     return ids;
   }
   return { bar, at, relative, joined, issue, release, prune, positionLoads, preview, loaded,
-    anchor, shape, tip, align, edit, family };
+    anchor, shape, swing, tip, align, edit, family };
 })();

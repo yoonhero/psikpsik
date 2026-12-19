@@ -10,6 +10,7 @@ const assemblies = require('./lab-assembly.cjs');
 const journeys = require('./game-ui.cjs');
 
 const html = readFileSync(join(__dirname, '../dist/index.html'));
+const assembly = process.argv.includes('--assembly');
 const url = 'https://exam.invalid/';
 const answers = {
   1: { surface: 0 }, 2: { ball: 1, when: 6 }, 3: { clip1: 1, clip4: 2 }, 4: { arm: 1 },
@@ -18,8 +19,9 @@ const answers = {
 };
 
 async function play(browser, width, height, scenario, phone = width < 680) {
-  // Firefox on Linux supports a narrow viewport, without mobile emulation.
-  if (browser.browserType() === firefox) phone = false;
+  // Firefox on Linux has no mobile emulation. The assembly suite uses
+  // CDP for continuous touches, so use mouse input on the other engines.
+  if (browser.browserType() === firefox || (assembly && browser.browserType() !== chromium)) phone = false;
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce',
   });
@@ -179,9 +181,9 @@ async function playthrough({ page, width, phone, click, text }) {
   assert.match(await text('#speech'), /답은 안 바꿔/);
   await click('#next');
   await click('[data-question="1"]');
-  await click('[data-tool=pad]');
-  await page.selectOption('#lineMode', 'pivot');
-  assert.equal(await page.inputValue('#lineMode'), 'pivot');
+  await click('[data-tool=rod]');
+  assert.equal(await text('#selectionName'), '막대');
+  assert.equal(await page.getAttribute('[data-tool=rod]', 'aria-pressed'), 'true');
   await click('#qn');
   await page.reload();
   await click('#start');
@@ -356,20 +358,21 @@ async function playthrough({ page, width, phone, click, text }) {
 
 (async () => {
   const ui = process.argv.includes('--interface');
-  const browserType = ui && process.argv.includes('--webkit') ? webkit :
-    ui && process.argv.includes('--firefox') ? firefox : chromium;
+  const crossBrowser = ui || assembly;
+  const browserType = crossBrowser && process.argv.includes('--webkit') ? webkit :
+    crossBrowser && process.argv.includes('--firefox') ? firefox : chromium;
   const browser = await browserType.launch({
     executablePath: process.env[browserType.name().toUpperCase() + '_BIN'],
   });
   try {
     const scenarios = ui ? Object.values(journeys) :
-      process.argv.includes('--assembly') ? Object.values(assemblies) :
+      assembly ? Object.values(assemblies) :
       process.argv.includes('--choices') ? [devicesOnly, allChoices] : [openPaths, completeExam, playthrough];
     for (const scenario of scenarios) {
       if (scenario === allChoices) await play(browser, 360, 760, scenario);
       else await play(browser, 390, 844, scenario);
       await play(browser, 1280, 800, scenario);
-      if (ui || process.argv.includes('--assembly')) {
+      if (ui || assembly) {
         for (const [w, h] of [[320, 568], [844, 390], [768, 1024]]) await play(browser, w, h, scenario, true);
       }
     }

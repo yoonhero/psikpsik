@@ -36,7 +36,6 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     const node = i === 0 ? plate : plate.cloneNode(true);
     if (i) {
       node.id = 'marble' + b.id;
-      Printing.tint(node, i);
       plate.after(node);
       const f = find('fieldForce').cloneNode(true);
       f.id = 'fieldForce' + i;
@@ -45,7 +44,6 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       if (i > 1) {
         const other = path.cloneNode(false);
         other.id = 'trail' + i;
-        other.setAttribute('stroke', Printing.trail(i));
         other.setAttribute('stroke-dasharray', i % 2 ? '3 3' : '6 3 1 3');
         path.after(other);
       }
@@ -92,7 +90,10 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       const width = (j.width ?? 0.12) * scale;
       art = stroke(width) + stroke(Math.max(0.65, width - 2.7), 'style="stroke:white"');
     }
-    art += stroke(clamp(15 * scale / Plate.ppm, 16, 58), 'style="stroke:transparent;pointer-events:stroke"');
+    // A generous grab area should follow the cord without protruding
+    // into neighbouring parts at a sharp turn around a wheel.
+    art += stroke(clamp(15 * scale / Plate.ppm, 16, 58),
+      'stroke-linejoin="round" style="stroke:transparent;pointer-events:stroke"');
     if (j.axis != null) {
       const p = Assembly.between(a, b, j.axis);
       art += `<g transform="${at(p)}" data-rod-axis>${axis(active)}${active && edit ? '<circle r="13.7" stroke="var(--red)" stroke-width="1.5" fill="none"/>' : ''}</g>`;
@@ -135,7 +136,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
   knots.setAttribute('pointer-events', 'none');
   tags.before(knots);
   // Each straight strand pulls on the two bodies at its ends. Show the
-  // directions only on the rope the player chose to measure.
+  // directions on a single string, or the one chosen for measurement.
   function pulls(path, reverse = false) {
     const z = clamp(scale / Plate.ppm, 0.55, 2.4);
     return path.spans.map((s) => {
@@ -194,7 +195,8 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
         if (route.some((w) => !w)) continue;
         const path = state ? Rigging.path(a, b, route, meter?.turns) : spec.initial;
         thread = stringPath(path, route, meter?.slack ?? spec.slack);
-        if (hot && meter?.tension > 0.00001 && meter.slack < 0.0001) marks += pulls(path);
+        const show = hot || (!selection && scene.links.length === 1);
+        if (show && meter?.tension > 0.00001 && meter.slack < 0.0001) marks += pulls(path);
         for (const k of path.active) {
           const w = spec.wheels[k];
           if (!spin.has(w.id)) spin.set(w.id, -w.side * (meter?.travel[k] ?? 0) * 180 / (Math.PI * w.r));
@@ -250,6 +252,12 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       for (const bar of bars) {
         if (Lab.prefer != null && Lab.prefer !== bar.id) continue;
         if (['joint', 'rod', 'ball'].includes(Lab.tool) && (typeof bar.id !== 'number' || bar.kind !== 'rod')) continue;
+        if (Lab.tool === 'motor') {
+          const axis = Motors.bearing(scene, layout, bar.id);
+          if (axis)
+            marks += move(X(axis.x), Y(axis.y), '<circle r="17.5" stroke="var(--red)" stroke-dasharray="4 3" fill="none" stroke-width="1.8"/>');
+          continue;
+        }
         const ends = typeof bar.id === 'number' ? Objects.ends(bar) : Assembly.ends(scene, bar);
         const marksAt = delta(...ends) * Plate.ppm > 100 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1];
         for (const t of marksAt) {
@@ -274,7 +282,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     }
     knots.innerHTML = marks;
     for (const p of scene.pins)
-      art += `<g transform="${at(p)}" data-part="${p.id}">${axis(p.id === selection)}${(!complex && scene.pins.length < 4) || p.id === selection ? label(0, -18, edit || scene.pins.length > 1 ? 'O' + p.id.slice(1) : 'O', 'math halo') : ''}</g>`;
+      art += `<g transform="${at(p)}" data-part="${p.id}"><circle r="16" fill="transparent"/>${bearingRig(p.id === selection)}${(!complex && scene.pins.length < 4) || p.id === selection ? label(0, -18, edit || scene.pins.length > 1 ? 'O' + p.id.slice(1) : 'O', 'math halo') : ''}</g>`;
     for (const g of Assembly.groups(scene)) {
       if (!g.links.length) continue;
       const c = g.pivot || {

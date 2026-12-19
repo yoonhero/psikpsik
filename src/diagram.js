@@ -17,6 +17,68 @@ const Plate = (() => {
       node.ink = art;
     }
   }
+  function wood(x, y, w, h) {
+    let s = `<rect x="0" y="0" width="${w}" height="${h}" stroke="#191919" stroke-width="1.5" fill="white"/>`;
+    for (let j = 1; j < h / 2 - 1; j++) {
+      const v = j * 2 + 1;
+      s += line(
+        'M1 ' +
+          v +
+          ' q' +
+          w * 0.3 +
+          ' ' +
+          Math.sin(j * 1.76) * 3 +
+          ' ' +
+          w * 0.52 +
+          ' 0 t' +
+          (w * 0.48 - 1) +
+          ' 0',
+        j % 3 ? 0.48 : 0.85,
+      );
+    }
+    return move(x, y, s);
+  }
+  function helix(length, r, coils) {
+    const pitch = length / coils;
+    let path = '';
+    for (let j = 0; j <= coils * 28; j++) {
+      const angle = (j * Math.PI) / 14;
+      path +=
+        (j ? 'L' : 'M') +
+        fmt((j * pitch) / 28 + Math.sin(angle) * pitch * 0.61) +
+        ' ' +
+        fmt(-Math.cos(angle) * r);
+    }
+    return line(path, r * 0.2) + line(path, r * 0.062, 'style="stroke:white"');
+  }
+  function cover() {
+    const s = document.querySelector('#frontispiece');
+    const trail = 'M199 250 Q428 290 552 145 Q632 50 731 58 Q820 65 890 161';
+    let art = line(trail, 1.5, 'stroke-dasharray="7 6"');
+    art += wood(52, 289, 215, 20) + wood(52, 192, 17, 98);
+    art += move(68, 253, helix(120, 26, 10));
+    art += line('M189 216v72', 4);
+    art += move(227, 252, sphere(36, 18));
+    art += line('M256 289 Q455 292 567 174 L575 182 Q461 306 256 309', 2);
+    art += repeat(53, (i) => {
+      const t = i / 53,
+        x = 256 + 398 * t - 87 * t * t,
+        y = 289 + 6 * t - 121 * t * t;
+      return line('M' + x + ' ' + y + 'l' + (t * 11 - 2) + ' ' + (19 - 10 * t), 0.85);
+    });
+    art += move(688, 65, sphere(42, 23));
+    art += line('M587 76q26 -13 50 -16M571 94l58 -20M602 94l36 -14', 1.7);
+    art += label(687, 14, 'A', 'math');
+    art += line('M580 185v117M556 302h332', 1.1, 'stroke-dasharray="4 4"');
+    art += line('M612 185v116M602 185h18M605 301h15', 1.25) + label(612, 249, 'h', 'math halo');
+    art += line('M607 196l5 -12 5 12-5 -3zM607 290l5 12 5 -12-5 3z', 1, 'style="fill:#111"');
+    art += wood(701, 302, 185, 13);
+    art += line('M702 316h183M704 327h181', 1);
+    art += repeat(32, (i) => line('M' + (708 + i * 5.5) + ' 317l-5 9', 1));
+    art += line('M787 195l20 20m-26 0 24-20M780 229q10-9 31-5', '2.5', 'style="stroke:var(--red)"');
+    art += label(824, 205, '?', 'script');
+    s.innerHTML = art;
+  }
   const start = 84;
   let ground, renderApparatus;
   const arrow = 'marker-end="url(#head)"';
@@ -66,7 +128,7 @@ const Plate = (() => {
     top = Y(l.h - Physics.radius);
     viewport();
 
-    svg.innerHTML = `<defs>${Printing.glass}
+    svg.innerHTML = `<defs>
     <radialGradient id="falloff"><stop offset="0" stop-color="#151515"/><stop offset=".6" stop-color="#151515" stop-opacity=".9"/><stop offset="1" stop-color="#151515" stop-opacity="0"/></radialGradient>
     <marker id="head" markerWidth="12" markerHeight="8" refX="10" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 12 4 0 8 3 4Z" fill="#111"/></marker>
     <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 6 0M-3 3 3-3M3 9 9 3" stroke="#444" stroke-width=".8"/></pattern>
@@ -74,8 +136,7 @@ const Plate = (() => {
     <pattern id="rubber" width="9" height="14" patternUnits="userSpaceOnUse">${line('M0 13 4.5 1 9 13', 1.4)}</pattern>
     <pattern id="dots" x="${edge - scale / 4}" y="${(l.plan ? ground - R : ground) - scale / 4}" width="${scale / 2}" height="${scale / 2}" patternUnits="userSpaceOnUse">
     <circle cx="${scale / 4}" cy="${scale / 4}" r="1.35" fill="#888"/></pattern>
-    </defs><g id="backdrop" pointer-events="none"></g><g id="board"><rect id="gridPaper" x="-40" y="-1100" width="2130" height="1422" fill="url(#dots)" opacity=".53" display="none"/><g id="terrain" pointer-events="none"></g><g id="plane" pointer-events="none"></g><g id="rigging" pointer-events="none"></g><g id="coating"></g><g id="aim"></g><path id="lastPath" fill="none" stroke="#797979" stroke-opacity=".57" stroke-width="1.6" stroke-dasharray="1 5" stroke-linecap="round"/><g id="motion" stroke-linejoin="round" stroke-linecap="round"><path id="fadedPath" fill="none" stroke="#222" stroke-opacity=".22" stroke-width="1.15"/><path id="path" fill="none" stroke="${Printing.trail(0)}" stroke-width="2"/><path id="secondPath" fill="none" stroke="${Printing.trail(1)}" stroke-width="2" stroke-dasharray="1.4 3.9" stroke-linecap="round"/><g id="directions" pointer-events="none"></g><g id="hitmarks"></g><g id="finishmark"></g></g><g id="devices"></g><g id="shadow" pointer-events="none"></g><g id="guides"></g><g id="ghost" opacity=".63"></g><g id="effects"></g><g id="launchArrow"></g><g id="marble">${sphere(R, Math.round(R * 0.58))}</g><g id="tags" pointer-events="none"></g><g id="grains" pointer-events="none"></g><g id="impact" pointer-events="none"></g><g id="fieldForce" display="none" pointer-events="none"><path stroke="white" fill="none" stroke-width="5"/><path stroke="var(--red)" fill="none" stroke-width="2.1"/><path fill="var(--red)"/></g><g id="hover"></g><g id="impulse" pointer-events="none"></g></g><g id="ruler" pointer-events="none"></g>`;
-    Printing.tint(svg.querySelector('#marble'), 0);
+    </defs><g id="backdrop" pointer-events="none"></g><g id="board"><rect id="gridPaper" x="-40" y="-1100" width="2130" height="1422" fill="url(#dots)" opacity=".53" display="none"/><g id="terrain" pointer-events="none"></g><g id="plane" pointer-events="none"></g><g id="rigging" pointer-events="none"></g><g id="coating"></g><g id="aim"></g><path id="lastPath" fill="none" stroke="#797979" stroke-opacity=".57" stroke-width="1.6" stroke-dasharray="1 5" stroke-linecap="round"/><g id="motion" stroke-linejoin="round" stroke-linecap="round"><path id="fadedPath" fill="none" stroke="#222" stroke-opacity=".22" stroke-width="1.15"/><path id="path" fill="none" stroke="#222" stroke-width="1.6"/><path id="secondPath" fill="none" stroke="#333" stroke-width="1.65" stroke-dasharray="1.4 3.9" stroke-linecap="round"/><g id="directions" pointer-events="none"></g><g id="hitmarks"></g><g id="finishmark"></g></g><g id="devices"></g><g id="shadow" pointer-events="none"></g><g id="guides"></g><g id="ghost" opacity=".63"></g><g id="effects"></g><g id="launchArrow"></g><g id="marble">${sphere(R, Math.round(R * 0.58))}</g><g id="tags" pointer-events="none"></g><g id="grains" pointer-events="none"></g><g id="impact" pointer-events="none"></g><g id="fieldForce" display="none" pointer-events="none"><path stroke="white" fill="none" stroke-width="5"/><path stroke="var(--red)" fill="none" stroke-width="2.1"/><path fill="var(--red)"/></g><g id="hover"></g><g id="impulse" pointer-events="none"></g></g><g id="ruler" pointer-events="none"></g>`;
     Flight.reset(svg, camera, l, edge, ground, scale);
     const landscape = camera.onMove;
     camera.onMove = () => {
@@ -88,7 +149,6 @@ const Plate = (() => {
     if (level.second) {
       const b = svg.querySelector('#marble').cloneNode(true);
       b.id = 'marbleB';
-      Printing.tint(b, 1);
       svg.querySelector('#marble').after(b);
       b.setAttribute('transform', `translate(${X(level.second.x)} ${Y(level.second.y)})`);
       const force = svg.querySelector('#fieldForce').cloneNode(true);
@@ -218,28 +278,29 @@ const Plate = (() => {
         if (turns[index] > 0)
           d += 'A' + r + ' ' + r + ' 0 ' + +(turns[index] > Math.PI) + ' ' + +(w.side < 0) + ' ' + xy(span.a);
       }
-      // Sag is illustrative for a massless slack rope. Under load the ink
-      // runs along precisely the straight tangents used by the solver.
-      const extra = free ? slack * span.length / free : slack;
+      const extra = free ? slack * span.length / free : slack / spans.length;
       if (extra * scale > 0.04) {
-        const bend = scale * Math.sqrt(extra * (2 * span.length + extra));
-        const mid = Assembly.between(span.a, span.b, 0.5);
-        const dx = Math.abs(span.u) < 0.16 ? Math.min(36, bend * 0.68) : 0;
-        d += 'Q' + (X(mid.x) + dx) + ' ' + (Y(mid.y) + bend * 0.89) + ' ' + xy(span.b);
+        const left = wheels[active[i - 1]]?.side;
+        const right = wheels[active[i]]?.side;
+        for (const [control, end] of Printing.drape(span, extra, left, right))
+          d += 'Q' + xy(control) + ' ' + xy(end);
       } else d += 'L' + xy(span.b);
     }
     return d;
   }
   function buildGuide(kind, p, a, via = []) {
-    let art = '';
+    let art = '', length;
     if (p) {
       const x = X(p.x),
         y = Y(p.y);
       if (a) {
+        if (!via.length) length = delta(a, p);
         let thread = 'M' + [a, ...via, p].map((q) => X(q.x) + ' ' + Y(q.y)).join('L');
         if (via.length && delta(a, via[0]) > via[0].r && delta(p, via.at(-1)) > via.at(-1).r) {
           const wheels = Rigging.orient(a, p, via);
-          thread = stringPath(Rigging.path(a, p, wheels), wheels);
+          const path = Rigging.path(a, p, wheels);
+          thread = stringPath(path, wheels);
+          length = path.length;
         }
         if (Object.hasOwn(Couplings.names, kind) && delta(a, p) > 0.01)
           art += machineInk(X, Y, scale).element({ kind, rest: delta(a, p) }, a, p, 0, true);
@@ -247,13 +308,13 @@ const Plate = (() => {
       }
       const r = p.r ? p.r * scale + 4 : kind === 'ball' ? R : kind === 'pulley' && !p.id ? 0.75 * scale :
         p.m ? R + 5 : 9;
-      art += move(
-        x,
-        y,
-        `<circle r="${r}" stroke="var(--red)" stroke-dasharray="4 3" fill="white" fill-opacity=".38" stroke-width="1.7"/><circle r="2.5" fill="var(--red)"/>`,
-      );
+      const mark = kind === 'pin' ? bearingRig(true) : kind === 'motor' || kind === 'power'
+        ? '<g opacity="' + (kind === 'power' ? '.52' : '1') + '">' + motorRig({ enabled: true, spin: 0, torque: 0 }, true) + '</g>'
+        : `<circle r="${r}" stroke="var(--red)" stroke-dasharray="4 3" fill="white" fill-opacity=".38" stroke-width="1.7"/><circle r="2.5" fill="var(--red)"/>`;
+      art += move(x, y, mark);
     }
     svg.querySelector('#guides').innerHTML = art;
+    return length;
   }
   function visible(p) {
     const { left, top, right, bottom } = camera.localBounds,
@@ -516,12 +577,10 @@ const Plate = (() => {
         <path class="grip" fill="white" stroke="var(--red)" stroke-width="1.8" d="M0 -7 7 0 0 7 -7 0Z"/></g>`;
     }
     if (d.kind === 'rod') {
-      const count = Math.floor(len / (2.8 * r));
-      if (count > 0)
-        adjust += repeat(Math.min(count, 50), (i) => {
-          const x = ((i + 0.5) * len) / Math.min(count, 50);
-          return `<circle cx="${x}" r="${r * 0.39}" fill="white" stroke="#353535" stroke-width=".96"/>`;
-        });
+      // The drilled holes coincide with the actual snap locations.
+      const count = len > 7 * r ? 4 : 2;
+      adjust += repeat(count + 1, (i) =>
+        `<circle cx="${(i * len) / count}" r="${r * 0.41}" fill="white" stroke="#353535" stroke-width="1.1"/>`);
       adjust += line(`M0 ${-r * 0.58} H${len}`, 0.9, 'style="stroke:white"');
     }
     const fill = d.mu > 0 ? 'url(#grit)' : d.kind === 'rod' ? '#bcbcbc' : 'url(#hatch)';
@@ -536,13 +595,11 @@ const Plate = (() => {
     if (d.kind === 'rod' && d.pivot != null) {
       const x = a + (c - a) * d.pivot,
         y = b + (e - b) * d.pivot;
-      const pin = d.parent != null
-        ? '<title>두 막대 사이의 연결축</title><circle r="11" fill="white" stroke="#161616" stroke-width="1.9"/>' +
-          '<circle r="6.6" fill="none" stroke="#161616" stroke-width="1.4"/><circle r="2.5" fill="#161616"/>'
-        : '<circle r="9" fill="white" stroke="#161616" stroke-width="1.7"/><circle r="3.7" fill="#161616"/>';
-      art += move(x, y, pin);
-      if (selected)
-        art += `<g data-handle="pin" transform="translate(${x} ${y})"><title>막대 위에서 축 이동</title><circle r="18" fill="transparent"/><circle r="14.5" fill="none" stroke="var(--red)" stroke-width="2"/></g>`;
+      const joint = d.parent != null;
+      const caption = joint ? '연결축 · 받치는 막대를 따라 이동' : '회전축 · 막대 위를 끌어 옮기기';
+      art += `<g data-handle="pin" transform="translate(${x} ${y})"><title>${caption}</title>
+        <circle r="15" fill="transparent"/>${bearingRig(selected, joint)}
+        ${selected ? '<circle r="13" fill="none" stroke="var(--red)" stroke-width="1.45"/>' : ''}</g>`;
     }
     return art;
   }
@@ -596,7 +653,13 @@ const Plate = (() => {
     // Keep selected grips above other objects at a shared endpoint.
     if (ids.size === 1) {
       const j = order.findIndex((node) => node.hasAttribute('data-picked'));
-      if (j >= 0) order.push(order.splice(j, 1)[0]);
+      if (j >= 0) {
+        const [node] = order.splice(j, 1);
+        // Selecting a supporting bar must leave every powered hinge
+        // reachable, including motors on the bars hanging from it.
+        if (node.dataset.rig === 'lines') order.splice(order.length - motors.length, 0, node);
+        else order.push(node);
+      }
     }
     order.forEach((node, i) => {
       if (root.children[i] !== node) root.insertBefore(node, root.children[i] || null);
@@ -617,10 +680,12 @@ const Plate = (() => {
     boards.forEach((node, i) => {
       const o = world.lines[i];
       if (o.kind !== 'rod') return;
+      const foot = node.querySelector('[data-foot]');
       const cx = X((o.x1 + o.x2) / 2),
         cy = Y((o.y1 + o.y2) / 2);
       moving.push((state) => {
         const r = state?.rotors?.[o.id];
+        if (foot) foot.setAttribute('transform', 'rotate(' + ((r?.turn || 0) * 180) / Math.PI + ')');
         if (!r) {
           node.removeAttribute('transform');
           return;
@@ -1010,6 +1075,9 @@ const Plate = (() => {
     }
     const fadedBefore = level.free || state.inFlight ? trace.length - 150 : -1;
     const apparatus = level.free && level.links.some(Couplings.has);
+    // A falling weight's trajectory and its string can coincide. Keep
+    // the former dotted so a slack rope never looks like two strings.
+    const dotted = level.free && !apparatus && level.links.some((link) => link.kind === 'rope');
     const first = state.pathCount - trace.length;
     let past = '',
       tips = '';
@@ -1022,6 +1090,11 @@ const Plate = (() => {
       let last = first ? coord(trace[0][k], trace[0][k + 1]) : coord(starts[i].x, starts[i].y);
       let path = 'M' + last;
       const tail = svg.querySelector(i === 0 ? '#path' : i === 1 ? '#secondPath' : '#trail' + i);
+      if (dotted && !tail.hasAttribute('data-trace')) {
+        tail.setAttribute('data-trace', '');
+        tail.setAttribute('stroke-dasharray', '1.2 4');
+        tail.setAttribute('stroke-opacity', '0.52');
+      }
       if (apparatus && (tail.ppm !== Plate.ppm || tail.focused !== (p === focus))) {
         tail.ppm = Plate.ppm;
         tail.focused = p === focus;
@@ -1041,7 +1114,7 @@ const Plate = (() => {
       }
       // Anchor dashes to the path, even when the tail scrolls or is rewound.
       const skipped = first + Math.max(0, cut);
-      if (i && skipped && !apparatus) {
+      if ((i || dotted) && skipped && !apparatus) {
         const a = run.path[skipped];
         let n = tail.count || 0;
         let distance = tail.distance || 0;
@@ -1058,7 +1131,7 @@ const Plate = (() => {
         tail.count = skipped;
         tail.distance = distance;
         tail.setAttribute('stroke-dashoffset', distance * scale);
-      } else if (i) tail.removeAttribute('stroke-dashoffset');
+      } else if (i || dotted) tail.removeAttribute('stroke-dashoffset');
       const end = coord(p.x, p.y);
       tail.setAttribute('d', path + (end === last ? '' : 'L' + end));
       if (!level.free)
@@ -1145,7 +1218,14 @@ const Plate = (() => {
       sand: strokeArt,
       patches: (s, selected) => strokeArt(s, selected, true),
     };
-    let result = items.map(({ key, item }) => art[key]?.(item, false) || '').join('');
+    let result = items.map(({ key, item, drive }) => {
+      const drawing = art[key]?.(item, false) || '';
+      if (key !== 'lines' || item.pivot == null) return drawing;
+      const motor = drive ?? world.motors.find((m) => m.target === item.id);
+      if (!motor) return drawing;
+      const hub = Hinges.at(item, item.pivot);
+      return drawing + move(X(hub.x), Y(hub.y), motorRig(motor, true));
+    }).join('');
     if (invalid) {
       const b = Objects.bounds(items);
       result += move(
@@ -1207,21 +1287,37 @@ const Plate = (() => {
     }
     svg.querySelector('#guides').innerHTML = art;
   }
-  function note(e, caption, invalid = false) {
+  // A temporary second view of the same SVG, only while a finger
+  // covers a joint. Never zoom or pan the actual sheet during a drag.
+  function note(e, caption, invalid = false, focus) {
     const out = $('#floatNote');
     if (!caption) {
       out.hidden = true;
+      if (out.firstElementChild) out.replaceChildren();
       return;
     }
-    out.textContent = caption;
+    const touch = e.pointerType === 'touch', b = svg.getBoundingClientRect();
+    const close = focus && touch && !invalid && b.height >= 160 && screenScale() < 1.45;
+    if (close) {
+      if (!out.firstElementChild) {
+        out.innerHTML = '<svg width="144" height="54" aria-hidden="true">' +
+          '<use href="#rigging"/><use href="#devices"/><use href="#ghost"/><use href="#guides"/></svg><span></span>';
+      }
+      const z = clamp(screenScale() * 2.5, 1.08, 1.75);
+      out.firstElementChild.setAttribute('viewBox',
+        [X(focus.x) - 72 / z, Y(focus.y) - 24 / z, 144 / z, 54 / z].join(' '));
+      out.lastElementChild.textContent = caption;
+    } else out.textContent = caption;
     out.hidden = false;
     out.classList.toggle('warn', invalid);
-    const b = svg.getBoundingClientRect();
-    const dy = e.pointerType === 'touch' ? 76 : 47;
-    const x = e.clientX - b.left,
-      y = e.clientY - b.top;
-    out.style.left = clamp(x - out.offsetWidth / 2, 4, b.width - out.offsetWidth - 4) + 'px';
-    out.style.top = clamp(y < dy ? y + 24 : y - dy, 4, b.height - 32) + 'px';
+    const x = e.clientX - b.left, y = e.clientY - b.top;
+    const w = out.offsetWidth, h = out.offsetHeight;
+    const dy = h + (touch ? 42 : 17);
+    const above = y >= dy || y + dy > b.height;
+    let left = x - w / 2;
+    if (touch && above && y < dy) left = x < b.width / 2 ? x + 32 : x - w - 32;
+    out.style.left = clamp(left, 4, b.width - w - 4) + 'px';
+    out.style.top = clamp(above ? y - dy : y + (touch ? 42 : 22), 4, b.height - h - 4) + 'px';
   }
   const shifting = new Set();
   function shiftDevices(ids, dx, dy) {
@@ -1296,6 +1392,7 @@ const Plate = (() => {
     box,
     previousPath,
     sync,
+    cover,
     sphere,
     setup,
     viewport,

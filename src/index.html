@@ -11,55 +11,24 @@
 </head>
 <body>
 <main>
-  <section id="cover" class="scene" aria-labelledby="gameTitle">
-    <div class="titlePicture" aria-hidden="true"></div>
-    <div class="titleQuote"><span id="shout">네가 찍은 답이<br>맞는지 내기할래?</span></div>
-    <div class="titleMenu">
-      <div class="titleLogo">
-        <div class="period"><i data-icon="edit"></i>제4교시 <span>물리학Ⅰ</span></div>
-        <h1 id="gameTitle" aria-label="시험지를 망쳐라!">
-          <svg viewBox="0 0 560 314" aria-hidden="true" stroke-linejoin="round">
-            <defs>
-              <g id="logoTop" transform="translate(34 114) skewX(-8)">
-                <text transform="rotate(-4 52 -30)">시</text>
-                <text x="104" y="-4">험</text><text x="206" transform="rotate(3 251 -51)">지</text>
-                <text x="310" y="3">를</text>
-              </g>
-              <g id="logoBottom" transform="translate(39 258) skewX(-10)">
-                <text transform="rotate(-4 65 -50)">망</text><text x="131" y="-2">쳐</text>
-                <text x="261" transform="rotate(2 300 -40)">라</text>
-                <text x="395" y="3" transform="rotate(8 401 -55)">!</text>
-              </g>
-              <path id="twinkle" d="M0-26Q4-3 19 0Q3 3 0 26Q-4 3-19 0Q-4-3 0-26Z"/>
-            </defs>
-            <g transform="translate(0 8)" stroke-width="26" fill="var(--ink)" stroke="var(--ink)">
-              <use href="#logoTop"/><use href="#logoBottom"/>
-            </g>
-            <g stroke="#fffcf2" stroke-width="22" fill="#fffcf2">
-              <use href="#logoTop"/><use href="#logoBottom"/>
-            </g>
-            <g fill="var(--ink)"><use href="#logoTop"/></g>
-            <g stroke="var(--ink)" stroke-width="13" fill="var(--ink)"><use href="#logoBottom" y="2"/></g>
-            <g stroke="#ff452f" stroke-width="1.5" fill="#ff452f"><use href="#logoBottom"/></g>
-            <path d="M28 290Q267 250 534 287Q347 278 243 304L278 287Z" fill="#ffd137" stroke="var(--ink)" stroke-width="5"/>
-            <path d="M457 58l41-43 14 17-46 37zm23 24 53-18 3 22-55 5z" fill="#ffd137" stroke="var(--ink)" stroke-width="5"/>
-            <g class="logoSpark" fill="#ffdc3f" stroke="var(--ink)" stroke-width="4">
-              <use href="#twinkle" transform="translate(30 39) scale(.86)"/>
-              <use href="#twinkle" transform="translate(511 240) scale(.94)"/>
-            </g>
-          </svg>
-        </h1>
+  <section id="cover" class="scene">
+    <div class="coverInner">
+      <header>
+        <span class="period">제 4 교시</span>
+        <div><div class="edition">제1회 물리 법칙 파괴 모의평가 문제지</div><h1>과학탐구 영역<span>(물리학Ⅰ)</span></h1></div>
+        <b class="pageNo">1</b><div class="indexTab">물<br>리<br>학<br>Ⅰ</div>
+      </header>
+      <div class="coverArt">
+        <svg id="frontispiece" viewBox="0 0 920 350" aria-hidden="true"></svg>
+        <h2>시험지를 망쳐라!<svg viewBox="0 0 370 28"><path d="M5 15Q185 -3 365 9Q296 7 221 21" stroke="currentColor" stroke-linecap="round" stroke-width="3.2" fill="none"/></svg></h2>
       </div>
-      <p class="catchline">그림을 바꿔서 <b>내가 찍은 답</b>을 정답으로!</p>
-      <div class="titleActions">
-        <button id="start" class="solid"><i data-icon="play"></i><span>시험 시작</span><small hidden></small><i data-icon="go"></i></button>
-        <button id="practice"><i data-icon="lab"></i>자유 실험</button>
-        <button id="openSupplement" aria-haspopup="dialog"><i data-icon="pages"></i>별책 부록</button>
-      </div>
-      <div class="titleUtilities">
-        <button id="instructions" aria-haspopup="dialog"><i data-icon="help"></i>응시 요령</button>
-        <button id="coverCode" aria-haspopup="dialog"><i data-icon="envelope"></i>받은 문제</button>
-        <button id="audio" aria-label="소리" aria-pressed="true"><i data-icon="speaker"></i><span>소리 켜짐</span></button>
+      <div class="rules">그림에 장난을 쳐서 <span><b>내가 찍은 답</b>을</span> 정답으로 만드시오.</div>
+      <div class="coverActions"><button id="start" class="solid"><span>시험 시작</span><small hidden></small><i aria-hidden="true">→</i></button><button id="practice">자유 실험</button></div>
+      <div class="coverFoot">
+        <button class="quiet" id="instructions">응시 요령</button>
+        <button id="coverCode" class="quiet">받은 문제</button>
+        <button id="openSupplement" class="quiet" aria-haspopup="dialog">별책 부록</button>
+        <button class="quiet" id="audio" aria-label="소리" aria-pressed="true"><i data-icon="speaker"></i><span>소리 켜짐</span></button>
       </div>
     </div>
   </section>
@@ -73,14 +42,14 @@
       <button id="mapTalk">
         <span class="deskPortrait" aria-hidden="true"><i class="actor"></i></span>
         <span class="deskWords"><b>옆자리 한정석</b><span id="deskQuote"></span></span>
-        <span class="talkAction"><i data-icon="chat"></i><span id="deskAction">말 걸기</span></span>
+        <span id="deskAction">말 걸기</span>
       </button>
       <div id="roads" role="group" aria-label="자유롭게 고르는 열 문제"></div>
       <p id="mapHint" role="status"></p>
       <div class="mapFoot">
         <span><i>○</i> 공동 정답　<i>◎</i> 내 승리</span>
         <button id="myPapers" class="quiet" aria-haspopup="dialog" hidden>지난 풀이</button>
-        <button id="mapLab" class="quiet"><i data-icon="lab"></i>자유 실험</button>
+        <button id="mapLab" class="quiet">자유 실험 →</button>
       </div>
     </div>
   </section>
@@ -90,6 +59,7 @@
         <div class="roundTask">
           <button id="qn" title="다른 문제 고르기" aria-label="문항 선택"></button>
           <button id="readProblem" aria-haspopup="dialog" aria-controls="examText">
+            <span id="printedStem"></span>
             <span id="objective"></span>
             <span id="givens"></span>
             <span class="readTab"><i data-icon="pages"></i>지문</span>
@@ -111,8 +81,8 @@
       <div id="bench">
         <div id="tray" role="group" aria-label="그림 도구">
           <div id="linkTools" role="group" aria-label="연결 부품"></div>
-          <div id="materials" role="group" aria-label="자석, 사포, 모래"></div>
-          <button id="trayMore" aria-controls="materials" aria-expanded="false" title="자석, 사포, 모래">
+          <div id="materials" role="group" aria-label="보조 도구"></div>
+          <button id="trayMore" aria-controls="materials" aria-expanded="false" title="용수철, 자석, 사포, 모래, 지우개">
             <i data-icon="toolbox"></i><span>도구함</span>
           </button>
         </div>
@@ -171,12 +141,6 @@
           <div id="inspector" hidden>
             <button id="doneTool" title="선택 해제 (Esc)" aria-label="선택 해제" data-icon="back"></button>
             <b id="selectionName"></b>
-            <select id="lineMode" aria-label="판과 막대의 고정 방식" hidden>
-              <option value="fixed">고정 고무판</option>
-              <option value="free">자유 막대</option>
-              <option value="pivot">회전 막대</option>
-              <option value="joint">막대에 연결</option>
-            </select>
             <span id="hint"></span>
             <div id="strength">
               <label for="power" id="powerName"></label>
@@ -248,9 +212,11 @@
         <span class="portrait"><span class="actor" role="img" aria-label="옆자리 친구 한정석" data-mood="normal"></span>
           <svg id="accents" aria-hidden="true" viewBox="0 0 512 512"></svg>
         </span>
-        <img id="lastPhoto" src="/*FAREWELL*/" alt="" draggable="false">
         <span class="balloon">
-          <b class="speaker" aria-hidden="true">한정석</b>
+          <svg aria-hidden="true" viewBox="0 0 390 240" preserveAspectRatio="none">
+            <path class="across" d="M340 143Q352 159 386 172Q365 173 329 167C307 211 231 231 170 232C62 232 6 183 6 118C6 49 72 7 182 7C286 7 349 46 349 114Q349 132 340 143Z" vector-effect="non-scaling-stroke"/>
+            <path class="down" d="M254 197Q257 214 282 236Q245 223 224 201C79 213 6 173 7 104C8 43 79 8 194 8C299 8 382 40 382 103C382 155 339 184 254 197Z" vector-effect="non-scaling-stroke"/>
+          </svg>
           <span id="speech" aria-live="polite"></span>
         </span>
       </button>
@@ -277,7 +243,7 @@
             <button id="atMoment" hidden></button>
             <button id="next"></button>
             <button id="retry">다시 풀기</button>
-            <button id="nextRound" hidden></button>
+            <button id="nextRound" class="solid" hidden></button>
           </div>
         </div>
       </div>
@@ -586,11 +552,11 @@
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2 id="extraTitle">별책 부록</h2>
   <div class="extraRow">
-    <button id="puzzleStart"><i data-icon="pages"></i><b>조건 퍼즐</b><span>정해진 도구로 정석이와 내기하기</span></button>
+    <button id="puzzleStart"><b>조건 퍼즐</b><span>정해진 도구로 정석이와 내기하기</span></button>
     <button id="openBook">문항표</button>
   </div>
-  <button id="extraPhotos"><i data-icon="camera"></i><b>방과 후 사진부</b><span>실험 사진에 숨은 단서 찾기</span></button>
-  <button id="extraAuthor"><i data-icon="edit"></i><b>11번 출제</b><span>친구에게 낼 문제와 세로 영상 만들기</span></button>
+  <button id="extraPhotos"><b>방과 후 사진부</b><span>실험 사진에 숨은 단서 찾기</span></button>
+  <button id="extraAuthor"><b>11번 출제</b><span>친구에게 낼 문제와 세로 영상 만들기</span></button>
 </dialog>
 <dialog id="help">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
@@ -609,11 +575,14 @@
     <p><b>도구함 → 진자봉</b>으로 빈 곳 두 점을 이으면 끝에 추가 달립니다. <b>연속</b>을 켜면 그 추에서 다음 진자를 바로 이어 그릴 수 있습니다.</p>
     <p>재생 중 공이나 연결 부품을 짧게 누르면 그 부품을 관찰합니다. <b>측정표</b>에서 부품별 그래프를 비교하고 시간을 되감거나 측정값을 저장할 수 있습니다.</p>
     <details><summary>막대와 도르래</summary>
-    <p><b>막대</b>로 빈 곳 두 점을 잇고 <b>회전축</b>으로 돌릴 지점을 찍으세요. 막대 위에서 새 막대를 그리면 그 지점에 연결축이 생깁니다. <b>모터</b>를 축에 끌어 놓고 목표 속도와 최대 토크를 바꿔 보세요.</p>
-    <p><b>공</b>을 막대 위에 놓으면 추로 붙습니다. 막대를 돌릴 때 축은 제자리에 머뭅니다. <b>조정 → 길이 고정</b>을 켜면 끝을 끌어 각도만 바꿀 수 있습니다.</p>
-    <p><b>도르래</b>를 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실·연결</b>을 고르고 공 → 도르래 → 막대 순으로 누르세요. 도르래 여러 개를 거쳐도 됩니다. 빈 곳에 끝을 묶으면 고정점이 생깁니다.</p>
+    <p><b>막대</b>를 종이 위로 끌어 놓으세요. 막대 도구를 누르고 직접 그리면 길이와 방향도 정할 수 있습니다.</p>
+    <p><b>회전축</b>을 막대에 놓으면 그 점이 고정됩니다. 몸통을 끌면 축을 중심으로 돌고 빨간 끝점을 끌면 길이도 바뀝니다. 축을 밀어 위치를 바꾸거나 받침을 끌어 통째로 옮겨 보세요.</p>
+    <p><b>전원</b>을 축에 놓고 실험을 시작하면 모터가 작동합니다. 목표 속도가 음수면 시계 방향입니다. 모터를 꺼도, 떼어도 축은 남습니다.</p>
+    <p>막대 위에서 새 막대를 그리면 둘 사이에 연결축이 생깁니다. <b>공</b>을 막대에 놓으면 함께 움직이는 추가 됩니다.</p>
+    <p><b>도르래</b>는 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실</b>을 고르고 막대에서 도르래를 거쳐 공까지 끌거나 한 점씩 누르세요. 빈 곳에 끝을 묶으면 고정점이 생깁니다.</p>
+    <p><b>예제·보관함 → 막대와 추</b>에서 축을 옮겨 보세요. 실험 중에 실을 누르면 장력이 표시됩니다. 느슨해진 실은 추를 당기지 않습니다.</p>
     <p>실을 끌면 연결된 장치가 함께 움직입니다. 실을 누른 뒤 빨간 매듭을 끌어 다시 묶거나 도르래에 거세요. <b>연결 편집</b>에서 위치와 길이를 숫자로 정할 수 있습니다.</p>
-    <p><b>공</b>의 빨간 화살표 끝을 끌면 출발 방향과 속력이 바뀝니다. 공끼리 <b>막대</b>로 이으면 양 끝의 공에만 질량이 있는 연결봉이 됩니다. 고무판과 막대는 선택 후 고정 방식을 바꿀 수 있습니다. 휘어진 판은 먼저 펴세요.</p>
+    <p><b>공</b>의 빨간 화살표 끝을 끌면 출발 방향과 속력이 바뀝니다. 공끼리 <b>막대</b>로 이으면 양 끝의 공에만 질량이 있는 연결봉이 됩니다. 고무판과 막대는 <b>조정</b>에서 서로 바꿀 수 있습니다. 휘어진 판은 먼저 펴세요.</p>
     </details>
     <details><summary>용수철, 기어와 외력</summary>
     <p><b>용수철</b>로 두 부품을 이으면 놓은 길이가 자연 길이입니다. 같은 두 점에 <b>감쇠기</b>도 달아 진동이 얼마나 빨리 줄어드는지 비교해 보세요. 공을 한 방향으로만 움직이려면 <b>조정 → 직선 가이드</b>를 고르세요.</p>
@@ -630,7 +599,7 @@
   <div class="helpGrid" id="helpTools"></div>
   <div class="helpNote">
     <p>도구를 그림으로 끌거나, 도구를 고른 뒤 그림에 그리세요. 이미 놓은 장치는 바로 잡아 움직일 수 있어요. 빈 곳을 누르면 선택이 풀립니다.</p>
-    <p>고무판의 빨간 끝점을 한 번 누르면 거기서부터 이어 그립니다. 끝점을 다시 누르면 멈춥니다. <b>모터</b>는 막대 위에 놓거나 회전축에서 바깥쪽으로 끌어 만듭니다. 모터를 끄면 막대가 관성으로 돕니다.</p>
+    <p>고무판의 빨간 끝점을 한 번 누르면 거기서부터 이어 그립니다. 끝점을 다시 누르면 멈춥니다. <b>막대</b>에 <b>회전축</b>을 놓고 그 위에 <b>전원</b>을 놓으면 모터가 됩니다. 그림에 이미 있는 회전축에도 전원을 연결할 수 있습니다.</p>
     <p>시간 막대의 검은 점은 충돌, 빨간 선은 장치를 바꾼 순간입니다. 시간을 옮겨 그림을 고치면 거기서부터 다시 계산합니다.</p>
     <p>튕기기는 한 판에 하나입니다. 화살표 끝의 동그라미로 방향과 세기를 바꿉니다. 시간 막대의 빨간 마름모를 누르면 그 순간으로 돌아가고, 좌우로 끌면 튕기는 시점이 바뀝니다. 배치로 돌아가면 예약한 튕기기는 점선으로 보입니다. <b>튕기기 삭제</b>나 화살표 옆 ×로 지웁니다.</p>
     <p>공이 여러 개면 원하는 공에서 드래그를 시작하세요. 자유 실험에서는 먼저 <b>도구함 → 튕기기</b>를 고르세요. 빈 곳에서 시작하면 관찰 중인 공에 힘을 줍니다. <b>튕기기 → 수치 입력</b>이나 빨간 충격량을 눌러 가로와 세로 성분을 조정할 수도 있습니다. 본시험에서 출발 전에는 튕길 시각도 쓸 수 있어요.</p>
@@ -840,7 +809,7 @@
       <option value="ball">공 추가</option><option value="pin">회전축</option><option value="pulley">도르래</option>
       <option value="gear">기어</option><option value="spring">용수철 연결</option><option value="damper">감쇠기</option><option value="strut">진자봉</option>
       <option value="fans">선풍기</option><option value="springs">용수철 발사대</option>
-      <option value="lines">고정 고무판</option><option value="rod">자유 막대</option><option value="rope">실</option><option value="motors">모터</option><option value="magnets">자석</option>
+      <option value="lines">고정 고무판</option><option value="rod">막대</option><option value="rope">실</option><option value="motors">전원</option><option value="magnets">자석</option>
     </select><button class="solid" type="submit">이동</button></div>
   </form>
 </dialog>

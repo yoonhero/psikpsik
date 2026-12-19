@@ -26,10 +26,10 @@ const toolList = {
     defaults: { angle: 90, length: 2, k: 240 },
   },
   lines: {
-    name: '판·막대',
+    name: '고무판',
     art: 'pad',
-    tip: '고정 고무판, 자유 막대 또는 회전 막대 그리기',
-    help: '두 점을 이어 그리세요. 고무판은 ◇로 휘고, 막대는 자유롭게 움직이거나 축에 고정할 수 있습니다.',
+    tip: '고정할 두 끝을 이어 그리기',
+    help: '두 점을 이어 고정된 판을 그립니다. ◇를 끌면 휩니다.',
     field: 'e',
     label: '반발 계수',
     min: 0,
@@ -37,11 +37,26 @@ const toolList = {
     step: 0.01,
     defaults: Objects.lineDefaults,
   },
+  rods: {
+    name: '막대',
+    art: 'rod',
+    tip: '막대를 끌어 놓거나 두 끝을 이어 그리기',
+    help: '끌어 놓으면 4 m 막대가 생깁니다. 직접 그리면 원하는 길이로 만들 수 있습니다.',
+    field: 'mass',
+    label: '질량',
+    min: 0.2, max: 10, step: 0.1, unit: 'kg',
+  },
+  axis: {
+    name: '회전축',
+    art: 'pin',
+    tip: '막대에서 고정할 지점에 놓기',
+    help: '막대의 한 점을 고정합니다. 축은 밀어서 옮기고, 막대를 끌어 각도를 바꿉니다.',
+  },
   motors: {
-    name: '모터',
+    name: '전원',
     art: 'motor',
-    tip: '막대를 누르거나 축에서 바깥으로 끌기',
-    help: '막대에 달거나 축에서 끌어 새 막대를 만듭니다. 음수면 시계 방향입니다.',
+    tip: '회전축에 놓아 모터로 돌리기',
+    help: '회전축에 전원을 달면 모터가 됩니다. 목표 속도가 음수면 시계 방향입니다.',
     field: 'spin',
     label: '목표 속도',
     min: -720,
@@ -122,8 +137,7 @@ const config = (key) =>
       : Objects.stripKey(key)
         ? toolList.paint
         : toolList[key];
-const rodControl = { name: '막대', art: 'pad', tip: '두 지점을 이어 막대 그리기', field: 'mass', label: '질량', min: 0.2, max: 10, step: 0.1, unit: 'kg' };
-const controlsFor = (key, o) => (key === 'lines' && o?.kind === 'rod' ? rodControl : config(key));
+const controlsFor = (key, o) => (key === 'lines' && o?.kind === 'rod' ? toolList.rods : config(key));
 const Inspector = (() => {
   const tray = $('#tray'),
     power = $('#power'),
@@ -135,8 +149,8 @@ const Inspector = (() => {
     button.title = t.tip;
     button.setAttribute('aria-pressed', 'false');
     button.innerHTML = toolArt[t.art] + '<span>' + t.name + '</span>';
-    if (['magnet', 'rough', 'sand'].includes(t.art)) $('#materials').append(button);
-    else if (['hand', 'erase'].includes(t.art)) $('#trayMore').before(button);
+    if (['spring', 'magnet', 'rough', 'sand', 'erase'].includes(t.art)) $('#materials').append(button);
+    else if (t.art === 'hand') $('#trayMore').before(button);
     else $('#materials').before(button);
   }
   $('#helpTools').innerHTML = types
@@ -219,14 +233,19 @@ const Inspector = (() => {
     }
     if (key === 'lines' && o?.kind === 'rod' && count === 1) {
       if (level.free && !run.sim) extra.push(['keepLength', o.keepLength ? '길이 고정 풀기' : '길이 고정', 'edit']);
+      if (level.free && !run.sim && run.world.lines.some((b) => b.kind === 'rod' && b.id !== o.id))
+        extra.push(['joinBar', '다른 막대에 연결', 'edit']);
+      if (o.parent == null) extra.push(['toBoard', '고무판으로 바꾸기', 'edit']);
       if (level.free && !run.sim && Rigging.cluster(level, run.world, o.id).size > 1)
         extra.push(['copyGroup', '장치째 복제', 'copy']);
       extra.push(['again', '새 막대 그리기', 'plus']);
       extra.push(['flip', '좌우 반전', 'mirror']);
       return extra;
     }
-    if (key === 'lines' && placed && o?.kind !== 'rod' && count === 1)
+    if (key === 'lines' && placed && o?.kind !== 'rod' && count === 1) {
       extra.push(['chain', '이어 그리기', 'draw']);
+      if (!o.bend) extra.push(['toRod', '막대로 바꾸기', 'edit']);
+    }
     if (key === 'lines' && count <= 1 && level.n === 2 && !level.plan)
       extra.push(['coat', '지면에 칠하기', 'edit']);
     if (key === 'pads') extra.push(['line', '판 그리기', 'edit']);
@@ -245,43 +264,23 @@ const Inspector = (() => {
     }
     history();
     for (const button of tray.querySelectorAll('[data-tool]')) {
-      const sheet = level.free && !run.sim && button.dataset.tool === 'pad';
       if (button.dataset.tool === 'spring') {
         button.querySelector('span').textContent = level.free ? '발사대' : '용수철';
         button.title = '바닥이 고정된 용수철 발사대';
       }
-      if (button.dataset.tool === 'pad') {
-        button.querySelector('span').textContent = sheet ? '고무판' : toolList.lines.name;
-        button.title = sheet ? '고무판 그리기' : toolList.lines.tip;
-      }
-      button.setAttribute('aria-pressed', !!cfg && button.dataset.tool === cfg.art && !(sheet && o?.kind === 'rod'));
+      button.setAttribute('aria-pressed', !!cfg && button.dataset.tool === cfg.art);
     }
     $('#inspector').hidden = !key && !group && !stamping;
     if ($('#inspector').hidden) return;
-    const mode = $('#lineMode'), strength = $('#strength');
-    mode.hidden = key !== 'lines' || group || stamping;
-    // A mounted bar needs room for attachment actions. Reuse the very same
-    // controls (including the live slider and its undo boundary) in Adjust.
-    const folded = level.free && !run.sim && placed && !mode.hidden;
-    $('#detailTitle').hidden = folded;
-    if (folded && strength.parentElement !== $('#lineSettings')) {
-      $('#detailTitle').after(mode);
-      $('#lineSettings').append(strength);
-    } else if (!folded && strength.parentElement === $('#lineSettings')) {
-      $('#selectionName').after(mode);
-      $('#hint').after(strength);
-    }
-    $('#selectionName').hidden = !mode.hidden && !folded;
-    if (!mode.hidden) {
-      const joint = mode.querySelector('[value=joint]');
-      joint.hidden = o.parent == null && (!placed || !level.free || !!run.sim ||
-        !run.world.lines.some((p) => p.id !== o.id && p.kind === 'rod'));
-      mode.value = o.parent != null ? 'joint' : Objects.lineMode(o);
-      joint.textContent = o.parent != null ? '연결 막대' : '막대에 연결';
-      mode.title = o.bend ? '휘어진 판은 먼저 펴세요.' : '판과 막대의 고정 방식';
-      for (const option of mode.options)
-        option.disabled = !!o.bend && option.value !== 'fixed';
-    }
+    // A rod stays the same object with or without a bearing. Keep
+    // material changes in Adjust and attachment actions on the paper.
+    const line = key === 'lines' && !group && !stamping;
+    const rod = line && o.kind === 'rod';
+    const folded = placed && line && (rod || (level.free && !run.sim));
+    const strength = $('#strength');
+    if (folded && strength.parentElement !== $('#lineSettings')) $('#lineSettings').append(strength);
+    else if (!folded && strength.parentElement === $('#lineSettings')) $('#hint').after(strength);
+    const name = key === 'motors' && placed ? '모터' : cfg?.name;
     $('#selectionName').textContent = stamping
       ? '복제'
       : group
@@ -290,7 +289,7 @@ const Inspector = (() => {
           ? '지면 사포'
           : key === 'wallGrip'
             ? '벽 사포'
-            : folded ? mode.selectedOptions[0].textContent : cfg.name;
+            : name;
     $('#hint').textContent = tip || (placed || group ? '' : cfg.tip);
     const adjustable = !!cfg?.field && !group && !stamping;
     $('#strength').hidden = !adjustable;
@@ -298,6 +297,7 @@ const Inspector = (() => {
       const v =
         key === 'sand' ? Math.round(o.strength * 100) : key === 'motors' ? o.spin : Math.abs(o[cfg.field]);
       $('#powerName').textContent = cfg.label;
+      amount.setAttribute('aria-label', cfg.label + ' 입력');
       range(power, v, cfg.min, cfg.max, cfg.step);
       Object.assign(amount, { min: cfg.min, max: cfg.max, step: cfg.step });
       amount.setAttribute('aria-label', cfg.label + ' 입력');
@@ -323,32 +323,29 @@ const Inspector = (() => {
     else if (key === 'fans' && placed) caption = o.power ? '끄기' : '켜기';
     else if (key === 'lines') {
       if (!placed && level.n === 2 && !level.plan && o.kind !== 'rod') caption = '지면 코팅';
-      else if (placed && (o?.kind === 'rod' || (level.free && !o.bend)))
-        caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '모터 달기';
+      else if (placed && rod && o.pivot != null)
+        caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '전원 연결';
       else if (o?.bend) caption = '펴기';
     } else if (key === 'pads' && !placed) caption = '판 그리기';
     toggle.hidden = stamping || group || !caption;
     toggle.textContent = caption;
     toggle.title = title || caption;
-    const line = placed && !mode.hidden && !o.bend && (level.free || o.kind === 'rod');
     const axle = $('#lineAxis');
-    axle.hidden = !line;
-    if (line) {
+    axle.hidden = !placed || !rod;
+    if (!axle.hidden) {
       const drive = run.world.motors.some((m) => m.target === o.id);
-      axle.textContent = drive ? '축도 떼기' : o.pivot == null ? '축 달기' : '축 풀기';
-      axle.title = drive ? '모터와 회전축 함께 떼기' : o.pivot == null ? '회전축을 달고 끌어서 이동' : '회전축 풀기';
+      axle.textContent = drive ? '축 떼기' : o.pivot == null ? '가운데 축' : '축 풀기';
+      axle.title = drive ? '모터와 회전축 함께 떼기' : o.pivot == null ? '가운데에 회전축 달기' : '회전축 풀기';
       if (o.parent != null) axle.textContent = axle.title = '연결 풀기';
-      if (o.pivot == null) toggle.title = '축과 모터를 함께 달기';
     }
-    $('#lineTie').hidden = !line || !level.free || !!run.sim;
+    $('#lineTie').hidden = !placed || !line || !!o.bend || !level.free || !!run.sim;
     $('#motorOff').hidden = !placed || group || stamping || key !== 'motors';
     $('#remove').hidden = !placed || stamping || !$('#motorOff').hidden;
     const rows = group || stamping ? [] : fields(key, o, placed);
     const extras = stamping ? [] : extraList(key, placed, count, o);
     detail.hidden = !rows.length && !extras.length && !folded;
     if (!details.hidden) {
-      $('#detailTitle').textContent = group ? '선택한 장치'
-        : mode.hidden ? cfg.name : mode.selectedOptions[0].textContent;
+      $('#detailTitle').textContent = group ? '선택한 장치' : name;
       if (details.dataset.object !== id) {
         $('#fields').innerHTML = rows
           .map(
@@ -437,8 +434,11 @@ const Inspector = (() => {
     amount.blur();
     Editor.controls();
   };
-  $('#lineMode').onchange = (e) => Editor.command('lineMode', e.target.value);
-  $('#lineAxis').onclick = () => Editor.command('lineMode', Editor.selected.pivot == null ? 'pivot' : 'free');
+  $('#lineAxis').onclick = () => {
+    const o = Editor.selected;
+    if (o.pivot == null) DriveEditor.attach(o.id, 0.5);
+    else Editor.command('lineMode', 'free');
+  };
   $('#lineTie').onclick = () => Lab.tieFrom(Editor.selected);
   $('#motorOff').onclick = () => DriveEditor.detach(Editor.selected);
   $('#toggle').onclick = () => Editor.command('toggle');

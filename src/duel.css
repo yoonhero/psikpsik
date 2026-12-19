@@ -1,4 +1,5 @@
-/* The supplement opens on another desk in the same classroom. */
+/* The printed questions stay black. The player's changes and the teacher's
+   circles use the same red ink as the marks on the cover. */
 #openBook {
   border: 1.4px solid;
   padding: 12px 24px;
@@ -9,25 +10,10 @@
   padding: clamp(12px, 3vh, 36px) clamp(16px, 5vw, 70px);
   font: 500 16px/1.5 var(--sans);
 }
-.scene:has(> .folio) {
-  background: linear-gradient(119deg,#102b5ebb,#162a54a6), var(--classroom) center / cover no-repeat;
-}
 .folio {
-  position: relative;
-  isolation: isolate;
   width: min(100%, 980px);
   min-width: 0;
   animation: emerge .24s ease-out;
-}
-.folio::before {
-  content: '';
-  z-index: -1;
-  position: absolute;
-  inset: clamp(-20px,-2svh,-8px) clamp(-32px,-3vw,-12px);
-  background: white;
-  border: 3px solid;
-  box-shadow: 4px 6px;
-  border-radius: 14px;
 }
 .folio button {
   min-height: 40px;
@@ -42,21 +28,13 @@
 }
 .paperTop {
   justify-content: space-between;
-  border-bottom: 2px solid #d5dff3;
-  padding-bottom: 8px;
+  border-bottom: 3px double;
+  padding-bottom: 7px;
 }
 .paperTop > span {
   font: 700 18px var(--serif);
 }
-.paperTop button { font-size: 15px; font-weight: 800; gap: 5px; }
-.paperTop > button:first-child, .paperTop > button:last-child, .duelHelp button {
-  border-radius: 6px;
-  background: #ebf1ff;
-  padding-inline: .78em;
-  color: var(--blue);
-}
-.paperTop > button:first-child { background: var(--ink); color: #fff; }
-.folio .paperTop > button:first-child:hover { background: var(--blue); color: #fff; }
+.paperTop button { font-size: 15px; gap: 5px; }
 .duelHelp { gap: 15px; }
 #duelSound { justify-content: center; min-width: 34px; }
 #duelProgress { gap: clamp(6px, 1.5vw, 20px); margin-left: 42px; padding: 0 5px; }
@@ -98,22 +76,18 @@
   letter-spacing: -.045em;
   outline: none;
 }
-#duelNo { color: var(--blue); font: inherit; }
+#duelNo { font: 700 1.14em/1 var(--serif); }
 .challenge p {
   margin-top: 10px;
-  font: 500 clamp(18px, 2vw, 21px)/1.5 var(--sans);
+  font: 700 clamp(18px, 2vw, 21px)/1.56 var(--serif);
   letter-spacing: -.03em;
   text-wrap: pretty;
 }
 .marginComic {
   display: grid;
   grid-template-columns: 100px 1fr;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
-  padding-right: 9px;
-  background: var(--dots), #ebf4ff;
-  border-radius: 10px;
-  overflow: hidden;
 }
 #duelFacts {
   margin-top: 9px;
@@ -126,18 +100,20 @@
   width: 100%;
   aspect-ratio: 1.02;
   overflow: hidden;
-  align-self: end;
+  border: 1.8px solid;
   isolation: isolate;
+  background: radial-gradient(#a19e96 .75px, transparent .87px) 0 0 / 4px 4px;
 }
 .faceCut .actor {
   top: 1%;
   width: 118%;
   height: 120%;
   left: -9%;
+  background-color: #fff;
 }
 .marginComic b {
-  color: var(--blue);
-  font: 800 13px var(--sans);
+  color: #57534f;
+  font: 500 13px var(--sans);
 }
 #banter {
   font: 500 17px/1.42 var(--sans);
@@ -146,14 +122,7 @@
   text-wrap: pretty;
 }
 #duel[data-state=result] .faceCut { animation: markIn .3s ease-out; }
-.drawing, #quizPaper {
-  background: radial-gradient(#29539c14 .82px, transparent 1px) center / 15px 15px,
-    linear-gradient(#f4f8ff,white);
-  box-shadow: inset 0 2px #e2ebfc, inset 0 -2px #e2ebfc;
-}
 .drawing { position: relative; }
-#duel[data-state=result]:has(#duelResult[data-won=true]) .marginComic { background-color: #fff5bb; }
-
 #puzzlePaper {
   display: block;
   width: 100%;
@@ -248,22 +217,18 @@
 }
 .choiceRow {
   display: flex;
-  gap: 6px;
 }
 .choiceRow button {
   flex: 1;
-  border: 1px solid #adc1df;
-  background: #f2f6ff;
-  color: #2d416c;
-  border-radius: 7px;
+  border: 1px solid #a29f9b;
   font-size: 16px;
 }
+.choiceRow button + button { margin-left: -1px; }
 .choiceRow button[aria-pressed='true'] {
   position: relative;
-  border: 2px solid;
-  background: var(--gold);
-  color: var(--ink);
-  box-shadow: 1px 2px;
+  border: 1.5px solid var(--red);
+  background: #fff6f2;
+  color: var(--red);
   font-weight: 800;
 }
 [data-variable='dir'] .choiceRow button { font-size: 23px; }
@@ -332,7 +297,7 @@
 #notebook .folio { width: min(100%, 1000px); }
 .bookHeading, .endingGrade { justify-content: space-between; margin: 24px 0 8px; }
 #bookScore, #endingScore { color: var(--red); font: 400 36px/1.2 var(--pen); }
-#bookNote, #endingLine { font: 500 17px/1.55 var(--sans); color: #4d5b75; }
+#bookNote, #endingLine { font: 400 17px/1.6 var(--serif); }
 #bookPages { margin: 24px 0 14px; border-block: 1.6px solid; }
 .chapter {
   display: grid;
@@ -342,13 +307,14 @@
   align-items: center;
 }
 .chapter + .chapter { border-top: 1px dashed #aaa; }
-.chapterTitle b, .pageLink b { display: block; font: 800 17px/1.35 var(--sans); }
+.chapterTitle b, .pageLink b { display: block; font: 700 17px/1.35 var(--serif); }
 .chapterTitle small, .pageLink small { display: block; font: 500 14px/1.35 var(--sans); margin-top: 4px; color: #5f5d59; }
 .chapterTitle { padding-right: 12px; }
 .pageLink {
   gap: 13px;
   text-align: left;
   padding: 7px 14px;
+  border-left: 1px solid #ccc;
   white-space: normal;
   height: 100%;
 }
@@ -359,19 +325,8 @@
   color: inherit;
 }
 .pageLink.solved > span, .pageLink.solved small, .pageLink.recommended small { color: var(--red); }
-.pageLink {
-  border-radius: 6px;
-  border-left: none;
-  background: #ebf1ff;
-}
-.chapter { column-gap: 9px; }
-.chapterTitle b { color: var(--blue); }
-.pageLink.solved { background: #fff6dc; }
-.pageLink.recommended { background: var(--gold); outline: 2px solid; box-shadow: 2px 4px; }
-.pageLink.recommended small { color: #582816; }
-.pageLink[aria-disabled=true] { cursor: help; color: #626b7a; background: var(--dots), #f3f6ff; }
-.folio .pageLink:not([aria-disabled=true]):hover { color: var(--ink); translate: 0 -2px; }
-
+.pageLink.recommended b { text-decoration: underline var(--red); text-underline-offset: 5px; }
+.pageLink[aria-disabled=true] { cursor: help; color: #76736f; }
 .bookFooter { gap: 16px; justify-content: space-between; }
 #bookProgress { font-size: 14px; flex: 1; }
 #lastPage .folio { width: min(100%,820px); }
@@ -390,8 +345,7 @@
   width: 46%;
   padding: 3.25% 5%;
   border: 2px solid;
-  border-radius: 15px;
-  box-shadow: 3px 4px;
+  border-radius: 48% 51% 49% 47%;
   background: white;
   text-align: center;
 }
@@ -419,21 +373,11 @@
 }
 @media (max-width: 680px) {
   :is(#duel, #notebook, #lastPage) { padding: 10px 15px; }
-  .scene:has(> .folio) { background: white; }
-  .folio::before { display: none; }
-  .paperTop { padding-bottom: 5px; }
-  .paperTop > button:first-child, .paperTop > button:last-child, .duelHelp button {
-    padding-inline: .4em;
-    min-height: 36px;
-  }
-  #duel .paperTop { gap: 4px; }
-  #duelProgress { flex: 1; justify-content: center; min-width: 0; margin-left: 0; }
-  #duelProgress span { flex: 1; max-width: 16px; }
-  .marginComic { padding-right: 5px; }
+  .paperTop { padding-bottom: 3px; }
   .paperTop > span { font-size: 14px; }
   .paperTop button { font-size: 14px; gap: 2px; }
   .duelHelp { gap: 3px; }
-  #duelProgress { gap: 2px; }
+  #duelProgress { margin-left: 12px; gap: 3px; }
   #duelProgress span { width: 16px; font-size: 13px; }
   .questionHead { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; padding: 14px 0 6px; }
   .challenge h2 { font-size: 25px; }
@@ -499,6 +443,9 @@
   .lastPortrait { width: 59%; right: -9%; bottom: -5%; }
   #closingMarks { padding: 12px 0; gap: 2px; }
   #closingMarks button { font-size: 18px; min-height: 32px; width: 29px; }
+}
+@media (max-width: 570px) {
+  .coverFoot button { font-size: 13px; padding: 5px 2px; }
 }
 @media (max-width: 374px) {
   #duelProgress { gap: 2px; margin-left: 0; }
@@ -919,6 +866,8 @@
   transform: rotate(-8deg);
   animation: markIn .26s ease-out;
 }
+#cover .coverFoot { grid-template-columns: auto auto auto auto; justify-content: space-between; }
+#cover .coverFoot span { font-size: inherit; }
 #filmShare { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 5px; }
 #filmShare #filmCode { font: 500 14px var(--sans); margin: 0; }
 #copyFilm { font-size: 14px; color: var(--red); min-height: 37px; text-decoration: underline; text-underline-offset: 3px; }
@@ -932,7 +881,7 @@
 @media (max-width: 359px) {
   #answerStrip { font-size: 13px; }
   #answerStrip small { font-size: 12px; }
-  #filmShare #filmCode, #copyFilm { font-size: 12px; }
+  #cover .coverFoot button, #filmShare #filmCode, #copyFilm { font-size: 12px; }
   #filmShare { gap: 5px; }
 }
 /* The hand, the paper and the outcome stay on screen together even

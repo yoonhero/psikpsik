@@ -6,7 +6,7 @@ const read = (dir, file) => readFileSync(join(__dirname, dir, file), 'utf8');
 const src = (file) => read('src', file);
 const asset = (file) => read('assets', file);
 const image = (name) =>
-  'data:image/webp;base64,' + readFileSync(join(__dirname, 'src', name + '.webp')).toString('base64');
+  'data:image/png;base64,' + readFileSync(join(__dirname, 'src', name + '.png')).toString('base64');
 const css = ['styles', 'bench', 'student', 'atlas', 'lab', 'assembly', 'sky', 'collapse', 'duel', 'photo-club', 'title', 'play'];
 const js = [
   'icons',
@@ -87,8 +87,6 @@ const document = src('index.html')
   .replace('/*CSS*/', () => css.map((name) => src(name + '.css')).join('\n'))
   .replace('/*SCRIPTS*/', () => scripts.replace('/*BUILD_ID*/', revision))
   .replace('/*JEONGSEOK*/', () => image('jeongseok'))
-  .replace('/*COVER*/', () => image('cover'))
-  .replace('/*FAREWELL*/', () => image('farewell'))
   .replace('/*CLASSROOM*/', () => image('classroom'))
   .replace('</head>', () => '<script>' + planck + '\n</script></head>')
   .replace('</body>', () => '<!-- Font licenses\n' + fonts + '-->\n</body>');

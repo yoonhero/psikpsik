@@ -30,6 +30,24 @@ function balance(right = 1) {
   assert.equal(P.layoutError(r.level, r.world), '');
   return r;
 }
+test('turning either arm keeps the same fulcrum and both lever lengths', () => {
+  for (const t of [0, 0.25, 0.5, 0.83, 1]) {
+    const o = { ...bar(1, -1, 3, 3, 3), pivot: t };
+    const hub = H.at(o, t);
+    for (const grab of [0, 1]) {
+      if (grab === t) continue;
+      const from = H.at(o, grab);
+      const to = { x: hub.x, y: hub.y + (grab > t ? 2 : -2) };
+      const turned = H.swing(o, from, to);
+      near(distance(H.at(turned, t), hub), 0);
+      near(distance(H.at(turned, 0), hub), t * 4);
+      near(distance(H.at(turned, 1), hub), (1 - t) * 4);
+      near(turned.y2 - turned.y1, 4);
+      assert.equal(H.swing(o, from, hub), o);
+    }
+  }
+});
+
 test('weights on the bar contribute both gravitational torque and point-mass inertia', () => {
   for (const m of [1, 2, 0.5]) {
     const r = balance(m);

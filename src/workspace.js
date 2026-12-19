@@ -8,7 +8,7 @@ const Workspace = (() => {
     trayMore = $('#trayMore');
   let previousTrace = null;
   // Both toolboxes reuse the same buttons and pointer handlers. The whole
-  // tray folds away for assembly. On small exam sheets only three tools fold.
+  // tray folds away for assembly. On small exam sheets keep the core tools visible.
   const expanded = (button) => button.getAttribute('aria-expanded') === 'true';
   function tools(assembly) {
     hideTools();
@@ -256,7 +256,7 @@ const Workspace = (() => {
     $('#inkDemo').hidden = !level.free || !!run.sim || !level.balls.length;
     $('#moonSample').hidden = !level.free || !Flight.unlocked;
     if (level.free && !$('#examples [data-example]')) {
-      const first = ['현가 진자', '3단 이중진자', '기어와 크랭크', '다섯 도르래', '연결 실험실', '지레와 도르래', '움직도르래', '이중진자'];
+      const first = ['막대와 추', '현가 진자', '3단 이중진자', '기어와 크랭크', '다섯 도르래', '연결 실험실', '지레와 도르래', '움직도르래', '이중진자'];
       const samples = practiceExamples();
       const rank = (s) => first.includes(s.name) ? first.indexOf(s.name) : first.length;
       for (const sample of samples.sort((a, b) => rank(a) - rank(b))) {

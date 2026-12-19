@@ -43,7 +43,7 @@ const Cut = (() => {
     page.width = 1080;
     page.height = 1920;
     const c = page.getContext('2d', { alpha: false });
-    const black = '#17213e', red = '#bd2918', grey = '#425371';
+    const black = '#161514', red = '#ae261e', grey = '#57534f';
     const book = 'ExamSerif,serif', hand = 'Writing,cursive', sans = 'ExamSans,sans-serif';
     function words(s, x, y, size, font = sans, width = 940, color = black, align = 'center') {
       c.fillStyle = color;
@@ -63,14 +63,15 @@ const Cut = (() => {
       c.clip();
       c.drawImage(room, 55, y - 12, 1120, 560);
       const glow = c.createLinearGradient(55, y, 1025, y);
-      glow.addColorStop(0, upper ? 'transparent' : '#ffffff40');
-      glow.addColorStop(.38, upper ? '#fffdf6ed' : '#ffffff40');
-      glow.addColorStop(1, upper ? '#fffdf6ee' : 'transparent');
+      glow.addColorStop(0, upper ? 'white' : '#ffffff44');
+      glow.addColorStop(.46, '#ffffffea');
+      glow.addColorStop(1, upper ? '#ffffff55' : 'white');
       c.fillStyle = glow;
       c.fillRect(55, y, 970, h);
       const i = ['normal', 'smug', 'shock', 'annoyed', 'happy', 'confused'].indexOf(mood);
       const side = upper ? 383 : 590;
       const x = upper ? 30 : 477;
+      c.globalCompositeOperation = 'multiply';
       c.drawImage(actor, i % 3 * 512 + 8, Math.floor(i / 3) * 512 + 3, 496, 496, x, y + 3, side, side);
       c.restore();
       c.strokeStyle = black;
@@ -184,7 +185,8 @@ const Cut = (() => {
     });
   }
   function yearbook(marks, lines, answer) {
-    return preview('종례 기념사진', () => makeYearbook($('#lastPhoto'), marks, lines, answer));
+    if (!room.src) room.src = getComputedStyle($('#say .room')).backgroundImage.slice(5, -2);
+    return preview('종례 기념사진', () => makeYearbook(room, Studio.portrait(), marks, lines, answer));
   }
   dialog.onclose = () => {
     if (dialog.open) return;

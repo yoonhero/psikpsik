@@ -1,5 +1,7 @@
 #openPhotoDesk { color: var(--red); margin-right: auto; }
 #photoDesk {
+  /* Keep the controls still while the simulation develops the prints. */
+  align-items: start;
   font: 500 16px/1.5 var(--sans);
   padding: 16px clamp(15px, 5vw, 70px);
 }
@@ -47,14 +49,12 @@
   display: block;
   position: relative;
   border: 1.5px solid;
-  border-radius: 7px;
-  box-shadow: 2px 3px var(--ink);
-  background: linear-gradient(165deg,white,#edf4ff);
+  background: white;
   min-height: 0;
   text-align: center;
 }
 #prints button:is([aria-pressed=true], :hover:not(:disabled)) { color: var(--red); }
-#prints button[aria-pressed=true] { background: #fff7c8; outline: 1px solid var(--red); }
+#prints button[aria-pressed=true] { outline: 1px solid var(--red); }
 #prints button:focus-visible { outline: 2px dashed currentColor; }
 #prints b, #prints i, #prints small {
   position: absolute;
