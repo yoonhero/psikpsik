@@ -227,7 +227,7 @@ const Duel = (() => {
     ctx.clearRect(0, 0, w, h);
     const compare = !$('#showTrace').hidden && $('#showTrace').getAttribute('aria-pressed') === 'true' ? previous : null;
     pickPoint = PuzzleInk.draw(ctx, w, h, {
-      trial: cue ?? trial, input, compare, peakIndex, compact: box.width < 580,
+      trial: cue ?? trial, input, compare, peakIndex, compact: box.width < 580, width: box.width,
       interactive: true, pendingKick: cue ? trial.kick : null, drag, routes: bank(),
     });
   }

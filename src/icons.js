@@ -1,5 +1,9 @@
 const $ = (selector) => document.querySelector(selector);
 const iconPaths = {
+  lab: 'M8 3h8M10 3v6L3.5 19Q3 21 5 21h14q2 0 1.5-2L14 9V3M7 14q2-1 5 0t5 0M10 17h.1M14 18h.1',
+  pages: 'M12 6Q8 3 2 4v15q5-1 10 2 5-3 10-2V4q-6-1-10 2v15M5 9l4 1m6 0 4-1M5 13l4 1m6 0 4-1',
+  envelope: 'M2 5h20v14H2ZM3 6l9 7 9-7M3 18l6-7m6 0 6 7',
+  chat: 'M5 4q7-2 14 0 5 3 2 11-2 3-9 3l-6 3v-4q-6-1-4-9 .5-3 3-4ZM7 10h.01M12 10h.01M17 10h.01',
   toolbox: 'M2 8h20v12H2ZM8 8V5h8v3M2 13h7m6 0h7M10 12h4v3h-4Z',
   list: 'M3 4h3v3H3zm0 6h3v3H3zm0 6h3v3H3zM10 5.5h11M10 11.5h11M10 17.5h11',
   camera: 'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',

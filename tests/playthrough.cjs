@@ -3,10 +3,11 @@
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { chromium } = require('playwright');
+const { chromium, firefox, webkit } = require('playwright');
 const { completeExam, devicesOnly } = require('./complete-exam.cjs');
 const { openPaths, allChoices } = require('./open-paths.cjs');
 const assemblies = require('./lab-assembly.cjs');
+const journeys = require('./game-ui.cjs');
 
 const html = readFileSync(join(__dirname, '../dist/index.html'));
 const url = 'https://exam.invalid/';
@@ -17,6 +18,8 @@ const answers = {
 };
 
 async function play(browser, width, height, scenario, phone = width < 680) {
+  // Firefox on Linux supports a narrow viewport, without mobile emulation.
+  if (browser.browserType() === firefox) phone = false;
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce',
   });
@@ -29,6 +32,8 @@ async function play(browser, width, height, scenario, phone = width < 680) {
   page.setDefaultTimeout(10000);
   await page.route('**/*', (route) => {
     if (route.request().url() === url) return route.fulfill({ contentType: 'text/html; charset=UTF-8', body: html });
+    // WebKit also routes previews made with URL.createObjectURL.
+    if (route.request().url().startsWith('blob:' + url)) return route.continue();
     errors.push(route.request().url());
     return route.abort();
   });
@@ -350,15 +355,21 @@ async function playthrough({ page, width, phone, click, text }) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
+  const ui = process.argv.includes('--interface');
+  const browserType = ui && process.argv.includes('--webkit') ? webkit :
+    ui && process.argv.includes('--firefox') ? firefox : chromium;
+  const browser = await browserType.launch({
+    executablePath: process.env[browserType.name().toUpperCase() + '_BIN'],
+  });
   try {
-    const scenarios = process.argv.includes('--assembly') ? Object.values(assemblies) :
+    const scenarios = ui ? Object.values(journeys) :
+      process.argv.includes('--assembly') ? Object.values(assemblies) :
       process.argv.includes('--choices') ? [devicesOnly, allChoices] : [openPaths, completeExam, playthrough];
     for (const scenario of scenarios) {
       if (scenario === allChoices) await play(browser, 360, 760, scenario);
       else await play(browser, 390, 844, scenario);
       await play(browser, 1280, 800, scenario);
-      if (process.argv.includes('--assembly')) {
+      if (ui || process.argv.includes('--assembly')) {
         for (const [w, h] of [[320, 568], [844, 390], [768, 1024]]) await play(browser, w, h, scenario, true);
       }
     }

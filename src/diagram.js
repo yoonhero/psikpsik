@@ -17,68 +17,6 @@ const Plate = (() => {
       node.ink = art;
     }
   }
-  function wood(x, y, w, h) {
-    let s = `<rect x="0" y="0" width="${w}" height="${h}" stroke="#191919" stroke-width="1.5" fill="white"/>`;
-    for (let j = 1; j < h / 2 - 1; j++) {
-      const v = j * 2 + 1;
-      s += line(
-        'M1 ' +
-          v +
-          ' q' +
-          w * 0.3 +
-          ' ' +
-          Math.sin(j * 1.76) * 3 +
-          ' ' +
-          w * 0.52 +
-          ' 0 t' +
-          (w * 0.48 - 1) +
-          ' 0',
-        j % 3 ? 0.48 : 0.85,
-      );
-    }
-    return move(x, y, s);
-  }
-  function helix(length, r, coils) {
-    const pitch = length / coils;
-    let path = '';
-    for (let j = 0; j <= coils * 28; j++) {
-      const angle = (j * Math.PI) / 14;
-      path +=
-        (j ? 'L' : 'M') +
-        fmt((j * pitch) / 28 + Math.sin(angle) * pitch * 0.61) +
-        ' ' +
-        fmt(-Math.cos(angle) * r);
-    }
-    return line(path, r * 0.2) + line(path, r * 0.062, 'style="stroke:white"');
-  }
-  function cover() {
-    const s = document.querySelector('#frontispiece');
-    const trail = 'M199 250 Q428 290 552 145 Q632 50 731 58 Q820 65 890 161';
-    let art = line(trail, 1.5, 'stroke-dasharray="7 6"');
-    art += wood(52, 289, 215, 20) + wood(52, 192, 17, 98);
-    art += move(68, 253, helix(120, 26, 10));
-    art += line('M189 216v72', 4);
-    art += move(227, 252, sphere(36, 18));
-    art += line('M256 289 Q455 292 567 174 L575 182 Q461 306 256 309', 2);
-    art += repeat(53, (i) => {
-      const t = i / 53,
-        x = 256 + 398 * t - 87 * t * t,
-        y = 289 + 6 * t - 121 * t * t;
-      return line('M' + x + ' ' + y + 'l' + (t * 11 - 2) + ' ' + (19 - 10 * t), 0.85);
-    });
-    art += move(688, 65, sphere(42, 23));
-    art += line('M587 76q26 -13 50 -16M571 94l58 -20M602 94l36 -14', 1.7);
-    art += label(687, 14, 'A', 'math');
-    art += line('M580 185v117M556 302h332', 1.1, 'stroke-dasharray="4 4"');
-    art += line('M612 185v116M602 185h18M605 301h15', 1.25) + label(612, 249, 'h', 'math halo');
-    art += line('M607 196l5 -12 5 12-5 -3zM607 290l5 12 5 -12-5 3z', 1, 'style="fill:#111"');
-    art += wood(701, 302, 185, 13);
-    art += line('M702 316h183M704 327h181', 1);
-    art += repeat(32, (i) => line('M' + (708 + i * 5.5) + ' 317l-5 9', 1));
-    art += line('M787 195l20 20m-26 0 24-20M780 229q10-9 31-5', '2.5', 'style="stroke:var(--red)"');
-    art += label(824, 205, '?', 'script');
-    s.innerHTML = art;
-  }
   const start = 84;
   let ground, renderApparatus;
   const arrow = 'marker-end="url(#head)"';
@@ -128,7 +66,7 @@ const Plate = (() => {
     top = Y(l.h - Physics.radius);
     viewport();
 
-    svg.innerHTML = `<defs>
+    svg.innerHTML = `<defs>${Printing.glass}
     <radialGradient id="falloff"><stop offset="0" stop-color="#151515"/><stop offset=".6" stop-color="#151515" stop-opacity=".9"/><stop offset="1" stop-color="#151515" stop-opacity="0"/></radialGradient>
     <marker id="head" markerWidth="12" markerHeight="8" refX="10" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 12 4 0 8 3 4Z" fill="#111"/></marker>
     <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 6 0M-3 3 3-3M3 9 9 3" stroke="#444" stroke-width=".8"/></pattern>
@@ -136,7 +74,8 @@ const Plate = (() => {
     <pattern id="rubber" width="9" height="14" patternUnits="userSpaceOnUse">${line('M0 13 4.5 1 9 13', 1.4)}</pattern>
     <pattern id="dots" x="${edge - scale / 4}" y="${(l.plan ? ground - R : ground) - scale / 4}" width="${scale / 2}" height="${scale / 2}" patternUnits="userSpaceOnUse">
     <circle cx="${scale / 4}" cy="${scale / 4}" r="1.35" fill="#888"/></pattern>
-    </defs><g id="backdrop" pointer-events="none"></g><g id="board"><rect id="gridPaper" x="-40" y="-1100" width="2130" height="1422" fill="url(#dots)" opacity=".53" display="none"/><g id="terrain" pointer-events="none"></g><g id="plane" pointer-events="none"></g><g id="rigging" pointer-events="none"></g><g id="coating"></g><g id="aim"></g><path id="lastPath" fill="none" stroke="#797979" stroke-opacity=".57" stroke-width="1.6" stroke-dasharray="1 5" stroke-linecap="round"/><g id="motion" stroke-linejoin="round" stroke-linecap="round"><path id="fadedPath" fill="none" stroke="#222" stroke-opacity=".22" stroke-width="1.15"/><path id="path" fill="none" stroke="#222" stroke-width="1.6"/><path id="secondPath" fill="none" stroke="#333" stroke-width="1.65" stroke-dasharray="1.4 3.9" stroke-linecap="round"/><g id="directions" pointer-events="none"></g><g id="hitmarks"></g><g id="finishmark"></g></g><g id="devices"></g><g id="shadow" pointer-events="none"></g><g id="guides"></g><g id="ghost" opacity=".63"></g><g id="effects"></g><g id="launchArrow"></g><g id="marble">${sphere(R, Math.round(R * 0.58))}</g><g id="tags" pointer-events="none"></g><g id="grains" pointer-events="none"></g><g id="impact" pointer-events="none"></g><g id="fieldForce" display="none" pointer-events="none"><path stroke="white" fill="none" stroke-width="5"/><path stroke="var(--red)" fill="none" stroke-width="2.1"/><path fill="var(--red)"/></g><g id="hover"></g><g id="impulse" pointer-events="none"></g></g><g id="ruler" pointer-events="none"></g>`;
+    </defs><g id="backdrop" pointer-events="none"></g><g id="board"><rect id="gridPaper" x="-40" y="-1100" width="2130" height="1422" fill="url(#dots)" opacity=".53" display="none"/><g id="terrain" pointer-events="none"></g><g id="plane" pointer-events="none"></g><g id="rigging" pointer-events="none"></g><g id="coating"></g><g id="aim"></g><path id="lastPath" fill="none" stroke="#797979" stroke-opacity=".57" stroke-width="1.6" stroke-dasharray="1 5" stroke-linecap="round"/><g id="motion" stroke-linejoin="round" stroke-linecap="round"><path id="fadedPath" fill="none" stroke="#222" stroke-opacity=".22" stroke-width="1.15"/><path id="path" fill="none" stroke="${Printing.trail(0)}" stroke-width="2"/><path id="secondPath" fill="none" stroke="${Printing.trail(1)}" stroke-width="2" stroke-dasharray="1.4 3.9" stroke-linecap="round"/><g id="directions" pointer-events="none"></g><g id="hitmarks"></g><g id="finishmark"></g></g><g id="devices"></g><g id="shadow" pointer-events="none"></g><g id="guides"></g><g id="ghost" opacity=".63"></g><g id="effects"></g><g id="launchArrow"></g><g id="marble">${sphere(R, Math.round(R * 0.58))}</g><g id="tags" pointer-events="none"></g><g id="grains" pointer-events="none"></g><g id="impact" pointer-events="none"></g><g id="fieldForce" display="none" pointer-events="none"><path stroke="white" fill="none" stroke-width="5"/><path stroke="var(--red)" fill="none" stroke-width="2.1"/><path fill="var(--red)"/></g><g id="hover"></g><g id="impulse" pointer-events="none"></g></g><g id="ruler" pointer-events="none"></g>`;
+    Printing.tint(svg.querySelector('#marble'), 0);
     Flight.reset(svg, camera, l, edge, ground, scale);
     const landscape = camera.onMove;
     camera.onMove = () => {
@@ -149,6 +88,7 @@ const Plate = (() => {
     if (level.second) {
       const b = svg.querySelector('#marble').cloneNode(true);
       b.id = 'marbleB';
+      Printing.tint(b, 1);
       svg.querySelector('#marble').after(b);
       b.setAttribute('transform', `translate(${X(level.second.x)} ${Y(level.second.y)})`);
       const force = svg.querySelector('#fieldForce').cloneNode(true);
@@ -1302,13 +1242,27 @@ const Plate = (() => {
   function magnify(objects) {
     const entries = objects.filter((o) => Objects.keys.includes(o.key));
     if (!entries.length && (level.pivot || level.wheel)) {
-      camera.centerAt(460, 192, level.wheel ? 1.15 : 1.34);
+      // Leave room for the end of the arc and the labels on both sides.
+      const radius = level.pivot ? delta(Physics.startPoint(level), level.pivot) : 0;
+      const fitArc = svg.viewBox.baseVal.width / (2 * scale * (radius + 1.75));
+      camera.centerAt(460, 192, level.wheel ? 1.15 : Math.min(1.34, fitArc));
       return;
     }
-    const anchor = entries.length
-      ? Objects.bounds(entries)
-      : sim || level.balls?.[0] || level.spawn || { x: 2, y: level.h * 0.5 };
-    const z = svg.clientWidth < 600 ? 2.05 : 1.34;
+    let z = svg.clientWidth < 600 ? 2.05 : 1.34;
+    let anchor = entries.length ? Objects.bounds(entries) :
+      (sim && level.observe && run.at(level.observe)) || sim || Physics.startPoint(level);
+    if (!entries.length && !level.free && !sim) {
+      // Keep the starting ball and the edge of the table, second ball or
+      // foot of the incline in the same close-up. Range questions start
+      // at x = -6, well outside a view centred on the middle of the ruler.
+      const end = level.h ? 0 : level.slope ? Mechanics.slope(level, Physics.radius).end : level.second?.x;
+      if (end != null) {
+        const padding = level.kind === 'collision' ? 3.6 : 2.3;
+        z = Math.min(z, svg.viewBox.baseVal.width / (scale * (Math.abs(end - anchor.x) + 2 * padding)));
+        anchor = { x: (end + anchor.x) / 2, y: anchor.y };
+      }
+    }
+    anchor ??= { x: 2, y: level.h * 0.5 };
     camera.centerAt(paperX(anchor.x), paperY(anchor.y), z);
   }
   function sync(state, ids) {
@@ -1342,7 +1296,6 @@ const Plate = (() => {
     box,
     previousPath,
     sync,
-    cover,
     sphere,
     setup,
     viewport,

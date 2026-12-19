@@ -40,8 +40,9 @@ function drawApparatus(q, { svg, X, Y, scale, R, ground, line, label, move, dot,
         label(bx + 61, ay + 4, '정지', 'kr') +
         '</g>';
       print += label(ax - 64, ay + 4, '1 kg', 'ticks') + label(bx + 102, ay - 34, '2 kg', 'ticks');
+      // This label is on B's path during playback.
+      print += label(850, ground - 19, '수평면', 'kr halo');
     }
-    print += label(850, ground - 19, '수평면', 'kr halo');
   }
   if (q.kind === 'transfer' && edit) {
     const bx = X(right.x);

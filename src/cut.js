@@ -43,7 +43,7 @@ const Cut = (() => {
     page.width = 1080;
     page.height = 1920;
     const c = page.getContext('2d', { alpha: false });
-    const black = '#161514', red = '#ae261e', grey = '#57534f';
+    const black = '#17213e', red = '#bd2918', grey = '#425371';
     const book = 'ExamSerif,serif', hand = 'Writing,cursive', sans = 'ExamSans,sans-serif';
     function words(s, x, y, size, font = sans, width = 940, color = black, align = 'center') {
       c.fillStyle = color;
@@ -63,15 +63,14 @@ const Cut = (() => {
       c.clip();
       c.drawImage(room, 55, y - 12, 1120, 560);
       const glow = c.createLinearGradient(55, y, 1025, y);
-      glow.addColorStop(0, upper ? 'white' : '#ffffff44');
-      glow.addColorStop(.46, '#ffffffea');
-      glow.addColorStop(1, upper ? '#ffffff55' : 'white');
+      glow.addColorStop(0, upper ? 'transparent' : '#ffffff40');
+      glow.addColorStop(.38, upper ? '#fffdf6ed' : '#ffffff40');
+      glow.addColorStop(1, upper ? '#fffdf6ee' : 'transparent');
       c.fillStyle = glow;
       c.fillRect(55, y, 970, h);
       const i = ['normal', 'smug', 'shock', 'annoyed', 'happy', 'confused'].indexOf(mood);
       const side = upper ? 383 : 590;
       const x = upper ? 30 : 477;
-      c.globalCompositeOperation = 'multiply';
       c.drawImage(actor, i % 3 * 512 + 8, Math.floor(i / 3) * 512 + 3, 496, 496, x, y + 3, side, side);
       c.restore();
       c.strokeStyle = black;
@@ -131,8 +130,29 @@ const Cut = (() => {
     return page;
   }
 
-  async function open(trial, lines, answer) {
+  // Both personal keepsakes use a local, revocable PNG. A slow encode
+  // from a closed preview must not replace the next card.
+  async function preview(title, paint) {
     const key = ++generation;
+    save.disabled = photo.hidden = true;
+    status('그림을 옮겨 그리는 중…');
+    dialog.setAttribute('aria-label', title);
+    dialog.showModal();
+    try {
+      const { page, name, alt, caption } = await paint();
+      if (generation !== key) return;
+      const blob = await new Promise((resolve) => page.toBlob(resolve, 'image/png'));
+      if (generation !== key) return;
+      photo.src = URL.createObjectURL(blob);
+      photo.alt = alt;
+      save.disabled = photo.hidden = false;
+      status('1080 × 1920　·　' + caption);
+      save.onclick = () => Studio.saveFile(blob, name, status);
+    } catch {
+      if (generation === key) status('그림을 불러오지 못했어요. 창을 닫고 다시 시도해 주세요.');
+    }
+  }
+  function open(trial, lines, answer) {
     const question = trial.level;
     const values = Array.from($('#comparison').children, (b) => [b.firstChild.data.trim(), b.lastChild.textContent]);
     const verdict = $('#verdict').textContent;
@@ -140,10 +160,7 @@ const Cut = (() => {
       ? decimal(trial.kickSeconds) + '초에 ' + trial.kick.target + ' 튕기기'
       : question.measure || (question.n === 2 ? '두 번째 착지점' :
         question.kind === 'time' ? '첫 착지까지 걸린 시간' : '첫 착지점');
-    save.disabled = photo.hidden = true;
-    status('그림을 옮겨 그리는 중…');
-    dialog.showModal();
-    try {
+    return preview('내 풀이 한 컷', async () => {
       const sheet = diagram(trial), actor = Studio.portrait();
       if (!room.src) room.src = getComputedStyle($('#say .room')).backgroundImage.slice(5, -2);
       // The card uses some characters in a different font than the
@@ -156,19 +173,18 @@ const Cut = (() => {
         document.fonts.load('700 54px ExamSerif', question.title),
         sheet.decode(), actor.decode(), room.decode(),
       ]);
-      if (generation !== key) return;
-      const page = draw(sheet, actor, question, lines, answer, values, verdict, note);
-      const blob = await new Promise((resolve) => page.toBlob(resolve, 'image/png'));
-      if (generation !== key) return;
-      photo.src = URL.createObjectURL(blob);
-      photo.alt = question.no + '번 ' + question.title + '. ' + values.map(v => v.join(' ')).join(', ') + '. ' +
-        lines.slice(0, 2).map(v => v[1]).join(' ') + (answer ? ' 나. ' + answer + ' 한정석. ' + lines.at(-1)[1] : '');
-      save.disabled = photo.hidden = false;
-      status('1080 × 1920　·　' + (answer ? '내가 고른 대답까지 담았어요.' : '대답을 고르면 그 말도 함께 남길 수 있어요.'));
-      save.onclick = () => Studio.saveFile(blob, 'psikpsik-' + question.no + '-desk.png', status);
-    } catch {
-      if (generation === key) status('그림을 불러오지 못했어요. 창을 닫고 다시 시도해 주세요.');
-    }
+      return {
+        page: draw(sheet, actor, question, lines, answer, values, verdict, note),
+        name: 'psikpsik-' + question.no + '-desk.png',
+        alt: question.no + '번 ' + question.title + '. ' + values.map(v => v.join(' ')).join(', ') + '. ' +
+          lines.slice(0, 2).map(v => v[1]).join(' ') +
+          (answer ? ' 나. ' + answer + ' 한정석. ' + lines.at(-1)[1] : ''),
+        caption: answer ? '내가 고른 대답까지 담았어요.' : '대답을 고르면 그 말도 함께 남길 수 있어요.',
+      };
+    });
+  }
+  function yearbook(marks, lines, answer) {
+    return preview('종례 기념사진', () => makeYearbook($('#lastPhoto'), marks, lines, answer));
   }
   dialog.onclose = () => {
     if (dialog.open) return;
@@ -177,5 +193,5 @@ const Cut = (() => {
     photo.removeAttribute('src');
     save.onclick = null;
   };
-  return { open };
+  return { open, yearbook };
 })();

@@ -389,6 +389,8 @@ const Workspace = (() => {
     onAbandon = abandon;
     button.hidden = false;
     button.querySelector('span').textContent = label;
+    $('#toMap').hidden = back === Atlas.show;
+    $('#labExit').title = $('#labExit').ariaLabel = label;
     button.onclick = () => {
       onAbandon = null;
       leave();
@@ -398,10 +400,13 @@ const Workspace = (() => {
   function leave() {
     if (phase !== 'workbench' && phase !== 'film') return;
     close();
-    if (!level.free) Atlas.keepDraft();
+    if (level.free) Lab.park();
+    else Atlas.keepDraft();
     cancelSeek();
     cancelAnimationFrame(frameId);
     $('#returnToPuzzle').hidden = true;
+    $('#toMap').hidden = false;
+    $('#labExit').title = $('#labExit').ariaLabel = '표지로';
     $('#returnToPuzzle').onclick = null;
     if (location.hash.startsWith('#lab=')) {
       try { window.history.replaceState(window.history.state, '', location.href.split('#')[0]); }
@@ -410,16 +415,31 @@ const Workspace = (() => {
     onAbandon?.();
     onAbandon = null;
   }
+  $('#labExit').onclick = () => {
+    const back = $('#returnToPuzzle');
+    if (!back.hidden) back.click();
+    else $('#home').click();
+  };
   $('#home').onclick = () => {
     leave();
     screen('cover');
   };
+  $('#readProblem').onclick = () => openDialog('#examText');
   $('#guide').onclick = $('#instructions').onclick = () => openDialog('#help');
-  $('#sound').onclick = $('#audio').onclick = () => {
-    unmuted = !unmuted;
-    $('#audio').textContent = unmuted ? '소리 켜짐' : '소리 꺼짐';
+  function showAudio() {
+    $('#audio span').textContent = unmuted ? '소리 켜짐' : '소리 꺼짐';
+    $('#audio').setAttribute('aria-pressed', unmuted);
+    icon($('#audio i'), unmuted ? 'speaker' : 'mute');
     $('#sound span').textContent = unmuted ? '소리 끄기' : '소리 켜기';
     icon($('#sound i'), unmuted ? 'speaker' : 'mute');
+  }
+  const soundKey = 'paper-mechanics-sound';
+  try { unmuted = localStorage.getItem(soundKey) !== 'off'; } catch {}
+  showAudio();
+  $('#sound').onclick = $('#audio').onclick = () => {
+    unmuted = !unmuted;
+    try { localStorage.setItem(soundKey, unmuted ? 'on' : 'off'); } catch {}
+    showAudio();
     tone(490);
     close();
   };

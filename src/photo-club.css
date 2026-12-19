@@ -47,12 +47,14 @@
   display: block;
   position: relative;
   border: 1.5px solid;
-  background: white;
+  border-radius: 7px;
+  box-shadow: 2px 3px var(--ink);
+  background: linear-gradient(165deg,white,#edf4ff);
   min-height: 0;
   text-align: center;
 }
 #prints button:is([aria-pressed=true], :hover:not(:disabled)) { color: var(--red); }
-#prints button[aria-pressed=true] { outline: 1px solid var(--red); }
+#prints button[aria-pressed=true] { background: #fff7c8; outline: 1px solid var(--red); }
 #prints button:focus-visible { outline: 2px dashed currentColor; }
 #prints b, #prints i, #prints small {
   position: absolute;

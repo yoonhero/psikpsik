@@ -53,6 +53,28 @@ const Printing = (() => {
     return body;
   }
 
+  // Keep the engraving inside the exact same silhouette. Inline fills
+  // travel with the cloned diagram when a player saves a result.
+  const colors = [
+    ['#ffbb55', '#fa4626', '#9a1227', '#ff8950'],
+    ['#8be8ff', '#2f80ed', '#152977', '#61beff'],
+    ['#a4ffca', '#18ac8b', '#164c56', '#72ebc4'],
+    ['#ffeaa6', '#fbaa18', '#b95411', '#ffd459'],
+    ['#f3b6ff', '#9862e7', '#4d247f', '#df9aff'],
+  ];
+  const glass = colors.map(([light, base, dark, rim], i) =>
+    `<radialGradient id="glass${i}" cx=".37" cy=".28" r=".75">
+      <stop stop-color="white"/><stop offset=".085" stop-color="#fffce4"/>
+      <stop offset=".145" stop-color="${light}"/><stop offset=".38" stop-color="${base}"/>
+      <stop offset=".77" stop-color="${dark}"/><stop offset="1" stop-color="${rim}"/>
+    </radialGradient>`).join('');
+  const trail = i => colors[i % colors.length][2];
+  function tint(group, i) {
+    const surface = group.querySelector('circle:nth-of-type(2)');
+    surface.setAttribute('fill', 'url(#glass' + (i % colors.length) + ')');
+    group.querySelector('path').setAttribute('fill-opacity', '.25');
+  }
+
   // Trace a strip of parallel light rays across the ball's silhouette.
   // The first illuminated receiver may be sloped, curved, or moving.
   // A discontinuity at the edge of a table splits the strip in two.
@@ -108,5 +130,5 @@ const Printing = (() => {
     }
     return art;
   }
-  return { sphere, shadows, ink };
+  return { sphere, shadows, ink, glass, tint, trail };
 })();

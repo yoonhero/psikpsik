@@ -1,7 +1,7 @@
 // Shared by the interactive sheet and the portrait film. Draw in a local
 // 800-unit space, with one isotropic mapping from metres to paper units.
 const PuzzleInk = (() => {
-  const ink = '#181715', red = '#b52720', grey = '#77756f', white = '#fff';
+  const ink = '#17213e', red = '#bf2d19', grey = '#656d80', white = '#fff';
   const tau = Math.PI * 2;
   const bounds = {
     1: [-8.3, 10.1, -2.1, 7.4], 2: [-1.9, 14.5, -2.3, 3.4],
@@ -14,7 +14,11 @@ const PuzzleInk = (() => {
     const { trial, input: a, compare, peakIndex, compact, quiz, pendingKick, drag, sheet } = model;
     const q = trial.level, n = q.no, now = trial.sim, t = now?.t ?? 0;
     const bodies = trial.points(), [A, B] = bodies;
-    const W = 800, H = W * h / w, font = compact ? 26 : 18, pen = compact ? 2.2 : 1.55;
+    const W = 800, H = W * h / w;
+    // Keep type close to 13 CSS pixels on short landscape canvases. The
+    // same drawing is also printed at fixed sizes for shareable pages.
+    const font = compact ? Math.min(26, W * 13 / (model.width || 400)) : 18;
+    const pen = compact ? 2.2 : 1.55;
     const rad = Physics.radius;
     let [xmin, xmax, ymin, ymax] = bounds[n];
     if (n === 4 && model.interactive && !now) [xmin, xmax, ymin, ymax] = [0.85, 7.15, 1.1, 5.15];
@@ -106,13 +110,17 @@ const PuzzleInk = (() => {
       // In the torque problem the masses are points. Keep all seven
       // pivot holes visible, including those next to the end masses.
       const r = n === 4 ? Math.min(0.18 * scale, 16) : Math.max(R, compact ? 12 : 10);
-      const grad = c.createRadialGradient(x - r * 0.45, y - r * 0.5, r * 0.18, x, y, r);
+      const grad = c.createRadialGradient(x - r * .26, y - r * .44, 0, x - r * .26, y - r * .44, r * 1.5);
       grad.addColorStop(0, white);
-      grad.addColorStop(0.62, id === 'A' ? '#f8f8f6' : '#c7c7c4');
-      grad.addColorStop(1, id === 'A' ? '#999997' : '#5f5f5d');
+      grad.addColorStop(.085, '#fffce4');
+      grad.addColorStop(.145, id === 'A' ? '#ffbb55' : '#8be8ff');
+      grad.addColorStop(.38, id === 'A' ? '#fa4626' : '#2f80ed');
+      grad.addColorStop(.77, id === 'A' ? '#9a1227' : '#152977');
+      grad.addColorStop(1, id === 'A' ? '#ff8950' : '#61beff');
       dot(x, y, r, grad, ink);
       c.save();
       c.clip();
+      c.globalAlpha *= .25;
       for (let i = -r * 1.1; i < r * 1.5; i += 3)
         line(x - r, y + r + i, x + r, y - r + i, i > 0 ? ink : grey, i > 0 ? 1 : 0.52);
       c.restore();
@@ -342,7 +350,7 @@ const PuzzleInk = (() => {
       }
       if (!now) {
         arrow(X(-5.35), Y(q.h), X(-3.2), Y(q.h));
-        label(X(-4.05), Y(q.h) - font * (n === 10 ? 2.55 : 1.14), q.v + ' m/s');
+        label(X(n === 10 ? -4.05 : -3.48), Y(q.h) - font * (n === 10 ? 2.55 : 1.14), q.v + ' m/s');
       }
     }
     if (n === 2) {

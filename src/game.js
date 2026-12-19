@@ -60,8 +60,7 @@ function openQuestion(i, draft) {
   index = i;
   level = questions[i];
   mine = draft?.answer ?? null;
-  $('#qn').textContent = level.no + '.';
-  $('#problem').innerHTML = problemText(level);
+  Contest.question(level);
   $('#choices').innerHTML = level.answers
     .map(
       (n, i) =>
@@ -105,7 +104,8 @@ function selection() {
   $('#handwrite').textContent = custom ? unit(mine) : '직접 쓰기';
   $('#handwrite').setAttribute('aria-label', custom ? '내 답 ' + unit(mine) + ' 고치기' : '답 직접 쓰기');
   $('#handwrite').classList.toggle('written', custom);
-  $('#submit').textContent = mine === null ? '먼저 실험' : custom ? '내 답 제출' : number + '번 제출';
+  $('#submit').textContent = mine === null ? '연습하기' : custom ? '내 답으로 승부' : number + '번으로 승부';
+  Contest.plan();
   Plate.target(mine);
 }
 $('#handwrite').onclick = () => {
@@ -264,7 +264,7 @@ function updateTransport() {
           ? '배치 수정'
           : '처음부터'
       : s.done
-        ? '정석이 반응 보기 →'
+        ? '정석이 반응 →'
         : '끝까지 ▸',
   );
   $('#prevFrame').disabled = run.tick === 0;
@@ -429,7 +429,10 @@ function updateTransport() {
 function drawFrame(track = false) {
   Sky.show(run.sim, track);
   updateTransport();
-  if (!level.free && run.sim.done) Desk.record();
+  if (!level.free) {
+    if (run.sim.done) Contest.finish(Desk.record());
+    else Contest.live(run.sim);
+  }
 }
 function resume() {
   cancelSeek();
@@ -585,5 +588,4 @@ $('#start').onclick = () => {
   tone(530, 0.12);
   Atlas.show();
 };
-Plate.cover();
 screen('cover');

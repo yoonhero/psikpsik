@@ -668,23 +668,52 @@ input[type='range']::-moz-range-thumb {
 dialog {
   width: min(550px, 94vw);
   color: var(--ink);
-  border: 1.5px solid;
-  padding: 28px 32px;
-  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  border: 3px solid;
+  border-radius: 14px;
+  padding: 27px 30px;
+  box-shadow: 4px 6px var(--ink);
   max-height: 88dvh;
   overscroll-behavior: contain;
 }
-dialog::backdrop {
-  background: #1114;
-}
+dialog[open] { animation: enterPaper .17s ease-out; }
+@keyframes enterPaper { from { opacity: .45; translate: 0 8px; } }
+dialog::backdrop { background: #0c224799; }
 dialog h2 {
-  font: 700 24px/1.3 var(--serif);
-  margin: 0 0 12px;
+  font: 800 24px/1.3 var(--sans);
+  letter-spacing: -.045em;
+  margin: 0 0 14px;
 }
 dialog p {
-  font: 400 16px/1.55 var(--serif);
+  font: 500 16px/1.55 var(--sans);
   margin: 9px 0;
 }
+dialog form[method=dialog] > button[data-icon=close] {
+  color: var(--ink);
+  background: #e4edfc;
+  border-radius: 7px;
+}
+dialog :is(input[type=number],input[type=text],select) { font-family: var(--sans); }
+#rulesExam > p:first-child { color: var(--blue); font-size: 1.06em; }
+#rulesExam ol { padding: 0; margin: 11px 0; list-style: none; counter-reset: rules; }
+#rulesExam li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 9px 0;
+  font: 500 16px/1.55 var(--sans);
+}
+#rulesExam li::before {
+  counter-increment: rules;
+  content: counter(rules);
+  font: 800 .92em/1.6 var(--sans);
+  padding-inline: .53em;
+  background: var(--gold);
+  border-radius: 4px;
+}
+#help details { padding-block: 6px; }
+#help summary { color: var(--blue); font-weight: 800; cursor: pointer; }
 dialog form[method='dialog'] {
   position: absolute;
   top: 14px;
@@ -1476,18 +1505,6 @@ dialog form[method='dialog'] {
     font-size: 11px;
   }
 }
-/* Practice is accessed from the cover. Its controls do not occupy the exam sheet. */
-.coverActions {
-  gap: 16px;
-}
-#practice {
-  font-size: 18px;
-  padding: 13px 28px;
-  border: 1.4px solid;
-}
-#practice:hover {
-  color: var(--red);
-}
 #labHead,
 #labLine,
 #labHead > div,
@@ -1623,16 +1640,6 @@ dialog form[method='dialog'] {
   }
 }
 @media (max-width: 570px) {
-  .coverActions {
-    gap: 10px;
-  }
-  #start {
-    padding: 12px 24px;
-  }
-  #practice {
-    font-size: 16px;
-    padding: 10px 20px;
-  }
   #labHead {
     gap: 4px;
     padding-bottom: 9px;
@@ -1774,7 +1781,7 @@ dialog form[method='dialog'] {
 }
 @media (max-height: 570px) and (orientation: landscape) {
   #menuPanel {
-    max-height: 88dvh;
+    max-height: calc(100dvh - 72px);
     top: 0;
   }
   .adjustments {
@@ -2054,20 +2061,50 @@ dialog form[method='dialog'] {
 }
 #writeForm button { font-size: 16px; padding: 14px 20px; }
 #eraseAnswer { text-decoration: underline; text-underline-offset: 4px; }
-#supplement h2 { border-bottom: 3px double; padding-bottom: 12px; }
+#supplement { width: min(480px, calc(100% - 30px)); }
+#supplement h2 {
+  display: inline-block;
+  margin-bottom: 1px;
+  font-size: 26px;
+  background: linear-gradient(transparent 64%, var(--gold) 64%);
+}
 .extraRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #supplement :is(#extraAuthor, #extraPhotos, #puzzleStart) {
   display: grid;
+  grid-template-columns: auto 1fr;
   width: 100%;
-  gap: 5px;
+  gap: 4px 14px;
+  align-items: center;
   text-align: left;
   white-space: normal;
-  padding: 18px 0;
-  font: bold 19px/1.3 var(--serif);
+  padding-block: 19px;
+  font: 800 19px/1.3 var(--sans);
+  letter-spacing: -.025em;
 }
-#supplement :is(#extraAuthor, #extraPhotos) { border-top: 1px solid #bdbdbd; }
-#supplement button span { font: 500 14px/1.5 var(--sans); color: #555; }
-#supplement #openBook { font-size: 14px; padding: 10px; }
+#supplement :is(#extraAuthor, #extraPhotos) { border-top: 1.5px dashed #a7b0c7; }
+#supplement button span { font: 500 14px/1.4 var(--sans); color: #3a4760; }
+#supplement button i {
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 2px 2px;
+  rotate: -5deg;
+}
+#supplement button svg { width: 1.37em; height: 1.37em; }
+#supplement #extraPhotos i { background: #a4e6ff; rotate: 4deg; }
+#supplement #extraAuthor i { background: #ffb79b; }
+#supplement #openBook { font-size: 14px; font-weight: 800; background: #e4ecff; padding: 11px; border-radius: 7px; }
+@media (max-width: 439px) {
+  #supplement :is(#extraAuthor, #extraPhotos, #puzzleStart) { gap: 4px 9px; font-size: 17px; }
+  #supplement button i { width: 39px; }
+  #supplement button span { font-size: 13px; }
+}
 @media (max-width: 745px), (max-height: 570px) and (orientation: landscape) {
   #handwrite { font-size: 14px; }
   #handwrite.written { font-size: 15px; }

@@ -11,24 +11,55 @@
 </head>
 <body>
 <main>
-  <section id="cover" class="scene">
-    <div class="coverInner">
-      <header>
-        <span class="period">제 4 교시</span>
-        <div><div class="edition">제1회 물리 법칙 파괴 모의평가 문제지</div><h1>과학탐구 영역<span>(물리학Ⅰ)</span></h1></div>
-        <b class="pageNo">1</b><div class="indexTab">물<br>리<br>학<br>Ⅰ</div>
-      </header>
-      <div class="coverArt">
-        <svg id="frontispiece" viewBox="0 0 920 350" aria-hidden="true"></svg>
-        <h2>시험지를 망쳐라!<svg viewBox="0 0 370 28"><path d="M5 15Q185 -3 365 9Q296 7 221 21" stroke="currentColor" stroke-linecap="round" stroke-width="3.2" fill="none"/></svg></h2>
+  <section id="cover" class="scene" aria-labelledby="gameTitle">
+    <div class="titlePicture" aria-hidden="true"></div>
+    <div class="titleQuote"><span id="shout">네가 찍은 답이<br>맞는지 내기할래?</span></div>
+    <div class="titleMenu">
+      <div class="titleLogo">
+        <div class="period"><i data-icon="edit"></i>제4교시 <span>물리학Ⅰ</span></div>
+        <h1 id="gameTitle" aria-label="시험지를 망쳐라!">
+          <svg viewBox="0 0 560 314" aria-hidden="true" stroke-linejoin="round">
+            <defs>
+              <g id="logoTop" transform="translate(34 114) skewX(-8)">
+                <text transform="rotate(-4 52 -30)">시</text>
+                <text x="104" y="-4">험</text><text x="206" transform="rotate(3 251 -51)">지</text>
+                <text x="310" y="3">를</text>
+              </g>
+              <g id="logoBottom" transform="translate(39 258) skewX(-10)">
+                <text transform="rotate(-4 65 -50)">망</text><text x="131" y="-2">쳐</text>
+                <text x="261" transform="rotate(2 300 -40)">라</text>
+                <text x="395" y="3" transform="rotate(8 401 -55)">!</text>
+              </g>
+              <path id="twinkle" d="M0-26Q4-3 19 0Q3 3 0 26Q-4 3-19 0Q-4-3 0-26Z"/>
+            </defs>
+            <g transform="translate(0 8)" stroke-width="26" fill="var(--ink)" stroke="var(--ink)">
+              <use href="#logoTop"/><use href="#logoBottom"/>
+            </g>
+            <g stroke="#fffcf2" stroke-width="22" fill="#fffcf2">
+              <use href="#logoTop"/><use href="#logoBottom"/>
+            </g>
+            <g fill="var(--ink)"><use href="#logoTop"/></g>
+            <g stroke="var(--ink)" stroke-width="13" fill="var(--ink)"><use href="#logoBottom" y="2"/></g>
+            <g stroke="#ff452f" stroke-width="1.5" fill="#ff452f"><use href="#logoBottom"/></g>
+            <path d="M28 290Q267 250 534 287Q347 278 243 304L278 287Z" fill="#ffd137" stroke="var(--ink)" stroke-width="5"/>
+            <path d="M457 58l41-43 14 17-46 37zm23 24 53-18 3 22-55 5z" fill="#ffd137" stroke="var(--ink)" stroke-width="5"/>
+            <g class="logoSpark" fill="#ffdc3f" stroke="var(--ink)" stroke-width="4">
+              <use href="#twinkle" transform="translate(30 39) scale(.86)"/>
+              <use href="#twinkle" transform="translate(511 240) scale(.94)"/>
+            </g>
+          </svg>
+        </h1>
       </div>
-      <div class="rules">그림에 장난을 쳐서 <span><b>내가 찍은 답</b>을</span> 정답으로 만드시오.</div>
-      <div class="coverActions"><button id="start" class="solid">시험 시작 <span>→</span></button><button id="practice">자유 실험</button></div>
-      <div class="coverFoot">
-        <button class="quiet" id="instructions">응시 요령</button>
-        <button id="coverCode" class="quiet">받은 문제</button>
-        <button id="openSupplement" class="quiet" aria-haspopup="dialog">별책 부록</button>
-        <button class="quiet" id="audio">소리 켜짐</button>
+      <p class="catchline">그림을 바꿔서 <b>내가 찍은 답</b>을 정답으로!</p>
+      <div class="titleActions">
+        <button id="start" class="solid"><i data-icon="play"></i><span>시험 시작</span><small hidden></small><i data-icon="go"></i></button>
+        <button id="practice"><i data-icon="lab"></i>자유 실험</button>
+        <button id="openSupplement" aria-haspopup="dialog"><i data-icon="pages"></i>별책 부록</button>
+      </div>
+      <div class="titleUtilities">
+        <button id="instructions" aria-haspopup="dialog"><i data-icon="help"></i>응시 요령</button>
+        <button id="coverCode" aria-haspopup="dialog"><i data-icon="envelope"></i>받은 문제</button>
+        <button id="audio" aria-label="소리" aria-pressed="true"><i data-icon="speaker"></i><span>소리 켜짐</span></button>
       </div>
     </div>
   </section>
@@ -42,22 +73,36 @@
       <button id="mapTalk">
         <span class="deskPortrait" aria-hidden="true"><i class="actor"></i></span>
         <span class="deskWords"><b>옆자리 한정석</b><span id="deskQuote"></span></span>
-        <span id="deskAction">말 걸기</span>
+        <span class="talkAction"><i data-icon="chat"></i><span id="deskAction">말 걸기</span></span>
       </button>
       <div id="roads" role="group" aria-label="자유롭게 고르는 열 문제"></div>
       <p id="mapHint" role="status"></p>
       <div class="mapFoot">
         <span><i>○</i> 공동 정답　<i>◎</i> 내 승리</span>
         <button id="myPapers" class="quiet" aria-haspopup="dialog" hidden>지난 풀이</button>
-        <button id="mapLab" class="quiet">자유 실험 →</button>
+        <button id="mapLab" class="quiet"><i data-icon="lab"></i>자유 실험</button>
       </div>
     </div>
   </section>
   <section id="workbench" class="scene" hidden>
     <div class="sheet">
-      <div class="stem"><button id="qn" title="다른 문제 고르기" aria-label="문항 선택"></button><div id="problem"></div></div>
+      <div class="stem">
+        <div class="roundTask">
+          <button id="qn" title="다른 문제 고르기" aria-label="문항 선택"></button>
+          <button id="readProblem" aria-haspopup="dialog" aria-controls="examText">
+            <span id="objective"></span>
+            <span id="givens"></span>
+            <span class="readTab"><i data-icon="pages"></i>지문</span>
+          </button>
+        </div>
+        <div id="rival">
+          <span class="rivalPortrait" aria-hidden="true"><i class="actor"></i></span>
+          <span class="rivalLines" role="status" aria-atomic="true"><b id="rivalName">한정석</b><span id="asideLine"></span></span>
+          <button id="faceReply" aria-label="정석이 반응 보기" hidden></button>
+        </div>
+      </div>
       <div id="labHead" hidden>
-        <div><h2>자유 실험</h2><span id="labData"></span></div>
+        <div><button id="labExit" title="표지로" aria-label="표지로" data-icon="back"></button><h2>자유 실험</h2><span id="labData"></span></div>
         <div class="labActions">
         <button id="partsBook" aria-haspopup="dialog"><i data-icon="list"></i><span>조립 목록</span></button>
         <label id="watch" hidden title="도판에서 공이나 연결 부품을 눌러도 관찰할 수 있습니다">관찰 <select id="watchBall" aria-label="관찰할 물체나 연결 부품"></select></label>
@@ -77,6 +122,13 @@
           <button id="coordinateNote" title="좌표로 이동 및 배치 (L)" hidden></button>
           <div id="tracking" hidden><span>추적 중계</span><output id="altitude"></output></div>
           <div id="floatNote" hidden></div>
+          <div id="earnedMark" aria-hidden="true" hidden>
+            <svg viewBox="0 0 228 106" preserveAspectRatio="none">
+              <path d="M179 12C102 -8 6 18 6 53C6 86 62 101 126 97C173 94 228 67 219 40C210 14 141 4 79 8"/>
+              <path d="M203 23C157 1 39 6 16 49C-2 83 84 107 156 89C224 70 227 34 204 19"/>
+            </svg>
+            <span></span>
+          </div>
           <div id="notice" role="status" hidden></div>
         </div>
         <div id="liveHead" hidden><b id="meter"></b><span id="reading"></span></div>
@@ -110,6 +162,7 @@
           </div>
         </div>
         <div id="context">
+          <div id="playHint"><i data-icon="edit"></i><span></span></div>
           <div id="labQuick" hidden>
             <span id="firstHint"></span>
             <button type="button" id="emptyPaper"><i data-icon="plus"></i>빈 도판</button>
@@ -150,7 +203,7 @@
       <div id="answerLine">
          <div id="choices" role="group" aria-label="정답 선택"></div>
          <button id="handwrite" aria-haspopup="dialog">직접 쓰기</button>
-         <button class="solid" id="submit">먼저 실험</button>
+         <button class="solid" id="submit">연습하기</button>
       </div>
       <div id="labLine" hidden>
         <button id="labShelf" title="예제와 보관함" aria-haspopup="dialog"><i data-icon="folder"></i>예제·보관함</button>
@@ -195,17 +248,15 @@
         <span class="portrait"><span class="actor" role="img" aria-label="옆자리 친구 한정석" data-mood="normal"></span>
           <svg id="accents" aria-hidden="true" viewBox="0 0 512 512"></svg>
         </span>
+        <img id="lastPhoto" src="/*FAREWELL*/" alt="" draggable="false">
         <span class="balloon">
-          <svg aria-hidden="true" viewBox="0 0 390 240" preserveAspectRatio="none">
-            <path class="across" d="M340 143Q352 159 386 172Q365 173 329 167C307 211 231 231 170 232C62 232 6 183 6 118C6 49 72 7 182 7C286 7 349 46 349 114Q349 132 340 143Z" vector-effect="non-scaling-stroke"/>
-            <path class="down" d="M254 197Q257 214 282 236Q245 223 224 201C79 213 6 173 7 104C8 43 79 8 194 8C299 8 382 40 382 103C382 155 339 184 254 197Z" vector-effect="non-scaling-stroke"/>
-          </svg>
+          <b class="speaker" aria-hidden="true">한정석</b>
           <span id="speech" aria-live="polite"></span>
         </span>
       </button>
       <div class="belowComic">
         <div id="advance">
-          <span>옆자리 한정석</span>
+          <span></span>
           <button id="continueLine" class="quiet">계속 <i data-icon="play"></i></button>
           <button id="skipLines" class="quiet">채점표</button>
         </div>
@@ -217,11 +268,16 @@
               <span id="verdict"></span><small><i data-icon="camera"></i>한 컷 저장</small>
             </button>
           </div>
+          <button id="termNote" hidden aria-haspopup="dialog">
+            <strong>열 문제 완주!</strong><span></span>
+            <small><i data-icon="camera"></i>기념사진 저장</small>
+          </button>
           <div class="nextActions" hidden>
             <button id="replay"><i data-icon="replay"></i>다시 보기</button>
             <button id="atMoment" hidden></button>
+            <button id="next"></button>
             <button id="retry">다시 풀기</button>
-            <button id="next" class="solid"></button>
+            <button id="nextRound" hidden></button>
           </div>
         </div>
       </div>
@@ -508,6 +564,12 @@
     <button class="solid" type="submit">적용</button>
   </form>
 </dialog>
+<dialog id="examText" class="exerciseDialog" aria-labelledby="printTitle">
+  <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
+  <h2 id="printTitle"></h2>
+  <div id="problem"></div>
+  <form method="dialog" class="returnToDesk"><button class="solid" autofocus>그림으로 돌아가기</button></form>
+</dialog>
 <dialog id="writeAnswer" class="exerciseDialog" aria-labelledby="writeTitle">
   <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
   <h2 id="writeTitle">내 답 쓰기</h2>
@@ -524,16 +586,24 @@
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2 id="extraTitle">별책 부록</h2>
   <div class="extraRow">
-    <button id="puzzleStart"><b>조건 퍼즐</b><span>정해진 도구로 정석이와 내기하기</span></button>
+    <button id="puzzleStart"><i data-icon="pages"></i><b>조건 퍼즐</b><span>정해진 도구로 정석이와 내기하기</span></button>
     <button id="openBook">문항표</button>
   </div>
-  <button id="extraPhotos"><b>방과 후 사진부</b><span>실험 사진에 숨은 단서 찾기</span></button>
-  <button id="extraAuthor"><b>11번 출제</b><span>친구에게 낼 문제와 세로 영상 만들기</span></button>
+  <button id="extraPhotos"><i data-icon="camera"></i><b>방과 후 사진부</b><span>실험 사진에 숨은 단서 찾기</span></button>
+  <button id="extraAuthor"><i data-icon="edit"></i><b>11번 출제</b><span>친구에게 낼 문제와 세로 영상 만들기</span></button>
 </dialog>
 <dialog id="help">
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2>응시 요령</h2>
-  <p id="rulesExam"><b>시험 시작</b>에서 아무 문제나 고르세요. 보기에 표시하거나, 답을 직접 쓰거나, 먼저 실험해도 됩니다. 시험지 위에 원하는 장치를 그리고 재생 도중에도 바꿔 보세요. 정석이는 지문대로 풉니다. 실측값에 더 가까운 쪽이 이기고, 둘 다 맞혀도 통과입니다.<br><br>실험이 끝나면 <b>정석이 반응 보기</b>를 눌러 보세요. 대답은 채점에 영향을 주지 않아요. 문제 번호를 누르면 다른 문제를 고를 수 있습니다. 정해진 도구로 푸는 조건 퍼즐과 사진부, 11번 출제는 <b>별책 부록</b>에 있습니다.</p>
+  <div id="rulesExam">
+    <p><b>정석이는 지문대로, 나는 내 마음대로!</b></p>
+    <ol>
+      <li>아무 문제나 골라 답을 찍으세요. 직접 써도 돼요. 빈칸으로 시작하면 연습입니다.</li>
+      <li>공을 끌어 튕기거나 도구로 그림을 바꿔 보세요. 실험 도중에 멈추고 고쳐도 돼요.</li>
+      <li>실측값에 더 가까운 사람이 이깁니다. 정석이랑 같이 맞혀도 통과예요.</li>
+    </ol>
+    <p>실험이 끝나면 <b>정석이 반응</b>에서 대답을 골라 보세요. 점수는 그대로예요. 문제 번호를 누르면 <b>문항 선택</b>으로 돌아갑니다.</p>
+  </div>
   <div id="rulesLab" hidden>
     <p><b>빈 도판</b>에서 시작하거나 <b>예제·보관함 → 연결 실험실</b>을 열어 보세요. <b>옆에 추가</b>를 켜고 다른 예제를 고르면 두 장치를 함께 쓸 수 있습니다. 겹친 부품은 <b>조립 목록</b>에서 찾으세요.</p>
     <p><b>도구함 → 진자봉</b>으로 빈 곳 두 점을 이으면 끝에 추가 달립니다. <b>연속</b>을 켜면 그 추에서 다음 진자를 바로 이어 그릴 수 있습니다.</p>

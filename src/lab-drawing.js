@@ -36,6 +36,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     const node = i === 0 ? plate : plate.cloneNode(true);
     if (i) {
       node.id = 'marble' + b.id;
+      Printing.tint(node, i);
       plate.after(node);
       const f = find('fieldForce').cloneNode(true);
       f.id = 'fieldForce' + i;
@@ -44,6 +45,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       if (i > 1) {
         const other = path.cloneNode(false);
         other.id = 'trail' + i;
+        other.setAttribute('stroke', Printing.trail(i));
         other.setAttribute('stroke-dasharray', i % 2 ? '3 3' : '6 3 1 3');
         path.after(other);
       }

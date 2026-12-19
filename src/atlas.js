@@ -106,8 +106,9 @@ const Atlas = (() => {
     const button = document.createElement('button');
     button.className = 'questionNode';
     button.dataset.question = no;
-    button.innerHTML = `<svg class="sketch" viewBox="0 0 160 94" aria-hidden="true">${sketches[i]}</svg>
-       <span class="itemTitle"><b>${no}.${grade}</b> ${title}</span>`;
+    button.innerHTML = `<b class="folioNumber">${String(no).padStart(2, '0')}${grade}</b>
+      <svg class="sketch" viewBox="0 0 160 94" aria-hidden="true">${sketches[i]}</svg>
+      <span class="itemTitle">${title}</span>`;
     button.onclick = () => pick(no);
     button.onmouseenter = button.onfocus = () => explain(no);
     button.onmouseleave = button.onblur = () => explain();
@@ -118,8 +119,19 @@ const Atlas = (() => {
     if (n && drafts.has(n)) hint.textContent = n + '번을 풀던 곳에서 이어갑니다.';
     else if (n) hint.textContent = n + '번　' + (list[n - 1].measure || (n === 6 ? '두 번째 착지점' :
       n === 7 ? '첫 착지까지 걸린 시간' : '첫 착지점'));
-    else hint.textContent = '정석이는 지문대로 풀어요. 내 답이 실측값에 더 가까우면 이겨요.';
+    else hint.textContent = '그림을 바꿔서 정석이보다 실측값에 가까운 답을 만들자!';
   }
+  function jacket() {
+    const passed = Routes.completed(scores);
+    const again = passed || drafts.size || Object.keys(scores).length;
+    $('#start span').textContent = again ? '시험지 열기' : '시험 시작';
+    $('#start small').hidden = !again;
+    $('#start small').textContent = passed + ' / 10';
+    const quote = $('#shout');
+    if (passed === list.length) quote.innerHTML = '야, 종 쳤다!<br>잠깐만 기다려 봐.';
+    else if (again) quote.innerHTML = '오늘은 또 무슨<br>그림을 그리려고?';
+  }
+  jacket();
   function keepDraft() {
     if (run.sim?.done || review(run)) return;
     if (
@@ -133,6 +145,7 @@ const Atlas = (() => {
     )
       drafts.set(level.no, { run, answer: mine });
     else drafts.delete(level.no);
+    jacket();
   }
   function show() {
     Workspace.leave();
@@ -152,6 +165,12 @@ const Atlas = (() => {
     });
     explain();
     last = 0;
+  }
+  // Continue in paper order, wrapping around any questions skipped
+  // earlier. This suggestion never changes the choices on the map.
+  function nextOpen(no) {
+    const unmarked = list.filter(q => !Routes.passed(scores, q.no));
+    return (unmarked.find(q => q.no > no) ?? unmarked[0])?.no;
   }
   function pick(n, draft = drafts.get(n)) {
     if (!Routes.open(scores, n)) return;
@@ -179,6 +198,7 @@ const Atlas = (() => {
     lastMarked.set(no, scene.record);
     last = no;
     Routes.record(scores, no, grade.winner);
+    jacket();
     try {
       localStorage.setItem(key, JSON.stringify(scores));
     } catch {}
@@ -212,7 +232,8 @@ const Atlas = (() => {
   $('#mapLab').onclick = () => Lab.open();
   $('#toMap').onclick = $('#qn').onclick = show;
   return {
-    show, mark, review, pick, keepDraft,
+    show, mark, review, pick, keepDraft, nextOpen,
+    marks: () => list.map(q => scores[q.no]),
     // Rehearsing in between two answers shouldn't make him forget the
     // first answer. Only this small record survives paper-list eviction.
     previous: (n) => lastMarked.get(n),

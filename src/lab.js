@@ -19,12 +19,12 @@ const Lab = (() => {
     spring: '<path d="M3 16h7c-7-14 10-14 4 0s11 14 5 0 11-14 5 0 11 14 5 0 11-14 5 0 11 14 5 0h6"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
     damper: '<path d="M3 16h12m17-9H15v18h17m-10-15v12m0-6h23"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
     strut: '<path d="M4 2h16M12 2v5l13 11 14 8" stroke-width="2.5"/><circle cx="12" cy="7" r="3" fill="white"/><circle cx="25" cy="18" r="4" fill="white"/><circle cx="39" cy="26" r="5" fill="currentColor"/>',
-    gear: '<path fill="#ddd" d="M21 0h6l.5 4.5L31 6l4-2 4 4-2.5 4 1 3 4 1v5l-5 1-1.5 3 1.5 3-4 3-4-3-3.5 1-1 3h-5l-1-4-3-2-4 1-3-4 3-4-1-3-4-1v-5l5-1 2-3-1-3 5-2 2 3 2-.5Z"/><circle cx="24" cy="16" r="7" fill="white"/><circle cx="24" cy="16" r="2"/>',
-    ball: `<g stroke="none" transform="translate(17 16)">${Plate.sphere(10, 6)}</g><path d="M31 5h12m-6-6v12" stroke-width="2.5"/>`,
-    rope: `<path d="M6 6Q14 31 26 25Q36 20 43 5M8 6Q15 28 25 23Q35 18 41 5"/><path d="m8 9 4-2m0 9 4-3m0 8 4-3m1 8 1-4m6 3 -2-4m8-1 -3-3m7-3 -3-2m7-4 -3-3"/><circle cx="6" cy="5" r="3"/><circle cx="42" cy="5" r="3"/>`,
-    rod: `<path d="M6 22 41 5l2 5L8 27Z" fill="#dadada"/><circle cx="7" cy="24" r="5" fill="white"/><circle cx="42" cy="7" r="5" fill="white"/><circle cx="7" cy="24" r="1.4" fill="#222"/><circle cx="42" cy="7" r="1.4" fill="#222"/>`,
-    pin: `<path d="M8 23H40M16 23l4-12h8l4 12M9 28l5-5m1 5 5-5m1 5 5-5m1 5 5-5m1 5 5-5"/><circle cx="24" cy="10" r="7" fill="white"/><circle cx="24" cy="10" r="2.7" fill="#222"/>`,
-    pulley: `<path d="M14 24V12a10 10 0 0 1 20 0v9M24 4v16m-8-8h16m-14-6 12 12M18 18 30 6"/><circle cx="24" cy="12" r="8"/><circle cx="24" cy="12" r="2" fill="#222"/><circle cx="14" cy="26" r="3.6" fill="#ccc"/><circle cx="34" cy="22" r="3.6" fill="#ccc"/>`,
+    gear: '<path fill="#8fd8fb" d="M21 0h6l.5 4.5L31 6l4-2 4 4-2.5 4 1 3 4 1v5l-5 1-1.5 3 1.5 3-4 3-4-3-3.5 1-1 3h-5l-1-4-3-2-4 1-3-4 3-4-1-3-4-1v-5l5-1 2-3-1-3 5-2 2 3 2-.5Z"/><circle cx="24" cy="16" r="7" fill="white"/><circle cx="24" cy="16" r="2"/>',
+    ball: `<circle cx="17" cy="16" r="10" fill="#f9573b"/><circle cx="14" cy="12" r="3.1" fill="white" stroke="none"/><path d="M31 5h12m-6-6v12" stroke-width="2.5"/>`,
+    rope: `<path d="M6 6Q14 31 26 25Q36 20 43 5M8 6Q15 28 25 23Q35 18 41 5"/><path d="m8 9 4-2m0 9 4-3m0 8 4-3m1 8 1-4m6 3 -2-4m8-1 -3-3m7-3 -3-2m7-4 -3-3"/><circle cx="6" cy="5" r="3" fill="#84e7b0"/><circle cx="42" cy="5" r="3" fill="#84e7b0"/>`,
+    rod: `<path d="M6 22 41 5l2 5L8 27Z" fill="#6bc9f2"/><circle cx="7" cy="24" r="5" fill="white"/><circle cx="42" cy="7" r="5" fill="white"/><circle cx="7" cy="24" r="1.4" fill="#222"/><circle cx="42" cy="7" r="1.4" fill="#222"/>`,
+    pin: `<path d="M8 23H40M16 23l4-12h8l4 12M9 28l5-5m1 5 5-5m1 5 5-5m1 5 5-5m1 5 5-5"/><circle cx="24" cy="10" r="7" fill="#ffc970"/><circle cx="24" cy="10" r="2.7" fill="#222"/>`,
+    pulley: `<path d="M14 24V12a10 10 0 0 1 20 0v9M24 4v16m-8-8h16m-14-6 12 12M18 18 30 6"/><circle cx="24" cy="12" r="8"/><circle cx="24" cy="12" r="2" fill="#222"/><circle cx="14" cy="26" r="3.6" fill="#ff6f52"/><circle cx="34" cy="22" r="3.6" fill="#72c5ef"/>`,
   };
   const names = { ball: '공', rod: '막대', pin: '회전축', motor: '모터', pulley: '도르래', rope: '실',
     ...Couplings.names, gear: '기어',
@@ -63,17 +63,35 @@ const Lab = (() => {
     const x = round(p.x), y = round(p.y), globe = Orbit.system(l, Physics.radius);
     return { x, y: globe ? Orbit.outsideY(globe, x, y) : l.plan ? y : Math.max(-Physics.radius, y) };
   }
+  // Keep the independent experiment at this desk across visits to the
+  // exam. Copies opened from a puzzle have their own return link and
+  // must not replace the player's build.
+  let desk, draft;
+  function park() {
+    if (level !== desk) return;
+    draft = run;
+    for (const button of [$('#practice'), $('#mapLab')]) {
+      button.title = '이 탭에서 하던 자유 실험 이어서 하기';
+      button.setAttribute('aria-label', '자유 실험 이어서 하기');
+    }
+  }
   function open(example) {
+    const fromMap = phase === 'atlas';
+    const resume = !example && draft;
     index = -1;
-    level = example?.level ?? A.terrestrial();
+    level = example?.level ?? resume?.level ?? A.terrestrial();
+    desk = level;
+    draft = null;
     mine = null;
-    const experiment = new Experiment(level);
+    const experiment = resume || new Experiment(level);
     if (example) {
       experiment.world = example.world;
       experiment.nextId = example.nextId;
     }
     edit(experiment);
-    if (!example) tone(455, 0.08);
+    if (resume?.sim) film(false);
+    else if (!example) tone(455, 0.08);
+    if (fromMap) Workspace.returnLink('문항 선택으로', Atlas.show);
   }
   function linkedExample() {
     if (phase !== 'cover' || !location.hash.startsWith('#lab=')) return;
@@ -1547,6 +1565,7 @@ const Lab = (() => {
   }
   return {
     open,
+    park,
     copyExam,
     templates,
     readout,

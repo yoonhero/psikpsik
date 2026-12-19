@@ -78,6 +78,7 @@ const Editor = (() => {
       tip,
       stamping: !!clipboard,
     });
+    if (!level.free && !run.sim) Contest.plan(k);
     svg.dataset.mode = clipboard ? 'copy' : armed || 'pointer';
     $('#toolbox').classList.toggle('active', !!armed);
     const hand = $('#tray [data-tool=hand]');
@@ -1203,7 +1204,10 @@ const Editor = (() => {
         return;
       }
     }
-    const touched = run.bodyAt(p, Math.max(0.52, 14 / Plate.ppm));
+    // Enlarge the touch target without changing the collision radius or
+    // stealing input from neighbouring parts in the assembly editor.
+    const reach = !level.free && e.pointerType === 'touch' ? 22 : 14;
+    const touched = run.bodyAt(p, Math.max(0.52, reach / Plate.ppm));
     if (armed === 'kick' || (!armed && !entry && touched)) {
       if (run.kick) {
         if (!armed && level.free && run.sim) {

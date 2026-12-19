@@ -5,6 +5,7 @@ const Desk = (() => {
   const shown = new WeakMap();
   let last, keepsake, firstReply, afterBell = false;
   let scene, lines, beat, typing, answer;
+  const nextRound = $('#nextRound'), note = $('#termNote');
   const say = $('#say'), replies = $('#replies'), jump = $('#atMoment');
   try {
     const memory = JSON.parse(localStorage.getItem(memoryKey));
@@ -85,10 +86,28 @@ const Desk = (() => {
     $('#endline').hidden = $('.nextActions').hidden = true;
     $('#advance').hidden = false;
     $('#skipLines').textContent = exam ? '채점표' : '문항 선택';
-    $('#advance span').textContent = part.ending ? '종례 후 · 한정석' : '옆자리 한정석';
+    $('#advance span').textContent = part.ending ? '종례 후' : exam ? level.no + '번 · ' + level.title : '쉬는 시간';
     $('#marksheet').hidden = $('#replay').hidden = $('#retry').hidden = !exam;
     $('#retry').textContent = mine === null ? '답 고르기' : '다시 풀기';
-    $('#next').textContent = '문항 선택 →';
+    $('#next').textContent = '문항 선택';
+    const won = exam && $('#verdict').dataset.win === 'true';
+    $('#next').classList.toggle('primary', !exam);
+    $('#retry').classList.toggle('primary', exam && !won);
+    nextRound.hidden = !won;
+    if (won) {
+      const n = Atlas.nextOpen(level.no);
+      nextRound.textContent = n ? n + '번 풀기 →' : '종례 보러 가기 →';
+    }
+    note.hidden = !part.ending;
+    if (part.ending) {
+      const wins = Atlas.marks().filter(mark => mark === 'me').length;
+      $('#termNote span').textContent = '내 승리 ' + wins + '　공동 정답 ' + (questions.length - wins);
+      // A bell made of pairs of slowly decaying partials.
+      [784, 622, 698, 523].forEach((hz, i) => {
+        tone(hz, .83, i * .28, .046);
+        tone(hz * 2.015, .49, i * .28, .013);
+      });
+    }
     jump.hidden = !part.moment;
     if (part.moment) {
       jump.textContent = part.moment.label;
@@ -197,11 +216,21 @@ const Desk = (() => {
     say.focus({ preventScroll: true });
   };
   $('#continueLine').onclick = say.onclick = advance;
+  note.onclick = () => {
+    if (typing) completeLine();
+    Cut.yearbook(Atlas.marks(), lines, answer);
+  };
   $('#saveCut').onclick = () => {
     if (typing) completeLine();
     Cut.open(run, lines, answer);
   };
   $('#next').onclick = back;
+  nextRound.onclick = () => {
+    clearTimeout(typing);
+    const n = Atlas.nextOpen(level.no);
+    if (n) Atlas.pick(n);
+    else begin(Classmate.chat(last, questions.length, keepsake, firstReply));
+  };
   $('#retry').onclick = () => {
     clearTimeout(typing);
     tone(400);
