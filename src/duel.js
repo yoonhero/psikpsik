@@ -243,7 +243,7 @@ const Duel = (() => {
     readControls();
     if (key === 'when' || cueActive) previewKick(true);
     else redraw();
-    save();
+    if (!grabbed) save();
     tone(390 + 26 * c.values.indexOf(value), 0.04, 0, 0.022);
   }
   // Scrub only up to the chosen instant, without revealing the outcome.
@@ -391,15 +391,20 @@ const Duel = (() => {
     speakInMargin(suggestion || (partial ? (bank().low ? '낮은 길은 찾았어. 높게 튀어도 12 m가 나올까?' :
       '이번엔 낮게 튀겨서 같은 곳에 보내 볼래?') : item.opening), suggestion ? 'normal' : faces[n - 1]);
   }
+  // These drawings use pointer events exclusively. Prevent a quick
+  // release from turning the next tap on the play button into a fling stop.
+  canvas.addEventListener('touchstart', (e) => {
+    if (e.cancelable && state === 'edit' && canvas.dataset.interactive === 'true') e.preventDefault();
+  }, { passive: false });
   canvas.onpointerdown = (e) => {
-    if (state !== 'edit' || !e.isPrimary || e.button !== 0 || canvas.dataset.interactive !== 'true') return;
+    if (state !== 'edit' || grabbed || !e.isPrimary || e.button !== 0 || canvas.dataset.interactive !== 'true') return;
     if (n === 3) {
       const [fx, fy] = coordinates(e), pair = pickPoint(fx, fy);
       if (!pair) return;
       drag = { key: pair[0], tap: pair[1], x: e.clientX, y: e.clientY, fx, fy };
     }
     canvas.setPointerCapture(e.pointerId);
-    grabbed = e.pointerId;
+    grabbed = { id: e.pointerId, before: { ...input } };
     move(e);
   };
   function coordinates(e) {
@@ -407,7 +412,7 @@ const Duel = (() => {
     return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height];
   }
   function move(e) {
-    if (grabbed !== e.pointerId || state !== 'edit') return;
+    if (grabbed?.id !== e.pointerId || state !== 'edit') return;
     const [fx, fy] = coordinates(e);
     if (drag) {
       drag.fx = fx;
@@ -422,20 +427,39 @@ const Duel = (() => {
     if (pair) set(...pair);
   }
   canvas.onpointermove = move;
-  canvas.onpointerup = (e) => {
-    if (!drag || grabbed !== e.pointerId || state !== 'edit') return;
-    move(e);
-    if (drag.fx < 0 || drag.fx > 1 || drag.fy < 0 || drag.fy > 1) return;
-    const pair = drag.moved ? pickPoint(drag.fx, drag.fy) : [drag.key, drag.tap];
-    set(...pair);
-  };
-  canvas.onlostpointercapture = () => {
+  // Preview the same drawing while dragging. A cancelled placement
+  // must not overwrite the student's last answer in the notebook.
+  function finishPlacement(commit) {
+    if (!grabbed) return;
+    const { before, id } = grabbed;
     grabbed = null;
-    if (!drag) return;
-    drag = null;
-    $('#howTo').textContent = editCaption;
-    redraw();
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    if (drag) {
+      drag = null;
+      $('#howTo').textContent = editCaption;
+      redraw();
+    }
+    if (Object.keys(before).every((key) => input[key] === before[key])) return;
+    if (commit) return save();
+    input = before;
+    trial = Puzzles.prepare(n, input);
+    readControls();
+    previewKick(cueActive);
+  }
+  canvas.onpointerup = (e) => {
+    if (grabbed?.id !== e.pointerId || state !== 'edit') return;
+    const [x, y] = coordinates(e);
+    const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    if (inside) {
+      move(e);
+      if (drag) set(...(drag.moved ? pickPoint(x, y) : [drag.key, drag.tap]));
+    }
+    finishPlacement(inside);
   };
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (grabbed?.id === e.pointerId) finishPlacement(false);
+  };
+  window.addEventListener('blur', () => finishPlacement(false));
   $('#resetPuzzle').onclick = () => {
     input = Puzzles.defaults(n);
     save();
@@ -747,6 +771,10 @@ const Duel = (() => {
     }
     if (phase === 'lastPage' && e.key === 'Escape') return showBook();
     if (phase !== 'duel') return;
+    if (grabbed) {
+      if (e.key === 'Escape') finishPlacement(false);
+      return;
+    }
     if (e.key === 'Escape') return showBook();
     if (e.key === '?' && state !== 'loading') return showClues();
     if (e.target.closest('button, input') || ![' ', 'Enter'].includes(e.key)) return;

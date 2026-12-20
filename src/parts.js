@@ -272,7 +272,7 @@ const Parts = (() => {
     if (!run.sim) return open();
     if (!HistoryPlot.open()) Editor.notice('이 장면에는 측정할 물체가 없습니다.');
   }
-  $('#partsBook').onclick = analyze;
+  $('#partsBook').onclick = $('#liveHead').onclick = analyze;
   $('#measureList').onclick = () => showTable(true);
   $('#measureGraph').onclick = () => {
     if (table.hidden) return;

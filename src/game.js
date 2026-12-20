@@ -183,7 +183,12 @@ function film(play = true) {
   $('#answerLine').hidden = true;
   $('#filmline').hidden = false;
   $('#seek').max = run.durationTicks;
-  $('#liveHead').hidden = false;
+  const readout = $('#liveHead');
+  readout.hidden = false;
+  readout.disabled = !level.free || !!run.inkSource;
+  readout.title = readout.disabled ? '' : '운동 분석';
+  if (readout.disabled) readout.removeAttribute('aria-controls');
+  else readout.setAttribute('aria-controls', 'historyPlot');
   $('#labLine').hidden = true;
   Workspace.tools(false);
   $('#labParams').hidden = true;

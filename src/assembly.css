@@ -361,9 +361,11 @@
 @media (max-width: 360px) {
   #labHead .labActions button { font-size: 13px; }
   #workbench .adjust i { display: none; }
-  #workbench #partBar:has(#partMotor) > b,
-  #workbench #partBar:has(#partPair) > b,
-  #workbench #inspector:has(#lineTie:not([hidden])) #selectionName { display: none; }
+  #workbench #inspector:has(#lineTie:not([hidden])) #selectionName { font-size: 12px; flex: none; }
+  #workbench #partBar:has(#partMotor),
+  #workbench #inspector:has(#motorOff:not([hidden])) { gap: 2px; }
+  #workbench #partBar:has(#partMotor) .wordButton,
+  #workbench #inspector:has(#lineTie:not([hidden])) .wordButton { padding-inline: 3px; }
   #workbench #partBar > button[data-icon], #workbench #inspector button[data-icon] { width: 32px; }
   #workbench #partBar > span { max-width: none; }
   #labQuick { font-size: 12px; }

@@ -162,7 +162,7 @@ const Editor = (() => {
     if (name === 'paint' || name === 'pads') Plate.guide({}, name === 'paint' ? 'surface' : 'floor');
   }
   function deselect() {
-    if (gesture) {
+    if (gesture || Lab.dragging) {
       cancel();
       return true;
     }
@@ -176,7 +176,10 @@ const Editor = (() => {
   }
   function changed(collection) {
     if (before) {
-      run.remember(before);
+      // A stroke is previewed in the live world. Commit its history
+      // only on release, so cancellation cannot consume an older redo.
+      if (gesture?.written) gesture.rollback ??= before;
+      else run.remember(before);
       before = null;
     }
     if (!collection || collection === 'lines') {
@@ -191,7 +194,9 @@ const Editor = (() => {
     }
   }
   function restore(back) {
-    if (gesture || !(back ? run.undo : run.redo).length) return;
+    if (gesture || Lab.dragging) return;
+    if (Lab.restorePoint(back) || Lab.hasPoints) return;
+    if (!(back ? run.undo : run.redo).length) return;
     cancelSeek();
     run.restore(back);
     before = null;
@@ -203,19 +208,21 @@ const Editor = (() => {
     else refresh();
   }
   function cancel() {
+    if (Lab.dragging) return Lab.cancelDrop();
     if (!gesture) return;
+    const rebuild = gesture.removedPart;
     gesture.releasePanel?.(false);
     if (gesture.type === 'tray') Workspace.hideTools();
-    if (gesture.written) {
-      run.restore(true);
-      run.redo.length = 0;
-      if (run.sim) pauseAtCurrent();
+    if (gesture.rollback) {
+      run.recall(gesture.rollback);
+      if (run.sim) pauseAtCurrent(true);
     }
     before = null;
-    if (level.free && !run.sim) Plate.drawMatter();
     gesture = null;
     svg.classList.remove('dragging');
     Plate.clearGuide();
+    if (rebuild) return Lab.replot();
+    if (level.free && !run.sim) Plate.drawMatter();
     refresh();
   }
   // Painted intervals are half open. A split creates a new independently editable piece.
@@ -559,8 +566,8 @@ const Editor = (() => {
     const k = key();
     if (!k) return;
     const cfg = controlsFor(k, subject());
-    v = round(Math.round(v / cfg.step) * cfg.step);
-    if (k === 'sand') v /= 100;
+    // Range inputs already snap to their step. Numeric entry is precise.
+    if (k === 'sand') v = Math.round(v) / 100;
     if (k === 'magnets') v *= Math.sign(subject().force);
     set(cfg.field, v);
   }
@@ -1037,7 +1044,20 @@ const Editor = (() => {
     changed(k);
   }
   function eraseAt(g, p, e) {
-    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-rig]');
+    const ink = document.elementFromPoint(e.clientX, e.clientY);
+    const hit = ink?.closest('[data-rig]');
+    if (level.free && !run.sim) {
+      const part = ink?.closest('[data-part]')?.dataset.part;
+      // The launch vector is a control, not the body. Erase a ball at
+      // its real position even when its SVG defers hits to an armed tool.
+      const ball = run.bodyAt(p, !hit && !part && e.pointerType === 'touch'
+        ? Math.max(Physics.radius, 10 / Plate.ppm) : Physics.radius);
+      const id = ball ?? (!ink?.closest('[data-velocity]') && part);
+      if (id) {
+        Lab.remove(id, g);
+        return;
+      }
+    }
     const k = hit?.dataset.rig;
     const entry = hit && items().find((x) => x.item.id === +hit.dataset.id);
     const coat = Objects.stripKey(k) ? k : surface('paint', p);
@@ -1215,17 +1235,23 @@ const Editor = (() => {
     return { id, entry, role };
   }
   function startDrawing(e) {
-    if (e.button > 2 || gesture) return;
+    if (e.button > 2 || gesture || Lab.dragging) return;
     Plate.camera.cancelMove();
     e.preventDefault();
+    // preventDefault also prevents native focus transfer. Space must
+    // operate on the experiment, not click the previous button again.
+    svg.focus({ preventScroll: true });
     if (HistoryPlot.active) {
-      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
       const p = raw(e);
       const { entry } = pickDevice(e.target, p, e);
       const probe = Lab.deviceId(entry?.item) ?? e.target.closest('[data-part]')?.dataset.part ??
         run.bodyAt(p, Math.max(0.52, 14 / Plate.ppm));
       svg.setPointerCapture(e.pointerId);
       gestureStart(e, 'pan', { observe: probe });
+      return;
+    }
+    if (e.button === 2 && (armed || clipboard || Lab.tool)) {
+      deselect();
       return;
     }
     if (!armed && e.button === 0 && e.target.closest('[data-kick-value]')) {
@@ -1239,7 +1265,6 @@ const Editor = (() => {
       eraseKick();
       return;
     }
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     svg.setPointerCapture(e.pointerId);
     // Mobile browsers sometimes redirect a touch to a nearby interactive SVG group.
     // For placement the user's exact coordinate wins over that enlarged tap target.
@@ -1263,18 +1288,8 @@ const Editor = (() => {
       gestureStart(e, 'kick', { editing: true, target, origin, grabOffset });
       return;
     }
-    if (level.free && !run.sim && (e.button === 2 || armed === 'erase')) {
-      const part = hit?.closest('[data-part]')?.dataset.part;
-      if (part && !Lab.tool) {
-        Lab.remove(part);
-        return;
-      }
-    }
     if (e.button === 2) {
-      if (armed || clipboard || Lab.tool) {
-        deselect();
-        return;
-      }
+      if (Lab.selected) select([]);
       const g = gestureStart(e, 'erase');
       eraseAt(g, p, e);
       return;
@@ -1417,7 +1432,10 @@ const Editor = (() => {
   function dragTo(e, commit = false) {
     const g = gesture;
     if (!g || g.pointer !== e.pointerId) return;
-    if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > 3) g.moved = true;
+    // A small finger roll while selecting must not rotate a rod or
+    // commit a placement. Short, deliberate impulse strokes stay precise.
+    const slop = e.pointerType === 'touch' && ['build', 'move', 'handle', 'pan', 'shaft', 'tray'].includes(g.type) ? 7 : 3;
+    if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > slop) g.moved = true;
     const p = raw(e);
     if (!g.moved && !commit) return;
     if (g.type === 'tray' && g.key === 'kick' && run.kick) {
@@ -1452,6 +1470,12 @@ const Editor = (() => {
       const b = g.type === 'motor' && g.moved ? straight(a, snap(p, e, 'motors'), e) : null;
       DriveEditor.draw(a, b, defaults.motors, commit, e);
       return;
+    }
+    if (commit && !g.moved && level.free && !run.sim &&
+        (g.type === 'move' || g.type === 'handle') && g.group.length === 1 &&
+        g.group[0].item.kind === 'rod' && g.role !== 'base' && g.role !== 'pin') {
+      const part = Lab.fittingAt(g.group[0].item.id, g.origin);
+      if (part) return Lab.choose(part);
     }
     if (
       commit &&
@@ -1542,6 +1566,10 @@ const Editor = (() => {
       return;
     }
     dragTo(e, true);
+    if (g.rollback) {
+      run.remember(g.rollback);
+      Inspector.history();
+    }
     if (g.type === 'tray') Workspace.hideTools();
     gesture = before = null;
     svg.classList.remove('dragging');
@@ -1675,7 +1703,8 @@ const Editor = (() => {
   }
   tray.onpointerdown = (e) => {
     const name = toolName(e);
-    if (!name || gesture || e.button !== 0) return;
+    if (!name || gesture || Lab.dragging || !e.isPrimary || e.button !== 0) return;
+    svg.focus({ preventScroll: true });
     if (Sky.visible && !(name === 'kick' && run.kick)) Sky.detail();
     e.preventDefault();
     tray.setPointerCapture(e.pointerId);
@@ -1723,8 +1752,9 @@ const Editor = (() => {
     get ids() {
       return ids;
     },
+    cancel,
     get dragging() {
-      return !!gesture;
+      return !!gesture || Lab.dragging;
     },
     get holding() {
       const g = gesture;

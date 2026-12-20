@@ -7,6 +7,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     tags = find('tags'),
     plane = find('plane');
   rigging.removeAttribute('pointer-events');
+  const touch = matchMedia('(pointer: coarse)').matches;
   const red = 'var(--red)',
     dark = '#161616',
     dashes = 'stroke-dasharray="5 5"';
@@ -96,7 +97,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     }
     // A generous grab area should follow the cord without protruding
     // into neighbouring parts at a sharp turn around a wheel.
-    art += stroke(clamp(15 * scale / Plate.ppm, 16, 58),
+    art += stroke(clamp((touch ? 26 : 15) * scale / Plate.ppm, 16, touch ? 76 : 58),
       'stroke-linejoin="round" style="stroke:transparent;pointer-events:stroke"');
     if (j.axis != null) {
       const p = Assembly.between(a, b, j.axis);
@@ -122,15 +123,23 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
     );
     const c = active ? red : dark;
     const part = `<g transform="${at(p)} rotate(${-p.angle})" data-part="${p.id}" data-velocity>
+      ${active ? `<path d="M${R + 3} 0H${len}" fill="none" stroke="transparent" stroke-width="${touch ? 24 : 14}" vector-effect="non-scaling-stroke" pointer-events="stroke"/>` : ''}
       <path d="M${R + 3} 0H${len - 4}m-10 -5 10 5-10 5" stroke="${c}" fill="none" stroke-width="1.9" stroke-linejoin="round"/>
       ${active ? handle(len, 0, 'launch') : ''}</g>`;
     const span = (R + len) * 0.5,
       vertical = Math.abs(dy) > 0.65;
-    const tx = x + dx * span + (vertical ? (dx < -0.1 ? -45 : 45) : Math.sign(dx) * Math.max(0, 60 - span));
+    // A launch label beside the mass needs enough room for the first
+    // digit, including the white halo of the mass label above it.
+    const speed = Flight.speed(p.v);
+    const textScale = Math.max(1, 0.47 * scale / Plate.ppm);
+    const half = speed.length * 5 * textScale;
+    const offset = vertical ? dx * span + (dx < -0.1 ? -1 : 1) * (half + 9)
+      : Math.sign(dx) * Math.max(Math.abs(dx) * span, 44 * textScale + half);
+    const tx = clamp(x + offset, left + half, right - half);
     const ty = y + dy * span + (vertical ? 5 : -15);
     return (
       part +
-      (p.v > 0 && len > R + 35 ? label(tx, ty, Flight.speed(p.v), 'halo ticks ' + (active ? 'red' : '')) : '')
+      (p.v > 0 && len > R + 35 ? label(tx, ty, speed, 'halo ticks ' + (active ? 'red' : '')) : '')
     );
   }
   const guides = document.createElementNS(svg.namespaceURI, 'g');

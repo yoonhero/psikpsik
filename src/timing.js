@@ -132,7 +132,7 @@ const KickTiming = (() => {
     if (!drag || e.pointerId !== drag.id || drag.released) return;
     const dx = e.clientX - drag.x,
       release = e.type === 'pointerup';
-    if (!drag.moved && Math.abs(dx) < 3) {
+    if (!drag.moved && Math.abs(dx) < (e.pointerType === 'touch' ? 7 : 3)) {
       if (release) finish();
       return;
     }
@@ -141,6 +141,7 @@ const KickTiming = (() => {
   marker.onpointerdown = (e) => {
     if (!run.kick || e.button !== 0 || Editor.dragging || drag) return;
     e.preventDefault();
+    marker.focus({ preventScroll: true });
     marker.setPointerCapture(e.pointerId);
     start(e);
   };

@@ -110,6 +110,14 @@ async function openGame({ page, click, text }) {
     await page.waitForSelector('#transport:not([aria-busy])');
     assert.match(await text('#asideLine'), line);
   }
+  // A tap or a drag on the diamond should hand precise timing to the
+  // arrow keys, even if another control had keyboard focus before it.
+  await click('#kickMark');
+  for (const [key, tick] of [['ArrowRight', 8], ['Shift+ArrowRight', 56], ['Control+z', 8], ['Control+z', 0]]) {
+    await page.keyboard.press(key);
+    await page.waitForSelector('#transport:not([aria-busy])');
+    assert.equal(await page.inputValue('#seek'), String(tick));
+  }
 }
 
 async function followPaper({ page, click, text }) {

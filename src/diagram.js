@@ -559,7 +559,7 @@ const Plate = (() => {
       `<g transform="rotate(${-s.angle})">${rig}${selected ? handle(length, 0, 'turn') : ''}</g>`,
     );
   }
-  function segment(d, selected) {
+  function segment(d, selected, support = false) {
     const a = X(d.x1),
       b = Y(d.y1),
       c = X(d.x2),
@@ -602,9 +602,10 @@ const Plate = (() => {
       const x = a + (c - a) * d.pivot,
         y = b + (e - b) * d.pivot;
       const joint = d.parent != null;
+      const px = mode === 'edit' && (selected || support) ? clamp(1 / screenScale(), 0.5, 3) : 0;
       const caption = joint ? '연결축 · 받치는 막대를 따라 이동' : '회전축 · 막대 위를 끌어 옮기기';
       art += `<g data-handle="pin" transform="translate(${x} ${y})"><title>${caption}</title>
-        <circle r="15" fill="transparent"/>${bearingRig(selected, joint)}
+        <circle r="15" fill="transparent"/>${bearingRig(selected, joint, px)}
         ${selected ? '<circle r="13" fill="none" stroke="var(--red)" stroke-width="1.45"/>' : ''}</g>`;
     }
     return art;
@@ -629,19 +630,21 @@ const Plate = (() => {
     root.querySelector('.bound')?.remove();
     const previous = new Map([...root.children].map((node) => [+node.dataset.id, node]));
     const screen = ids.size === 1 ? screenScale() : 0;
+    const drive = screen && world.motors.find((m) => ids.has(m.id));
     const order = [];
     function draw(key, render) {
       return world[key].map((item, i) => {
         const chosen = ids.has(item.id);
         const node = previous.get(item.id) || document.createElementNS(svg.namespaceURI, 'g');
         previous.delete(item.id);
-        const stamp = key + ':' + (chosen ? screen : 0) + ':' + JSON.stringify(item);
+        const support = key === 'lines' && drive?.target === item.id;
+        const stamp = key + ':' + (chosen ? screen : support ? -screen : 0) + ':' + JSON.stringify(item);
         if (node.ink !== stamp) {
           node.ink = stamp;
           node.removeAttribute('transform');
           node.dataset.rig = key;
           node.dataset.id = item.id;
-          node.innerHTML = render(item, chosen && ids.size === 1, 0);
+          node.innerHTML = render(item, chosen && ids.size === 1, key === 'lines' ? support : 0);
         }
         node.removeAttribute('opacity');
         node.toggleAttribute('data-picked', chosen);

@@ -1,9 +1,10 @@
 // Exercise the built paper by pointer and by actual touch sequences. The
 // only in-page reads are coordinate conversion, measurements and assertions.
 const assert = require('node:assert/strict');
+const { pointer } = require('./pointer.cjs');
 const near = (actual, expected, eps = 1e-6) => assert(Math.abs(actual - expected) < eps, actual + ' vs ' + expected);
 async function controls({ page, phone, click }, start = 'practice') {
-  const cdp = phone && await page.context().newCDPSession(page);
+  const pen = await pointer(page, phone);
   const build = (name) => click('[data-build="' + name + '"]');
   const screen = async (p) => {
     if (typeof p === 'string') {
@@ -25,25 +26,16 @@ async function controls({ page, phone, click }, start = 'practice') {
   const drag = async (...path) => {
     const points = await Promise.all(path.map(screen));
     let [x, y] = points[0];
-    const touch = (type) => cdp.send('Input.dispatchTouchEvent', {
-      type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
-    });
-    if (phone) await touch('touchStart');
-    else {
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-    }
+    await pen.down([x, y]);
     for (const [u, v] of points.slice(1)) {
       const [a, b] = [x, y];
       for (let i = 1; i <= 6; i++) {
         x = a + (u - a) * i / 6;
         y = b + (v - b) * i / 6;
-        if (phone) await touch('touchMove');
-        else await page.mouse.move(x, y);
+        await pen.move([x, y]);
       }
     }
-    if (phone) await touch('touchEnd');
-    else await page.mouse.up();
+    await pen.up();
   };
   const read = () => page.evaluate(() => ({
     balls: level.balls, wheels: level.wheels, pins: level.pins, links: level.links, gears: level.gears,
@@ -78,7 +70,7 @@ async function controls({ page, phone, click }, start = 'practice') {
   } else await click('#practice');
   assert.deepEqual(await page.locator('#builders [data-build]').evaluateAll((buttons) => buttons.map((b) => b.dataset.build)),
     ['ball', 'rod', 'pin', 'motor', 'pulley', 'rope']);
-  return { build, tap, drag, read, number, seek, blank, screen };
+  return { build, tap, drag, read, number, seek, blank, screen, pen };
 }
 // Using the same three parts on a printed question must not require
 // dismissing a popover, closing an inspector or changing a mode.
@@ -1807,5 +1799,276 @@ async function liveAnalysis(ctx) {
   assert.deepEqual(await read(), initial);
 }
 
-module.exports = { firstRig, objectSettings, liveAnalysis, sandAnalysis, flightAnalysis, printedAssembly, placeInEitherOrder, paperAssembly, leverExample, workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
+
+// A printed bearing can be powered, measured and adjusted in place.
+// The readout must leave the grid controls accessible while editing.
+async function printedMotor(ctx) {
+  const { page, click, text } = ctx;
+  const pen = await pointer(page, ctx.phone);
+  await click('#start');
+  await click('[data-question="4"]');
+  const center = async (selector) => {
+    const b = await page.locator(selector).boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  await pen.down(await center('[data-tool=motor]'));
+  await pen.move(await center('#diagram'));
+  await pen.up();
+  assert(await page.isVisible('#motorOff'));
+  await click('#choices button:nth-child(3)');
+  await click('#submit');
+  await click('#skip');
+  await page.waitForSelector('#skip.solid');
+  assert.equal(await text('#meter'), '2.09 rad/s');
+  const initial = await page.locator('#liveHead').boundingBox();
+  await click('[data-rig=motors]');
+  assert(await page.isVisible('#powerValue'));
+  const bounds = await page.evaluate(() => {
+    const box = (id) => document.querySelector(id).getBoundingClientRect();
+    const head = box('#liveHead'), grid = box('#grid');
+    return {
+      compact: getComputedStyle(document.querySelector('#bench')).display === 'grid',
+      x: head.x,
+      clear: !head.width || head.right <= grid.left || head.bottom <= grid.top || head.top >= grid.bottom,
+      time: box('#now').height,
+    };
+  });
+  assert(bounds.clear, 'the meter covers the grid button');
+  if (bounds.compact) near(bounds.x, initial.x, 1);
+  assert(bounds.time < 30, 'keep seconds on the same line as the value');
+  await page.fill('#powerValue', '90');
+  await page.press('#powerValue', 'Enter');
+  assert(await page.isVisible('#submit'));
+  assert.equal(await page.inputValue('#powerValue'), '90');
+  await click('#submit');
+  await click('#skip');
+  await page.waitForSelector('#skip.solid');
+  assert.equal(await text('#meter'), '1.57 rad/s');
+  // A number between two slider stops must reach the simulation unchanged.
+  await click('[data-rig=motors]');
+  await page.fill('#powerValue', '114.59');
+  await page.press('#powerValue', 'Enter');
+  await click('#motorReverse');
+  assert.equal(await page.inputValue('#powerValue'), '-114.59');
+  await click('#motorReverse');
+  assert.equal(await page.inputValue('#powerValue'), '114.59');
+  await click('#submit');
+  await click('#skip');
+  await page.waitForSelector('#skip.solid');
+  assert.equal(await text('#meter'), '2.00 rad/s');
+}
+
+// Interrupt real pointer sequences. A cancelled edit must not branch the
+// drawing history, including when a second finger takes over to zoom.
+async function interruptedEdit(ctx) {
+  const { page, click, phone } = ctx;
+  const { pen, screen, drag, read, tap } = await controls(ctx, 'blank');
+  const y = 3.57, rod = '[data-build=rod]', empty = await read();
+  const drop = await screen([1, y]);
+  await pen.down(await screen(rod));
+  await pen.move(drop);
+  await page.keyboard.press('Escape');
+  await pen.up();
+  assert.deepEqual(await read(), empty);
+  assert.equal(await page.isEnabled('#undo'), false);
+  await drag(rod, [1, y]);
+  await drag('[data-build=pin]', [0, y]);
+  const anchored = await read();
+  await click('#undo');
+  await click('#toolbox');
+  await click('[data-tool=sand]');
+  await pen.down(drop);
+  await pen.move(await screen([2, y + 1]));
+  assert.equal(await page.evaluate(() => run.world.sand.length), 1);
+  if (phone) {
+    const zoom = () => page.evaluate(() => Plate.camera.zoom);
+    const initial = await zoom();
+    const left = await screen([2, y + 1]), right = await screen([4, y]);
+    await pen.touch('touchStart', [left, right]);
+    await pen.touch('touchMove', [left, await screen([5, y])]);
+    assert(await zoom() > initial, 'two fingers take over without leaving ink');
+    await pen.touch('touchMove', [left, right]);
+    await pen.touch('touchEnd');
+    near(await zoom(), initial);
+  } else {
+    await page.keyboard.press('Escape');
+    await pen.up();
+  }
+  assert.equal(await page.evaluate(() => run.world.sand.length), 0);
+  await click('#redo');
+  assert.deepEqual(await read(), anchored);
+  const [x0, y0] = await screen([1.5, y]);
+  await pen.down([x0, y0]);
+  await pen.move([x0, y0 + (phone ? 5 : 2)]);
+  await pen.up();
+  assert.deepEqual(await read(), anchored, 'finger drift must not rotate an arm');
+  assert.equal(await page.innerText('#selectionName'), '막대');
+  assert(await page.isVisible('#selectionName'));
+  await drag('[data-build=ball]', [3, y]);
+  await drag([1.5, y], [0, y + 1.5]);
+  const vertical = await read();
+  near(vertical.bars[0].x2, 0);
+  near(vertical.balls[0].y, y + 3);
+  await click('#undo');
+  await tap(1.5, y);
+  await tap(3, y);
+  assert.equal(await page.evaluate(() => Lab.selected), 'A', 'tap the weight under an end grip');
+  await tap(1.5, y);
+  await drag([3, y], [4, y]);
+  const longer = await read();
+  near(longer.bars[0].x2, 4);
+  near(longer.balls[0].x, 4);
+  await drag('[data-build=motor]', [0, y]);
+  const [ax, ay] = await screen([0, y]), [bx, by] = await screen([1, y + 1]);
+  const base = await page.evaluate(() => 16 * Plate.ppm / Plate.scale + 8);
+  await pen.down([ax, ay + base]);
+  await pen.move([bx, by + base]);
+  await pen.up();
+  const moved = await read();
+  near(moved.bars[0].x1, longer.bars[0].x1 + 1);
+  near(moved.bars[0].y1, y + 1);
+  near(moved.balls[0].x, 5);
+  near(moved.bars[0].pivot, longer.bars[0].pivot);
+  assert.equal(moved.motors[0].target, moved.bars[0].id);
+}
+
+async function eraseAndFocus(ctx) {
+  const { page, click, phone } = ctx;
+  const { pen, screen, tap, drag, read } = await controls(ctx, 'blank');
+  const y = 3.57, ball = [1, y], fan = [5, y];
+  await drag('[data-build=ball]', ball);
+  await click('#partMore');
+  const mass = await page.isVisible('#detailMass') ? '#detailMass' : '#bodyMass';
+  await page.fill(mass, '9');
+  await page.keyboard.press('Escape');
+  assert.equal((await read()).balls[0].m, 1);
+  assert(await page.isVisible('#partDetails'));
+  await page.keyboard.press('Escape');
+  assert(!await page.isVisible('#partDetails'));
+  await click('#partMore');
+  await page.fill(mass, '3');
+  await tap(...ball);
+  assert.equal((await read()).balls[0].m, 3);
+  if (await page.isVisible('#closePart')) await click('#closePart');
+  const tool = async (name) => {
+    await click('#toolbox');
+    await click('[data-tool=' + name + ']');
+  };
+  await tool('fan');
+  if (!phone) {
+    await page.mouse.click(...await screen(ball), { button: 'right' });
+    assert.equal((await read()).balls.length, 1, 'right click cancels placement');
+    await tool('fan');
+  }
+  await tap(...fan);
+  await page.fill('#powerValue', '12.34');
+  await page.press('#powerValue', 'Enter');
+  assert.equal(await page.evaluate(() => run.world.fans[0].power), 12.34);
+  // Open the drawer without deselecting the fan first.
+  const contents = () => page.evaluate(() => [level.balls.length, run.world.fans.length, run.undo.length]);
+  const before = await contents();
+  assert.deepEqual(before.slice(0, 2), [1, 1]);
+  await tool('erase');
+  const sweep = async () => {
+    await pen.down(await screen(ball));
+    await pen.move(await screen(fan));
+    assert.deepEqual((await contents()).slice(0, 2), [0, 0]);
+  };
+  await sweep();
+  await page.keyboard.press('Escape');
+  await pen.up();
+  assert.deepEqual(await contents(), before);
+  await sweep();
+  await pen.up();
+  assert.deepEqual(await contents(), [0, 0, before[2] + 1]);
+  await click('#undo');
+  assert.deepEqual(await contents(), before);
+  await tap(...fan);
+  await page.keyboard.press('Space');
+  assert(await page.isVisible('#transport'), 'play instead of activating the last undo button');
+}
+
+async function routeHistory(ctx) {
+  const { page, click } = ctx;
+  const { build, tap, drag, read } = await controls(ctx, 'blank');
+  const y = 3.57, pulley = [4, y + 3];
+  await drag('[data-build=rod]', [1, y]);
+  await drag('[data-build=pulley]', pulley);
+  const before = await read();
+  const path = () => page.evaluate(() => [Lab.start?.rod ?? null, ...Lab.route.map((w) => w.id)]);
+  await build('rope');
+  await tap(...pulley);
+  await tap(3, y);
+  assert.deepEqual(await path(), [1, 'w1']);
+  await click('#partBack');
+  assert.deepEqual(await path(), [null, 'w1'], 'the first endpoint was chosen after the wheel');
+  await click('#redo');
+  assert.deepEqual(await path(), [1, 'w1']);
+  await page.keyboard.press('Escape');
+  await build('rope');
+  await drag(pulley, [3, y]);
+  assert.deepEqual(await path(), [1, 'w1']);
+  await page.keyboard.press('Backspace');
+  assert.deepEqual(await path(), [null, 'w1'], 'preserve the order within a single sweep');
+  await page.keyboard.press('Escape');
+  await drag('[data-build=rope]', [3, y]);
+  await tap(...pulley);
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await path(), [1]);
+  assert.deepEqual((await read()).wheels, before.wheels);
+  await click('#undo');
+  assert.deepEqual(await path(), [null]);
+  await page.keyboard.press('Control+Shift+z');
+  await click('#redo');
+  assert.deepEqual(await path(), [1, 'w1']);
+  await tap(6, y);
+  assert.deepEqual((await read()).links[0].via, [{ id: 'w1' }]);
+  await click('#undo');
+  assert.deepEqual(await read(), before, 'a completed thread is one edit');
+}
+
+async function directManipulation(ctx) {
+  const { page, click } = ctx;
+  const { drag, read, seek, screen, pen } = await controls(ctx);
+  const before = await read();
+  const camera = await screen([-6, 4]);
+  const gap = await page.evaluate(() =>
+    $('#launchArrow text').getBoundingClientRect().left - $('#tags .labTag').getBoundingClientRect().right);
+  assert(gap > 0, 'the mass must not obscure the first digit of the launch speed');
+  await drag([-4.62, 4], [-6, 5.93]);
+  const ball = (await read()).balls[0];
+  near(ball.angle, 90);
+  assert(ball.v > before.balls[0].v);
+  near(ball.x, -6);
+  near(ball.y, 4);
+  assert.deepEqual(await screen([-6, 4]), camera);
+  await click('#undo');
+  assert.deepEqual(await read(), before);
+  await click('#labPlay');
+  await click('#pause');
+  await seek(240);
+  await page.focus('#liveHead');
+  await page.keyboard.press('Space');
+  assert(await page.isVisible('#measurePlot'));
+  await page.fill('#plotNow', '0.2');
+  await page.keyboard.press('Escape');
+  const tick = () => page.evaluate(() => run.tick);
+  assert.equal(await tick(), 240);
+  assert.equal(await page.inputValue('#plotNow'), '0.5000');
+  const box = await page.locator('#measurePlot').boundingBox();
+  const pos = (ratio) => [box.x + box.width * ratio, box.y + box.height / 2];
+  await pen.down(pos(0.7));
+  await pen.move(pos(0.4));
+  await pen.up();
+  const picked = await tick();
+  assert(picked > 0 && picked < 240);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await tick(), picked + 1);
+  await page.keyboard.press('Escape');
+  assert(!await page.isVisible('#historyPlot'));
+  await click('#answer');
+  assert.deepEqual(await read(), before);
+}
+
+module.exports = { firstRig, interruptedEdit, eraseAndFocus, routeHistory, directManipulation, printedMotor, objectSettings, liveAnalysis, sandAnalysis, flightAnalysis, printedAssembly, placeInEitherOrder, paperAssembly, leverExample, workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
   precisePlacement, suspension, crankDrive, coupledLab, combineSheets, comparison, compareRuns, rollingLift };

@@ -29,6 +29,18 @@
   position: relative;
   margin: 0;
 }
+/* Only the visible readout is a target. Keep the rest of the row
+   available for manipulating the drawing. */
+#workbench.lab #liveHead:enabled {
+  z-index: 2;
+  pointer-events: auto;
+  width: fit-content;
+  min-height: 32px;
+}
+@media (min-width: 1001px), (max-height: 570px) and (orientation: landscape) {
+  #workbench.lab #bench #liveHead:enabled { margin-inline: auto; }
+}
+#liveHead:enabled:hover #meter, #liveHead:enabled:focus-visible #meter { color: var(--red); }
 #workbench.analyzing #bench :is(#tray, #utilities, #liveHead, #context) { display: none; }
 #workbench.analyzing #bench #plate {
   grid-area: 1 / 1;
@@ -225,6 +237,7 @@
 @container plotTools (max-width: 350px) {
   .plotTools :is(#plotMin, #plotMax) {
     display: grid;
+    min-width: 32px;
     justify-items: start;
     align-content: center;
     line-height: 1.12;

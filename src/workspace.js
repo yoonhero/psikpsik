@@ -501,6 +501,11 @@ const Workspace = (() => {
       return;
     }
     if (phase !== 'workbench' && phase !== 'film') return;
+    if (Editor.dragging && k === 'escape') {
+      e.preventDefault();
+      Editor.cancel();
+      return;
+    }
     if (HistoryPlot.active) {
       if (k === 'escape') {
         e.preventDefault();
@@ -564,7 +569,7 @@ const Workspace = (() => {
     if (e.repeat) return;
     if (k === 'delete' || k === 'backspace') {
       e.preventDefault();
-      if (Lab.tool && (Lab.start || Lab.route.length)) return Lab.rewind();
+      if (Lab.restorePoint(true)) return;
       Editor.command('remove');
       return;
     }
@@ -578,7 +583,7 @@ const Workspace = (() => {
     if (k === '?') openDialog('#help');
     if (phase === 'workbench' && /^[1-5]$/.test(k)) pick(+k - 1);
     if (k === ' ') {
-      if (e.target.closest('#tray,#toolRow,.paperMenu')) return;
+      if (e.target.closest('#tray,#toolRow,.paperMenu,#liveHead,#partReading')) return;
       if (phase === 'film') {
         e.preventDefault();
         togglePause();
@@ -594,6 +599,7 @@ const Workspace = (() => {
     }
   });
   window.addEventListener('blur', () => {
+    if (Editor.dragging) Editor.cancel();
     if (phase === 'film' && !paused) pauseAtCurrent();
   });
   // Orbit and ink are projected into the viewport, even when the playhead

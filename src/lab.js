@@ -15,6 +15,10 @@ const Lab = (() => {
     watched = null,
     probe = null,
     manualWatch = false;
+  // A partial connection belongs to the current tool. Keep its points in
+  // input order, even when a pulley was picked before the first endpoint.
+  let points = [];
+  const undone = [];
   const glyph = {
     spring: '<path d="M3 16h7c-7-14 10-14 4 0s11 14 5 0 11-14 5 0 11 14 5 0 11-14 5 0 11 14 5 0h6"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
     damper: '<path d="M3 16h12m17-9H15v18h17m-10-15v12m0-6h23"/><circle cx="3" cy="16" r="2"/><circle cx="45" cy="16" r="2"/>',
@@ -106,6 +110,8 @@ const Lab = (() => {
     manualWatch = false;
     $('#livePart').hidden = true;
     route = [];
+    points = [];
+    undone.length = 0;
     repeat = false;
     bar.hidden = true;
     $('#plate').classList.remove('labDraw');
@@ -167,8 +173,8 @@ const Lab = (() => {
   function tieFrom(o) {
     Editor.select([]);
     tool = 'rope';
-    if (o.kind === 'wheel') route = [Rigging.center(level, run.world, o)];
-    else if (isBall(o) || (typeof o.id === 'string' && A.isPin(o))) pending = { ...o };
+    if (o.kind === 'wheel') setPath(null, [Rigging.center(level, run.world, o)]);
+    else if (isBall(o) || (typeof o.id === 'string' && A.isPin(o))) setPath({ ...o });
     else prefer = o.id;
     panel();
     Plate.drawMatter();
@@ -180,7 +186,7 @@ const Lab = (() => {
     }
     Editor.select([]);
     tool = kind;
-    pending = { ...peg };
+    setPath({ ...peg });
     panel();
     Plate.drawMatter();
   }
@@ -220,7 +226,7 @@ const Lab = (() => {
     Plate.drawMatter(level, layout);
     Plate.note(e, issue || (hit ? Connections.label({ rod: hit.id, t: hit.t }) + '에 연결' : '이곳에 놓기'), !!issue);
   }
-  function commit(next, id, reset = false, layout = run.world) {
+  function commit(next, id, reset = false, layout = run.world, stroke) {
     Hinges.positionLoads(next, layout);
     A.freeGuides(next);
     const reason = Physics.layoutError(next, layout);
@@ -232,12 +238,17 @@ const Lab = (() => {
     }
     const adjusting = id && id === selected && $('#partMore')?.getAttribute('aria-expanded') === 'true';
     const added = typeof id === 'string' && !A.get(level, id) && A.get(next, id);
-    run.remember(run.snapshot());
+    if (stroke) {
+      // A single eraser sweep can cross both parts and devices. Keep
+      // one undo point and rebuild the original SVG on cancellation.
+      stroke.rollback ??= run.snapshot();
+      stroke.removedPart = true;
+    } else run.remember(run.snapshot());
     Object.assign(level, next);
     if (layout !== run.world) Object.assign(run.world, layout);
     Motors.prune(level, run.world);
     if (run.kick && !A.node(level, run.kick.target)) run.kick = null;
-    Editor.clearSelection();
+    if (!stroke) Editor.clearSelection();
     selected = typeof id === 'number' ? null : id;
     replot(reset);
     if (adjusting && $('#partDetails')) {
@@ -255,12 +266,11 @@ const Lab = (() => {
     if (fn(o, next) === false) return panel();
     commit(next, selected);
   }
-  function remove(id = selected) {
+  function remove(id = selected, stroke) {
     if (!id || run.sim) return false;
     const next = structuredClone(level);
     A.remove(next, id);
-    commit(next, null);
-    return true;
+    return commit(next, null, false, run.world, stroke);
   }
   function duplicate() {
     if (linkTool(get()?.kind) || ['gear', 'rod', 'pulley'].includes(get()?.kind)) return copyGroup(selected);
@@ -333,6 +343,7 @@ const Lab = (() => {
   }
   function panel() {
     const o = get();
+    Inspector.history();
     bar.hidden = !tool && !o;
     $('#plate').classList.toggle('labDraw', !!tool);
     for (const b of builders) b.setAttribute('aria-pressed', (tool === 'pair' ? 'pulley' : tool) === b.dataset.build);
@@ -550,7 +561,7 @@ const Lab = (() => {
       repeat = !repeat;
       e.currentTarget.setAttribute('aria-pressed', repeat);
     };
-    if ($('#partBack')) $('#partBack').onclick = rewind;
+    if ($('#partBack')) $('#partBack').onclick = () => restorePoint(true);
     if ($('#addMotorAxis')) $('#addMotorAxis').onclick = () => {
       const { id, t } = transfer.motor;
       Editor.clearNotice();
@@ -558,6 +569,7 @@ const Lab = (() => {
     };
     if ($('#linkKind')) $('#linkKind').onchange = (e) => {
       tool = e.target.value;
+      undone.length = 0;
       Plate.clearGuide();
       panel();
       Plate.drawMatter();
@@ -638,7 +650,9 @@ const Lab = (() => {
         }
         if (e.key === 'Escape') {
           e.preventDefault();
+          e.stopPropagation();
           panel();
+          f.blur();
         }
       };
       f.onchange = () => {
@@ -990,12 +1004,31 @@ const Lab = (() => {
     const j = A.connect(next, 'rod', a, b);
     return commit(next, j.id);
   }
-  function rewind() {
-    if (route.length) route.pop();
-    else pending = null;
+  function syncPath() {
+    pending = points.find((p) => p.kind !== 'wheel') ?? null;
+    route = points.filter((p) => p.kind === 'wheel');
+    prefer = null;
+  }
+  function setPath(start, via = [], beforeStart = 0) {
+    // Preserve earlier taps. The first endpoint can be reached partway
+    // through a single sweep, after one or more wheels.
+    const next = [...via];
+    if (start) next.splice(beforeStart, 0, start);
+    points = points.filter((p) => next.includes(p));
+    for (const p of next) if (!points.includes(p)) points.push(p);
+    undone.length = 0;
+    syncPath();
+  }
+  function restorePoint(back) {
+    if (back ? !points.length : !undone.length) return false;
+    if (back) undone.push(points.pop());
+    else points.push(undone.pop());
+    syncPath();
+    Editor.clearNotice();
     panel();
     Plate.clearGuide();
     Plate.drawMatter();
+    return true;
   }
   function guide(p, e, a = pending, via = route) {
     if (!tool) return;
@@ -1092,7 +1125,10 @@ const Lab = (() => {
         if (turn || e.timeStamp - c.time > 160) {
           if (c.q.kind === 'wheel') {
             if (!path.via.some((w) => w.id === c.q.id)) path.via.push(c.q);
-          } else path.start = c.q;
+          } else {
+            path.beforeStart = path.via.length;
+            path.start = c.q;
+          }
           path.last = c.at;
         }
         path.candidate = null;
@@ -1111,12 +1147,21 @@ const Lab = (() => {
       if (!path.via.some((w) => w.id === q.id)) path.via.push(q);
     } else if (path.start && delta(q, path.start) > 1e-5) {
       if (join(path.start, q, path.via, e)) return;
-    } else path.start = q;
-    pending = path.start;
-    route = path.via;
-    prefer = null;
+    } else if (!path.start) {
+      path.beforeStart = path.via.length;
+      path.start = q;
+    }
+    setPath(path.start, path.via, path.beforeStart);
     panel();
     Plate.drawMatter();
+  }
+  // The end grip is drawn above a mounted mass, while a pulley can
+  // sit below the bar. Taps reach the fitting, drags retain the grip.
+  function fittingAt(rod, p) {
+    const ball = level.balls.find((b) => b.mount?.rod === rod && delta(p, b) <= Physics.radius);
+    if (ball) return ball.id;
+    return Rigging.wheels(level, run.world).find((w) =>
+      w.hub?.rod === rod && delta(p, w) <= w.r)?.id;
   }
   function begin(p, e, hit) {
     const id = hit?.closest('[data-part]')?.dataset.part ?? nearest(p, e);
@@ -1135,7 +1180,7 @@ const Lab = (() => {
     }
     if (!o) return null;
     if (linkTool(o.kind)) return { action: 'knot', id, key: hit?.closest('[data-knot]')?.dataset.knot };
-    if (hit?.closest('[data-handle="launch"]')) {
+    if (hit?.closest('[data-velocity]')) {
       const gain = launchLength(o.v) / Math.max(0.25, delta(p, o));
       return { action: 'velocity', id, gain };
     }
@@ -1223,9 +1268,8 @@ const Lab = (() => {
       if ((!g.moved && !pending) || !start || end.kind === 'wheel') {
         if (!g.moved && first.kind === 'wheel' && route.some((w) => w.id === first.id))
           via.splice(via.findIndex((w) => w.id === first.id), 1);
-        route = via;
-        pending = start ?? (end.kind === 'wheel' ? null : end);
-        prefer = null;
+        if (!start && end.kind !== 'wheel') setPath(end, via, via.length);
+        else setPath(start, via);
         panel();
         Plate.drawMatter();
         return;
@@ -1235,21 +1279,25 @@ const Lab = (() => {
         const next = keep && k === 'strut' && A.node(level, get()?.b);
         again();
         if (next) {
-          pending = { ...next };
+          setPath({ ...next });
           panel();
           Plate.drawMatter();
         }
       }
       else {
-        route = via;
-        pending = start;
+        setPath(start, via);
         panel();
         Plate.drawMatter();
       }
       return;
     }
     if (!g.moved) {
-      if (commitNow) choose(id);
+      if (commitNow) {
+        // On a moving pulley the rim and the mass can share every pixel.
+        const paired = action === 'move' && id === selected &&
+          level.wheels.find((w) => w.hub === id);
+        choose(paired?.id ?? id);
+      }
       return;
     }
     const next = structuredClone(level),
@@ -1551,20 +1599,27 @@ const Lab = (() => {
   const builders = document.querySelectorAll('[data-build]');
   for (const key of ['rod', 'pin', 'motor'])
     tools.querySelector('[data-build=' + key + '] svg').outerHTML = toolArt[key];
+  // Exactly one drawer button owns the pointer. Escape, leaving the
+  // window and pointer cancellation must also invalidate its later drop.
+  let pickup;
   for (const b of builders) {
     const k = b.dataset.build;
     const drawer = b.closest('#tray');
     b.onclick = (e) => { if (e.detail === 0) { Workspace.hideTools(); arm(k); } };
     let origin;
     function cancelDrop() {
+      pickup = null;
       if (origin.activated && tool === k) Editor.select([]);
-      drawer?.classList.remove('lifting');
       origin = null;
+      Workspace.hideTools();
       Plate.clearGuide();
+      Plate.drawMatter();
     }
     b.onpointerdown = (e) => {
-      if (e.button !== 0 || !e.isPrimary) return;
+      if (e.button !== 0 || !e.isPrimary || Editor.dragging) return;
       e.preventDefault();
+      $('#diagram').focus({ preventScroll: true });
+      pickup = cancelDrop;
       Editor.clearNotice();
       origin = { x: e.clientX, y: e.clientY, pointer: e.pointerId };
       b.setPointerCapture(e.pointerId);
@@ -1585,6 +1640,7 @@ const Lab = (() => {
     };
     b.onpointerup = (e) => {
       if (origin?.pointer !== e.pointerId) return;
+      pickup = null;
       const onPaper = document.elementFromPoint(e.clientX, e.clientY)?.closest('#plate');
       Workspace.hideTools();
       if (!origin.dragged && delta(origin, { x: e.clientX, y: e.clientY }) < 6) arm(k);
@@ -1602,8 +1658,7 @@ const Lab = (() => {
           else DriveEditor.draw(p, null, toolList.motors.defaults, true, e);
         } else {
           const a = anchor(p, e);
-          if (a.kind === 'wheel') route = [a];
-          else pending = a;
+          setPath(a);
           panel();
           Plate.drawMatter();
         }
@@ -1629,8 +1684,13 @@ const Lab = (() => {
     offerMotor,
     tieFrom,
     commit,
-    rewind,
+    get dragging() { return !!pickup; },
+    cancelDrop() { pickup?.(); },
+    restorePoint,
+    get hasPoints() { return !!points.length; },
+    get redoPoint() { return !!undone.length; },
     begin,
+    fittingAt,
     change,
     guide,
     place,

@@ -90,7 +90,7 @@
           </button>
         </div>
         <div id="plate">
-          <svg id="diagram" viewBox="0 0 920 384" aria-label="물체 A의 운동 도판"></svg>
+          <svg id="diagram" tabindex="-1" viewBox="0 0 920 384" aria-label="물체 A의 운동 도판"></svg>
           <svg id="skyChart" aria-hidden="true" role="group"></svg>
           <button id="coordinateNote" title="좌표로 이동 및 배치 (L)" hidden></button>
           <div id="tracking" hidden><span>추적 중계</span><output id="altitude"></output></div>
@@ -133,7 +133,7 @@
           </div>
           <output id="plotReference" hidden></output>
         </section>
-        <div id="liveHead" hidden><b id="meter"></b><span id="reading"></span></div>
+        <button id="liveHead" type="button" hidden disabled><b id="meter"></b><span id="reading"></span></button>
         <div id="utilities">
           <div class="history">
             <button id="undo" title="실행 취소 (⌘/Ctrl Z)" aria-label="실행 취소" data-icon="undo"></button>

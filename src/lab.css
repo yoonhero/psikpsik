@@ -272,6 +272,7 @@
 }
 #coordinateNote {
   position: absolute;
+  min-height: 25px;
   bottom: 2px;
   left: 4px;
   font: 400 15px var(--serif);
@@ -559,12 +560,7 @@
   #workbench #utilities .viewActions { gap: 1px; }
   #workbench #bench #liveHead #meter.measured { font-size: 19px; }
 }
-/* Preserve the editable numbers on short screens. The full part name is
-   already on the active rod in the drawing. */
 @media (max-width: 700px) and (orientation: landscape) {
-  #partBar:has(#partMotor) b {
-    display: none;
-  }
   #workbench #partBar:has(#partMotor) .wordButton {
     padding: 4px;
     font-size: 11px;

@@ -176,8 +176,8 @@ const Inspector = (() => {
     el.style.setProperty('--fill', (100 * (v - min)) / (max - min) + '%');
   }
   function history() {
-    $('#undo').disabled = !run.undo.length;
-    $('#redo').disabled = !run.redo.length;
+    $('#undo').disabled = !Lab.hasPoints && !run.undo.length;
+    $('#redo').disabled = !Lab.redoPoint && (Lab.hasPoints || !run.redo.length);
   }
   function fields(key, o, placed) {
     const rows = [];
@@ -305,8 +305,10 @@ const Inspector = (() => {
       $('#powerName').textContent = cfg.label;
       amount.setAttribute('aria-label', cfg.label + ' 입력');
       range(power, v, cfg.min, cfg.max, cfg.step);
-      Object.assign(amount, { min: cfg.min, max: cfg.max, step: cfg.step });
-      amount.setAttribute('aria-label', cfg.label + ' 입력');
+      // Keep the slider coarse while allowing a typed value between
+      // stops. Sand coverage is expressed in whole percentage points.
+      power.setAttribute('aria-valuetext', cfg.unit ? v + ' ' + cfg.unit : v);
+      Object.assign(amount, { min: cfg.min, max: cfg.max, step: key === 'sand' ? 1 : 0.01 });
       syncInput(amount, cfg.step === 0.01 ? v.toFixed(2) : v);
       $('#powerUnit').textContent = cfg.unit || '';
     }
@@ -460,8 +462,11 @@ const Inspector = (() => {
   power.onpointerup = power.onpointercancel = power.onkeyup = power.onblur = () => Editor.endInput();
   amount.onchange = () => {
     if (amount.value !== '') {
+      // Leaving the final frame for editing refreshes the inspector.
+      // Read the user's number before that refresh restores the old spin.
+      const value = clamp(+amount.value, +amount.min, +amount.max);
       Editor.beginInput();
-      Editor.power(clamp(+amount.value, +amount.min, +amount.max));
+      Editor.power(value);
       Editor.endInput();
     }
     amount.blur();

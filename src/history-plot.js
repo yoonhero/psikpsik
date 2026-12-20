@@ -262,10 +262,15 @@ const HistoryPlot = (() => {
   svg.onpointerdown = (e) => {
     if (e.button || !e.isPrimary) return;
     if (!paused) pauseAtCurrent();
+    // A touch drag does not generate the click that usually focuses a
+    // slider. Arrow keys should continue from the frame just picked.
+    svg.focus({ preventScroll: true });
     svg.setPointerCapture(e.pointerId);
     point(e);
   };
-  svg.onpointermove = (e) => { if (svg.hasPointerCapture(e.pointerId)) point(e); };
+  svg.onpointermove = svg.onpointerup = (e) => {
+    if (svg.hasPointerCapture(e.pointerId)) point(e);
+  };
   svg.onkeydown = (e) => {
     const step = e.shiftKey ? 8 : 1;
     const [start, stop] = windowRange ?? [0, end];
@@ -299,7 +304,13 @@ const HistoryPlot = (() => {
     clock.value = run.sim.t.toFixed(4);
   };
   clock.onkeydown = (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      // Do not seek to the rounded text of a high-precision frame.
+      clock.value = run.sim.t.toFixed(4);
+      clock.blur();
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       clock.blur();
     }

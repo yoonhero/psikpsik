@@ -8,6 +8,7 @@ const { completeExam, devicesOnly } = require('./complete-exam.cjs');
 const { openPaths, allChoices } = require('./open-paths.cjs');
 const assemblies = require('./lab-assembly.cjs');
 const journeys = require('./game-ui.cjs');
+const { pointer } = require('./pointer.cjs');
 
 const html = readFileSync(join(__dirname, '../dist/index.html'));
 const assembly = process.argv.includes('--assembly');
@@ -208,6 +209,28 @@ async function playthrough({ page, width, phone, click, text }) {
   await click('#backFromQuiz');
   await click('#puzzleStart');
   assert.match(await text('#answerStrip .filled'), /2/);
+  const sheet = await page.locator('#puzzlePaper').boundingBox();
+  const pen = await pointer(page, phone);
+  const surface = () => text('[data-variable="surface"] button[aria-pressed=true]');
+  const original = await savedBook();
+  const moveGrip = async (up) => {
+    const point = (t) => [sheet.x + sheet.width / 2, sheet.y + sheet.height * t];
+    await pen.down(point(up ? 0.8 : 0.2));
+    await pen.move(point(up ? 0.2 : 0.8));
+  };
+  await moveGrip(true);
+  assert.equal(await surface(), '수평면');
+  assert.equal(await savedBook(), original, 'preview must not replace the saved answer');
+  await page.keyboard.press('Escape');
+  await pen.up();
+  assert.equal(await surface(), '지면');
+  assert.equal(await savedBook(), original);
+  await moveGrip(true);
+  await pen.up();
+  assert.equal(await surface(), '수평면');
+  await moveGrip(false);
+  await pen.up();
+  // A fast release must not swallow the very next tap on the play button.
   await grade(/도전/);
   assert.match(await text('#answerStrip .actual'), /8 m/);
   await click('#duelNext');
@@ -376,6 +399,7 @@ async function playthrough({ page, width, phone, click, text }) {
       if (scenario === allChoices) await play(browser, 360, 760, scenario);
       else await play(browser, 390, 844, scenario);
       await play(browser, 1280, 800, scenario);
+      if (scenario === assemblies.printedMotor) await play(browser, 568, 320, scenario, true);
       if (ui || assembly) {
         for (const [w, h] of [[320, 568], [844, 390], [768, 1024]]) await play(browser, w, h, scenario, true);
       }

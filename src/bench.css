@@ -68,6 +68,8 @@
 #diagram [data-handle] {
   cursor: grab;
 }
+#diagram [data-rig=lines] [data-foot] { cursor: move; }
+#diagram [data-rig=lines] [data-foot]:hover { stroke: var(--red); }
 #diagram [data-handle]:active,
 #diagram [data-rig]:active,
 #diagram.dragging {
@@ -188,13 +190,16 @@
   font: 500 14px var(--sans);
   font-variant-numeric: tabular-nums;
 }
-#bench:has(#inspector:not([hidden])) #liveHead {
-  height: auto;
-  inset: -8px 0 auto auto;
-  gap: 6px;
-}
-#bench:has(#inspector:not([hidden])) #liveHead #meter:not(.measured) {
-  font-size: 15px;
+@media (min-width: 1001px) {
+  /* Only the desktop inspector occupies the meter's usual row. */
+  #bench:has(#inspector:not([hidden])) #liveHead {
+    height: auto;
+    inset: -8px 0 auto auto;
+    gap: 6px;
+  }
+  #bench:has(#inspector:not([hidden])) #liveHead #meter:not(.measured) {
+    font-size: 15px;
+  }
 }
 #liveHead > * {
   background: rgba(255, 255, 255, 0.93);
@@ -496,8 +501,11 @@ input[type='range']::-moz-range-thumb {
   font: 400 17px var(--serif);
 }
 #powerValue {
-  width: 47px;
+  width: 5.75ch;
   min-height: 32px;
+}
+#powerValue[min^="-"] {
+  width: 6.75ch;
 }
 #toggle,
 .wordButton {
@@ -637,6 +645,7 @@ input[type='range']::-moz-range-thumb {
   justify-content: center;
 }
 #now {
+  white-space: nowrap;
   width: 65px;
   text-align: right;
   font: 400 18px var(--serif);
@@ -861,8 +870,7 @@ dialog form[method='dialog'] {
   .stem {
     font-size: 20px;
   }
-  #liveHead,
-  #bench:has(#inspector:not([hidden])) #liveHead {
+  #liveHead {
     grid-area: actions;
     align-self: center;
     justify-self: center;
@@ -927,10 +935,6 @@ dialog form[method='dialog'] {
   #menuPanel {
     top: 100%;
     right: 0;
-  }
-  #bench:has(#inspector:not([hidden])) #tray {
-    visibility: hidden;
-    pointer-events: none;
   }
   #inspector {
     justify-content: flex-start;
@@ -1005,8 +1009,7 @@ dialog form[method='dialog'] {
     height: 38px;
     width: 36px;
   }
-  #liveHead,
-  #bench:has(#inspector:not([hidden])) #liveHead {
+  #liveHead {
     flex-direction: column;
     gap: 0;
     transform: translateX(-18px);
@@ -1049,7 +1052,6 @@ dialog form[method='dialog'] {
   }
   #powerValue {
     font-size: 16px;
-    width: 40px;
   }
   #power {
     max-width: none;
@@ -1326,8 +1328,7 @@ dialog form[method='dialog'] {
     display: inline;
     margin-left: 4px;
   }
-  #workbench #liveHead,
-  #workbench #bench:has(#inspector:not([hidden])) #liveHead {
+  #workbench #bench #liveHead {
     position: absolute;
     inset: auto 0 2px;
     flex-direction: row;
@@ -1473,6 +1474,18 @@ dialog form[method='dialog'] {
   #workbench #skip {
     flex-basis: 103px;
   }
+  #workbench #transport {
+    min-width: 244px;
+  }
+  #workbench #answer {
+    gap: 3px;
+    font-size: 14px;
+  }
+  #workbench #answer span {
+    white-space: normal;
+    line-height: 1.2;
+    word-break: keep-all;
+  }
   #workbench #now {
     font-size: 14px;
   }
@@ -1599,6 +1612,9 @@ dialog form[method='dialog'] {
 #launchArrow path,
 #launchArrow text {
   pointer-events: none;
+}
+#plate:not(.labDraw) #diagram[data-mode='pointer'] #launchArrow [pointer-events=stroke] {
+  pointer-events: stroke;
 }
 #frames {
   flex: none;

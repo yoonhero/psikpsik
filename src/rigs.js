@@ -97,13 +97,18 @@ function springRig(px, scale, selected, rough) {
 
 // The support is fixed to the paper. Two rings without a foot mean
 // a joint between moving bars. The same marks are used while dragging.
-function bearingRig(hot = false, joint = false) {
+function bearingRig(hot = false, joint = false, px = 0) {
   const ink = hot ? 'var(--red)' : '#161616';
+  // When editing a bearing, leave a separate grip below the motor case.
+  // Keep the shaft and the actual point of contact exactly where they are.
+  const base = 16 + 8 * px, reach = Math.max(14, 15 * px);
+  const depth = Math.max(14, base + 12 * px - 12);
   const support = joint
     ? '<circle r="11" stroke-width="1.7"/>'
     : '<g data-foot data-handle="base"><title>받침을 끌어 막대와 함께 옮기기</title>' +
-      '<rect x="-14" y="12" width="28" height="14" fill="transparent" stroke="none"/><path d="M-9 16 -3 1H3L9 16ZM-16 16H16" stroke-width="1.6"/>' +
-      '<path d="M-15 21l4-5m2 5 4-5m2 5 4-5m2 5 4-5m2 5 4-5" stroke-width="1.1"/></g>';
+      `<rect x="-${reach}" y="12" width="${2 * reach}" height="${depth}" fill="transparent" stroke="none"/>` +
+      `<path d="M-9 ${base} -3 1H3L9 ${base}ZM-16 ${base}H16" stroke-width="1.6"/>` +
+      `<path d="M-15 ${base + 5}l4-5m2 5 4-5m2 5 4-5m2 5 4-5m2 5 4-5" stroke-width="1.1"/></g>`;
   return `<g fill="white" stroke="${ink}" stroke-linejoin="round">${support}
     <circle r="${joint ? 6.8 : 9}" stroke-width="1.8"/>
     <circle r="${joint ? 2.1 : 3}" fill="${ink}"/></g>`;
