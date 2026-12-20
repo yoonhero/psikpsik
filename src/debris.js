@@ -153,7 +153,7 @@ const Debris = (() => {
       '#tray button span,#labHead h2,#labData,#meter,#reading,#coordinateNote',
     ))
       addText(node);
-    addText($('#watch'), '관찰　' + $('#watchBall').selectedOptions[0]?.textContent);
+    addText($('#probeName'), $('#probeName').textContent);
     const rule = box($('#labHead'));
     await img.decode();
     c.scale(scale, scale);

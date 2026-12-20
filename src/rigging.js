@@ -85,6 +85,10 @@ const Rigging = (() => {
         if (!parts.has(o.id)) continue;
         const id = type ? A.fresh(scene, type) : nextId++;
         const copy = { ...o, id };
+        // A ball in an older saved drawing inherits its bounce from that
+        // sheet. Preserve it on import even when the destination differs.
+        if (type === 'ball' && source?.level.restitution != null && source.level.restitution !== l.restitution)
+          copy.restitution ??= source.level.restitution;
         ids.set(o.id, id);
         copies.push(copy);
         target.push(copy);

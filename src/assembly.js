@@ -144,6 +144,24 @@ const Assembly = (() => {
     freeGuides(l);
     return j;
   }
+  // A pin carrying just one thread can become a bob. Never tear down a
+  // shared support or repurpose a load already used by another mechanism.
+  function endThread(l, id) {
+    if (!l.pins.some((p) => p.id === id) || l.wheels?.some((w) => w.hub === id)) return;
+    const links = attached(l, id);
+    if (links.length === 1 && links[0].kind === 'rope') return links[0];
+  }
+  const freeLoad = (l, b) => !b || (!b.mount && !b.fixed && !attached(l, b.id).length &&
+    !l.wheels?.some((w) => w.hub === b.id));
+  function tieLoad(l, id, b) {
+    const j = endThread(l, id);
+    if (!j || !l.balls.includes(b) || !freeLoad(l, b)) return false;
+    const p = node(l, id);
+    Object.assign(b, { x: p.x, y: p.y });
+    j[j.a === id ? 'a' : 'b'] = b.id;
+    l.pins = l.pins.filter((q) => q !== p);
+    return true;
+  }
   function remove(l, id) {
     l.balls = l.balls.filter((b) => b.id !== id);
     l.pins = l.pins.filter((p) => p.id !== id);
@@ -222,6 +240,8 @@ const Assembly = (() => {
     if (box && (!Number.isFinite(box.x + box.y + box.width + box.height) || box.width <= 0 || box.height <= 0))
       return '자기장 영역의 위치와 크기를 확인하세요.';
     for (const b of l.balls) {
+      if (b.restitution != null && !(Number.isFinite(b.restitution) && b.restitution >= 0 && b.restitution <= 1))
+        return '공의 반발 계수는 0부터 1까지입니다.';
       if (b.charge != null && !(Math.abs(b.charge) <= 10)) return '전하량을 확인하세요.';
       const f = b.driveForce;
       if (f && (!(f.force >= 0 && f.force <= 200) || !(f.hz >= 0 && f.hz <= 50) || !Number.isFinite(f.angle + f.phase)))
@@ -284,6 +304,9 @@ const Assembly = (() => {
     get,
     isPin,
     attached,
+    endThread,
+    freeLoad,
+    tieLoad,
     ends,
     fresh,
     addBall,

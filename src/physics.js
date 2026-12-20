@@ -912,10 +912,14 @@ const Physics = (() => {
           contact.setRestitution(l.restitution);
           break;
         }
-        case 'ball':
+        case 'ball': {
+          const ball = set.fixtures.get(fixture);
           contact.setFriction(0);
-          contact.setRestitution(l.restitution);
+          // Use the less elastic material, as for two moving bars.
+          // Older papers specify a single coefficient for all balls.
+          contact.setRestitution(item.rod ? l.restitution : Math.min(item.restitution, ball.restitution));
           break;
+        }
         case 'incline': {
           const v = item.velocity();
           const mu = friction(world.paint, slope.along(item.center()), v.x * slope.c - v.y * slope.s);

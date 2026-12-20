@@ -206,6 +206,13 @@ async function paperAssembly(ctx) {
   assert.match(await text('#notice'), /회전축/);
   assert.deepEqual((await read()).bars, initial.bars);
   assert.equal((await read()).motors.length, 0);
+  await click('#addMotorAxis');
+  const together = await read();
+  assert.equal(together.motors.length, 1);
+  assert.equal(together.motors[0].target, bar.id);
+  near(together.bars[0].pivot, 0.5);
+  await click('#undo');
+  assert.deepEqual(await read(), initial);
 
   // Use the peg itself as the draggable part, including undoing its
   // consumption. A tap on the paper never needs a type picker.
@@ -268,7 +275,17 @@ async function paperAssembly(ctx) {
   const free = await sample();
   near(free.torque, 0);
   assert.ok(free.tension > 0 && free.speed > 0);
-  assert.match(await text('#reading'), /장력/);
+  const readCord = async () => {
+    assert.match(await text('#probeName'), /모터/);
+    assert.match(await text('#probeValue'), /N·m/);
+    assert.match(await text('#probeExtra'), /rad\/s/);
+    await click('#partReading');
+    await page.selectOption('#measurePart', 'j1');
+    await click('#partsBook');
+    assert.equal(await text('#probeName'), '실 1');
+  };
+  await readCord();
+  assert.match(await text('#probeValue'), /장력/);
   assert.ok(await page.locator('[data-pull]').count() > 0, 'a tension vector should be visible');
   near((await shaft()).x, 0, 1e-5);
   near((await shaft()).y, h, 1e-5);
@@ -283,7 +300,8 @@ async function paperAssembly(ctx) {
   assert.ok(driven.torque > 0 && driven.speed > free.speed);
   near(driven.tension, 0);
   assert.ok(driven.slack > 0);
-  assert.match(await text('#reading'), /느슨함/);
+  await readCord();
+  assert.match(await text('#probeValue'), /느슨함/);
   assert.equal(await page.locator('[data-pull]').count(), 0);
   near((await shaft()).x, 0, 1e-5);
   near((await shaft()).y, h, 1e-5);
@@ -311,6 +329,12 @@ async function leverExample(ctx) {
     await click('#labPlay');
     await click('#pause');
     await seek(48); // 0.10 s
+    if ((await read()).motors.length) {
+      assert.match(await text('#probeName'), /모터/);
+      await click('#partReading');
+      await page.selectOption('#measurePart', 'A');
+      await click('#partsBook');
+    }
     assert.equal(await text('#reading'), expected);
     assert.equal(await page.evaluate(() => run.at('A').vy > 0), upwards);
     // The picture includes the wrapped arc and all of the spare length.
@@ -326,8 +350,7 @@ async function leverExample(ctx) {
   await drag('[data-build=motor]', axle);
   await measure('느슨함 · 0 N', false);
   await tap(...axle);
-  await click('#detail');
-  await click('#extras [data-action=reverse]');
+  await click('#motorReverse');
   assert.equal((await read()).motors[0].spin, -120);
   await measure('장력 10.97 N', true);
   await tap(...axle);
@@ -393,7 +416,13 @@ async function assemble(ctx) {
   assert.deepEqual(rig.links[0].via, [{ id: 'w1' }]);
   await drag([3, h], [1, h]);
   near((await read()).links[0].b.t, 0.5);
+  await click('#partMore');
+  assert.equal(await page.inputValue('#linkAtB'), '50');
+  await page.fill('#linkAtB', '75');
+  await page.press('#linkAtB', 'Enter');
+  near((await read()).links[0].b.t, 0.75);
   await click('#partRoute');
+  assert.equal(await page.inputValue('#tieAtB'), '75');
   await page.fill('#tieAtB', '100');
   await page.selectOption('#tieMode', 'fixed');
   near(+await page.inputValue('#tieSlack'), 6 + Math.PI);
@@ -403,6 +432,7 @@ async function assemble(ctx) {
   await page.fill('#tieSlack', '10');
   await click('#threadForm .solid');
   near((await read()).links[0].fixedLength, 10);
+  await click('#partMore');
   await click('#partRoute');
   await page.selectOption('#tieMode', 'slack');
   await page.fill('#tieSlack', '0.1');
@@ -437,10 +467,14 @@ async function assemble(ctx) {
   await click('#labPlay');
   await click('#pause');
   await seek(220);
-  await page.selectOption('#watchBall', 'j1');
+  await click('#partsBook');
+  await page.selectOption('#measurePart', 'j1');
+  await click('#partsBook');
+  assert.equal(await text('#probeName'), '실 1');
   assert.match(await text('#meter'), /N/);
   assert(await page.locator('[data-pull]').count() >= 2);
   await click('#partsBook');
+  await click('#measureList');
   assert.match(await text('#partsIndex'), /장력 .* N/);
   assert.match(await text('#partsIndex'), /rad\/s/);
   const downloaded = page.waitForEvent('download');
@@ -517,6 +551,7 @@ async function routeAndMount(ctx) {
   await click('#partWrap');
   await tap(5, 6.57);
   assert.deepEqual(await read(), routed);
+  await click('#partMore');
   await click('#partRoute');
   await page.selectOption('#viaOrder select:first-of-type >> nth=0', '-1');
   await click('#threadForm .solid');
@@ -583,22 +618,48 @@ async function movingPulley(ctx) {
   near(data.b, -2 * data.a, 0.001);
   assert(data.a > 0.8);
   await click('#partsBook');
+  await page.selectOption('#measurePart', 'A');
   await page.selectOption('#measureQuantity', 'A_vy_m_s');
   await page.selectOption('#measureCompare', 'B_vy_m_s');
+  assert.equal(await page.locator('#measurePlot circle.line0').count(), 1);
+  assert.equal(await page.locator('#measurePlot rect.line1').count(), 1);
   const plot = page.locator('#measurePlot');
   const bounds = await plot.boundingBox();
-  const position = { x: bounds.width * (65 + 343 / 2) / 420, y: bounds.height * 0.5 };
+  const curve = await page.locator('#measurePlot .curve.line0').boundingBox();
+  const position = { x: curve.x - bounds.x + curve.width / 2, y: bounds.height * 0.5 };
   if (ctx.phone) await plot.tap({ position });
   else await plot.click({ position });
   near(await page.evaluate(() => run.tick), 240, 3);
   const first = parseFloat(await ctx.text('#plotFirst')), second = parseFloat(await ctx.text('#plotSecond'));
   near(first, data.a / 2, 0.01);
   near(second, -2 * first, 0.002);
+  await click('#measureList');
+  const cells = page.locator('#partsIndex [data-plot]');
+  assert.equal(await cells.nth(0).getAttribute('data-plot'), 'A');
+  assert.equal(await cells.nth(1).getAttribute('data-plot'), 'B');
+  assert.equal(await cells.nth(0).locator('small span:last-child').textContent(), '세로 속도 ' + await ctx.text('#plotFirst'));
+  assert.equal(await cells.nth(1).locator('small span:last-child').textContent(), '세로 속도 ' + await ctx.text('#plotSecond'));
+  await click('[data-plot=B]');
+  assert.equal(await page.inputValue('#measureQuantity'), 'B_vy_m_s');
+  assert.equal(await page.inputValue('#measureCompare'), 'A_vy_m_s');
+  near(parseFloat(await ctx.text('#plotFirst')), second);
+  await page.selectOption('#measureQuantity', 'B_y_m');
+  assert.equal(await page.inputValue('#measureCompare'), 'A_y_m');
+  await click('#plotZoom');
+  const left = await plot.getAttribute('aria-valuemin');
+  assert(+left > 0);
+  await click('#partsBook');
+  await click('#partsBook');
+  assert.equal(await page.inputValue('#measurePart'), 'B');
+  assert.equal(await page.inputValue('#measureQuantity'), 'B_y_m');
+  assert.equal(await page.inputValue('#measureCompare'), 'A_y_m');
+  assert.equal(await plot.getAttribute('aria-valuemin'), left);
+  await click('#plotZoom');
   await plot.press('Home');
   assert.equal(await page.evaluate(() => run.tick), 0);
   await plot.press('End');
   assert.equal(await page.evaluate(() => run.tick), 480);
-  await click('#partsSheet [data-icon=close]');
+  await click('#partsBook');
   await click('#answer');
   await click('#undo');
   assert.equal((await read()).wheels.length, 0);
@@ -827,7 +888,7 @@ async function precisePlacement(ctx) {
 }
 // Primary tools stay put through selection, fine edits and cancellation.
 async function workbenchFlow(ctx) {
-  const { page, click } = ctx;
+  const { page, click, text } = ctx;
   const { build, tap, drag, read, seek } = await controls(ctx);
   const rects = () => page.evaluate(() => [...document.querySelectorAll('#plate,#builders button,#toolbox,#labPlay')]
     .map((e) => {
@@ -859,8 +920,11 @@ async function workbenchFlow(ctx) {
   await stable();
   await click('#detail');
   assert.ok(await shown('#extras [data-action=copy]'));
+  assert.equal(await text('#details #powerName'), '풍속');
+  assert.equal(await page.inputValue('#details #powerValue'), '20');
   await page.keyboard.press('Escape');
   assert.ok(!await shown('#details'));
+  assert.ok(await shown('#inspector #powerValue'));
   assert.ok(await shown('#remove'));
   await click('#remove');
   await build('rod');
@@ -950,11 +1014,16 @@ async function suspension(ctx) {
   await click('#partMore');
   await page.selectOption('#bodyGuide', '90');
   assert.equal((await read()).balls[0].guide, 90);
-  await click('#partDetail');
-  await click('#bodyForces summary');
-  const applied = { drivePower: 2, driveHz: 0.5, driveAngle: 90, drivePhase: 30, charge: 1, induction: 0.75 };
-  for (const [name, value] of Object.entries(applied))
-    await page.fill('#labForm [name=' + name + ']', String(value));
+  await click('#ballPages [data-page=loads]');
+  const applied = { drivePower: 2, driveHz: 0.5, driveAngle: 90, drivePhase: 30, charge: 1 };
+  for (const [name, value] of Object.entries(applied)) {
+    await page.fill('#' + name, String(value));
+    await page.press('#' + name, 'Enter');
+  }
+  await click('#closePart');
+  await click('#labParams');
+  assert.equal(await page.locator('#labForm [name=charge], #labForm [name=m]').count(), 0);
+  await page.fill('#labForm [name=induction]', '0.75');
   await page.selectOption('#labForm [name=fieldScope]', 'box');
   for (const [name, value] of Object.entries({ fieldX: 1, fieldY: 3, fieldWidth: 3, fieldHeight: 2 }))
     await page.fill('#labForm [name=' + name + ']', String(value));
@@ -978,12 +1047,13 @@ async function suspension(ctx) {
   assert(sample.y < bob.y);
   near(sample.axial.j1.force, 32 * (sample.axial.j1.length - 2.8));
   near(sample.axial.j2.force, 1.25 * sample.axial.j2.rate);
-  await page.selectOption('#watchBall', 'j2');
   await click('#partsBook');
+  await page.selectOption('#measurePart', 'j2');
   assert.equal(await page.inputValue('#measureQuantity'), 'j2_force_N');
   await page.selectOption('#measureCompare', 'j1_force_N');
+  await page.selectOption('#measurePart', 'A');
   await page.selectOption('#measureQuantity', 'A_drive_N');
-  await click('#partsSheet [data-icon=close]');
+  await click('#partsBook');
   await click('#answer');
   await blank();
   assert(!await page.isVisible('#diagram [data-magnetic-field]'));
@@ -1057,6 +1127,9 @@ async function crankDrive(ctx) {
   const design = await read();
   assert.deepEqual(design.links[0].a, { gear: 'g2', t: 0.6, angle: 60 });
   assert.equal(design.links[0].kind, 'strut');
+  await click('#partMore');
+  assert.equal(await page.inputValue('#linkAtA'), '60');
+  assert.equal(await page.inputValue('#linkAngleA'), '60');
   await click('#partRoute');
   await page.selectOption('#tieKind', 'spring');
   await click('#threadForm .solid');
@@ -1068,28 +1141,29 @@ async function crankDrive(ctx) {
   await click('#labPlay');
   await click('#pause');
   await seek(360);
-  assert.equal(await page.inputValue('#watchBall'), 'j1');
+  assert.equal(await text('#probeName'), '진자봉 1');
   const s = await page.evaluate(() => run.sim);
   assert(Math.abs(s.gears.g1.speed) > 0.001);
   near(s.gears.g1.speed * 1.5, -s.gears.g2.speed, 0.0001);
   near(s.y, 4.57);
   assert(Math.abs(s.x - 6) > 0.001);
   await tap(2.5, 4.57);
-  assert.equal(await page.inputValue('#watchBall'), 'g2');
+  assert.equal(await text('#probeName'), '기어 2');
   assert.match(await text('#meter'), /rad\/s/);
   await tap(s.x, s.y);
-  assert.equal(await page.inputValue('#watchBall'), 'A');
+  assert.equal(await text('#probeName'), '공 A');
   const end = await page.evaluate(() => Gears.point(level, level.links[0].a, run.sim));
   await tap((s.x + end.x) / 2, (s.y + end.y) / 2);
-  assert.equal(await page.inputValue('#watchBall'), 'j1');
+  assert.equal(await text('#probeName'), '진자봉 1');
   assert.match(await text('#meter'), /N/);
   assert.equal(await page.evaluate(() => run.tick), 360);
   await click('#partsBook');
   assert.equal(await page.inputValue('#measureQuantity'), 'j1_force_N');
+  await page.selectOption('#measurePart', 'g1');
   await page.selectOption('#measureQuantity', 'g1_omega_rad_s');
   await page.selectOption('#measureCompare', 'g2_omega_rad_s');
   near(parseFloat(await text('#plotFirst')) * 1.5, -parseFloat(await text('#plotSecond')), 0.002);
-  await click('#partsSheet [data-icon=close]');
+  await click('#partsBook');
   await click('#answer');
   await click('#partsBook');
   await click('[data-pick=g1]');
@@ -1122,6 +1196,7 @@ async function coupledLab(ctx) {
   const rope = start.links.find((j) => j.kind === 'rope');
   assert(frame.cords[rope.id].tension > 0);
   await click('#partsBook');
+  await click('#measureList');
   assert(await page.locator('#partsIndex .measurement').evaluateAll((rows) =>
     rows.length > 50 && rows.every((row) => row.scrollWidth <= row.clientWidth + 1)));
   await page.fill('#partsFilter', '기어 2');
@@ -1130,14 +1205,19 @@ async function coupledLab(ctx) {
   await click('[data-plot=g2]');
   assert.equal(await page.inputValue('#measureQuantity'), 'g2_omega_rad_s');
   near(parseFloat(await text('#plotFirst')), frame.gears.g2.speed, 0.001);
+  await page.selectOption('#measureCompare', 'g1_omega_rad_s');
+  assert(await page.isVisible('#rigging [data-part=g1][data-chart=other]'));
+  near(parseFloat(await text('#plotSecond')), frame.gears.g1.speed, 0.001);
+  await click('#measureList');
   await page.fill('#partsFilter', '용수철');
   await click('[data-plot=j1]');
   assert.equal(await page.inputValue('#measureQuantity'), 'j1_force_N');
+  assert.equal(await page.locator('#rigging [data-chart=other]').count(), 0);
   await page.press('#measurePlot', 'Home');
   await page.press('#measurePlot', 'End');
   near(parseFloat(await text('#plotFirst')), frame.axial.j1.force, 0.001);
   assert(!await page.isVisible('[data-plot=g2]'));
-  await click('#partsSheet [data-icon=close]');
+  await click('#partsBook');
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
   await page.waitForFunction(() => {
@@ -1234,8 +1314,10 @@ async function comparison(ctx) {
   const roll = async () => {
     await click('#labPlay');
     await click('#pause');
-    await page.selectOption('#watchBall', 'AC');
     await seek(1440);
+    await click('#partsBook');
+    await page.selectOption('#measurePart', 'AC');
+    await click('#partsBook');
     const point = await page.evaluate(() => run.at('AC'));
     await click('#answer');
     return point;
@@ -1293,31 +1375,34 @@ async function compareRuns(ctx) {
   await click('[data-example="연결 실험실"]');
   const { motors } = await read();
   await trial();
+  await click('#measureList');
   await page.fill('#partsFilter', '공 AC');
   await click('[data-plot=AC]');
+  assert.equal(await page.inputValue('#measureQuantity'), 'AC_speed_m_s');
+  await page.selectOption('#measureQuantity', 'AC_y_m');
   assert.equal(await page.inputValue('#measureQuantity'), 'AC_y_m');
   const first = parseFloat(await text('#plotFirst'));
   await click('#keepReading');
   assert.match(await text('#plotReference'), /공 AC.*3\.00 s/);
-  await click('#partsSheet [data-icon=close]');
+  await click('#partsBook');
   await click('#answer');
   await click('#partsBook');
   await click('[data-pick="' + motors[0].id + '"]');
   await click('#toggle');
   assert.equal((await read()).motors[0].enabled, false);
   await trial();
-  assert.equal(await page.inputValue('#watchBall'), 'AC');
+  assert.equal(await page.inputValue('#measurePart'), 'AC');
   assert.equal(await page.inputValue('#measureCompare'), 'base');
   near(parseFloat(await text('#plotSecond')), first, 0.001);
   assert.match(await text('#plotReference'), /위치 차이 2\.51 m/);
-  assert(await page.evaluate(() => $('#partsSheet').scrollWidth <= $('#partsSheet').clientWidth + 1));
+  assert(await page.evaluate(() => $('#historyPlot').scrollWidth <= $('#historyPlot').clientWidth + 1));
   await at(3.125);
   assert.equal(await text('#plotSecond'), '—');
   assert.equal(await page.locator('[data-reference]').count(), 0);
   await at(0);
   assert.match(await text('#plotReference'), /위치 차이 0\.00 m/);
   await at(3);
-  await click('#partsSheet [data-icon=close]');
+  await click('#partsBook');
   assert.match(await text('#reading'), /위치 차이 2\.51 m/);
   assert(await page.isVisible('[data-reference=AC]'));
   await click('#partsBook');
@@ -1392,5 +1477,335 @@ async function rollingLift(ctx) {
   near(s.cords.j1.tension, 24.525, 0.005);
 }
 
-module.exports = { printedAssembly, placeInEitherOrder, paperAssembly, leverExample, workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
+// Start with an empty paper. The thread leaves the tray only once and
+// a weight is dropped after the far end has already been tied.
+async function firstRig(ctx) {
+  const { page, click, text } = ctx;
+  const { drag, read, tap, seek } = await controls(ctx, 'blank');
+  const y = 3.57, tip = [3, y], hub = [4.5, y + 3], end = [6, y];
+  await drag('[data-build=rod]', [1, y]);
+  await drag('[data-build=pin]', [0, y]);
+  await drag('[data-build=pulley]', hub);
+  await drag('[data-build=rope]', tip, hub, end);
+  const tied = await read();
+  assert.equal(tied.links.length, 1);
+  assert.equal(tied.pins.length, 1);
+  assert.deepEqual(tied.links[0].via, [{ id: 'w1' }]);
+  assert.deepEqual(tied.links[0].a, { rod: tied.bars[0].id, t: 1 });
+  assert.equal(tied.links[0].b, tied.pins[0].id);
+  assert(await page.isVisible('#partLoad'));
+  assert(await page.isVisible('#partWrap'));
+  assert(await page.evaluate(() => {
+    const name = $('#partBar > b');
+    return name.clientWidth && name.clientWidth >= name.scrollWidth - 1;
+  }));
+  await drag('[data-build=ball]', end);
+  const loaded = await read();
+  assert.equal(loaded.links[0].b, 'A');
+  assert.equal(loaded.pins.length, 0);
+  assert.equal(loaded.balls.length, 1);
+  await click('#undo');
+  assert.deepEqual(await read(), tied);
+  await click('#redo');
+  assert.deepEqual(await read(), loaded);
+  await tap(1.5, y);
+  assert.equal(await text('#selectionName'), '막대');
+  await drag('[data-build=motor]', [0, y]);
+  const powered = await read();
+  assert.equal(powered.motors[0].target, powered.bars[0].id);
+  await tap(1.5, y);
+  assert.equal(await text('#selectionName'), '막대');
+  await tap(0, y);
+  assert.equal(await text('#selectionName'), '모터');
+  // A squeezed slider must not cover the name or the direction button.
+  assert(await page.evaluate(() => {
+    const controls = ['#selectionName', '#power', '#amount', '#motorReverse', '#toggle', '#motorOff', '#detail']
+      .map((id) => $(id).getBoundingClientRect()).filter((box) => box.width);
+    return controls.every((box, i) => !i || box.left >= controls[i - 1].right - 1);
+  }));
+  await click('#motorReverse');
+  near((await read()).motors[0].spin, -powered.motors[0].spin);
+  await click('#detail');
+  assert(await page.isVisible('#details #power'));
+  assert.equal(await page.inputValue('#details #powerValue'), String(-powered.motors[0].spin));
+  await click('#closeDetail');
+  await click('#labPlay');
+  await click('#pause');
+  await seek(48);
+  const tick = () => page.evaluate(() => run.tick);
+  assert(await page.evaluate(() => run.sim.cords.j1.tension > 0 && run.at('A').vy > 0));
+  assert.equal(await page.locator('#watch, #watchBall').count(), 0);
+  await tap(...hub);
+  assert.equal(await text('#probeName'), '도르래 P1');
+  await click('#partReading');
+  assert.equal(await page.inputValue('#measurePart'), 'w1');
+  assert.equal(await page.inputValue('#measureQuantity'), 'w1_j1_tension_N');
+  near(parseFloat(await text('#plotFirst')), await page.evaluate(() => run.sim.cords.j1.tension), 0.001);
+  assert.equal(await tick(), 48);
+  const figure = await page.locator('#plate').boundingBox(), plot = await page.locator('#measurePlot').boundingBox();
+  assert(figure.width > 100 && plot.width > 190 && plot.height >= 72);
+  assert(figure.x + figure.width <= plot.x + 1 || figure.y + figure.height <= plot.y + 1);
+  assert(!await page.isVisible('#partsSheet'));
+  // A slow device may have recorded more than 0.1 s before the
+  // pause. Seeking backwards keeps those samples available to End.
+  const lastTick = await page.evaluate(() => run.end);
+  await page.press('#measurePlot', 'Home');
+  assert.equal(await tick(), 0);
+  await page.press('#measurePlot', 'End');
+  assert.equal(await tick(), lastTick);
+  const load = await page.evaluate(() => run.at('A'));
+  await tap(load.x, load.y);
+  assert.equal(await page.inputValue('#measurePart'), 'A');
+  assert.equal(await page.inputValue('#measureQuantity'), 'A_speed_m_s');
+  near(parseFloat(await text('#plotFirst')), Math.hypot(load.vx, load.vy), 0.001);
+  assert.equal(await page.locator('#measureQuantity [value^=j]').count(), 0);
+  await click('#plotMin');
+  assert.equal(await tick(), 0);
+  await click('#plotMax');
+  assert((await tick()) > 0);
+  await click('#plotZoom');
+  assert.equal(await page.getAttribute('#plotZoom', 'aria-pressed'), 'true');
+  await click('#plotZoom');
+  await tap(...hub);
+  assert.equal(await page.inputValue('#measurePart'), 'w1');
+  await click('#partsBook');
+  await click('#editProbe');
+  assert.equal(await page.inputValue('#radius'), String(powered.wheels[0].r));
+  assert.deepEqual((await read()).links, powered.links);
+}
+
+// A field exists on an empty sheet. Launch and force settings belong to
+// the tapped ball, including edits made before its force amplitude is set.
+async function objectSettings(ctx) {
+  const { page, click, text } = ctx;
+  const { drag, read, tap } = await controls(ctx, 'blank');
+  const field = async (id, value) => {
+    assert(await page.isVisible('#partBar #' + id), id);
+    await page.fill('#' + id, String(value));
+    await page.press('#' + id, 'Enter');
+    assert(await page.isVisible('#partDetails'), id);
+  };
+  await click('#labParams');
+  assert.equal(await page.locator('#labForm [name=charge], #labForm [name=m], #labForm [name=v], #labForm [name=restitution]').count(), 0);
+  await page.fill('#labForm [name=induction]', '0.6');
+  await click('#labForm .solid');
+  assert.equal(await page.evaluate(() => level.induction), 0.6);
+  assert.equal((await read()).balls.length, 0);
+  const y = 3.57;
+  await drag('[data-build=ball]', [1, y]);
+  await drag('[data-build=ball]', [5, y]);
+  const [a, b] = (await read()).balls;
+  assert.equal(b.id, 'B');
+  await click('#partMore');
+  await field(await page.isVisible('#detailMass') ? 'detailMass' : 'bodyMass', 2.5);
+  await field('partY', 4);
+  await field('bodySpeed', 2);
+  await field('bodyAngle', 35);
+  await field('ballRestitution', 0.25);
+  await click('#ballPages [data-page=loads]');
+  await field('driveHz', 1.25);
+  await field('drivePhase', 15);
+  await field('driveAngle', -45);
+  await field('drivePower', 3);
+  await field('charge', -0.4);
+  const [a1, b1] = (await read()).balls;
+  assert.deepEqual(a1, a);
+  near(b1.m, 2.5);
+  near(b1.v, 2);
+  near(b1.angle, 35);
+  near(b1.charge, -0.4);
+  near(b1.restitution, 0.25);
+  assert.deepEqual(b1.driveForce, { force: 3, hz: 1.25, angle: -45, phase: 15 });
+  await click('#ballPages [data-page=astro]');
+  assert(!await page.isVisible('#escapeLaunch'));
+  await click('#collapseCompare');
+  assert.equal(await text('#collapseObject option:checked'), '공 B');
+  assert.match(await text('#collapseMetrics'), /2\.5 kg/);
+  await click('#collapseDialog [data-icon=close]');
+  await click('#partCopy');
+  const copy = (await read()).balls[2];
+  for (const field of ['m', 'v', 'angle', 'restitution', 'charge', 'driveForce'])
+    assert.deepEqual(copy[field], b1[field], field);
+  await click('#undo');
+  assert.deepEqual((await read()).balls, [a, b1]);
+  await click('#labParams');
+  await page.fill('#labForm [name=induction]', '0');
+  await click('#labForm .solid');
+  assert.deepEqual((await read()).balls, [a, b1]);
+  await tap(a.x, a.y);
+  await click('#partMore');
+  await click('#ballPages [data-page=loads]');
+  near(+(await page.inputValue('#charge')), 0);
+  near(+(await page.inputValue('#drivePower')), 0);
+  await click('#ballPages [data-page=astro]');
+  await click('#escapeLaunch');
+  const [launched, unchanged] = (await read()).balls;
+  assert(launched.v > 11180 && launched.v < 11190);
+  near(launched.angle, 90, 0.001);
+  assert.deepEqual(unchanged, b1);
+  assert(await page.isVisible('#bodySpeed'));
+  near(+(await page.inputValue('#bodySpeed')), launched.v);
+}
+
+// Long flights use a variable time step. The graph, measurement table
+// and baseline share a scale, while the downloadable record stays in SI.
+async function sandAnalysis(ctx) {
+  const { page, click, text } = ctx;
+  const { seek } = await controls(ctx);
+  for (const [sample, metric, expected, count] of [
+    ['모래시계', 'center_y_m', 5.058, 304],
+    ['바람에 날리는 모래', 'center_x_m', 8.728, 206],
+  ]) {
+    await click('#labShelf');
+    await click('[data-example="' + sample + '"]');
+    await click('#labPlay');
+    await click('#pause');
+    await seek(480);
+    await click('#partsBook');
+    const id = await page.evaluate(() => run.world.sand[0].id);
+    const key = 'sand' + id + '_';
+    assert.equal(await page.inputValue('#measureQuantity'), key + metric);
+    near(parseFloat(await text('#plotFirst')), expected, 0.003);
+    assert(await page.isVisible('#grains [data-sand-center=s' + id + ']'));
+    await click('#measureList');
+    assert.equal(await text('[data-quantity=' + key + 'count] span'), count + ' 개');
+    const width = await text('[data-quantity=' + key + 'width_m] span');
+    await click('[data-quantity=' + key + 'width_m]');
+    assert.equal(await page.inputValue('#measureQuantity'), key + 'width_m');
+    assert.equal(await text('#plotFirst'), width);
+    assert.equal(await page.evaluate(() => run.tick), 480);
+    await click('#partsBook');
+    assert(!await page.isVisible('#partsSheet'));
+    assert(!await page.isVisible('#grains [data-sand-center]'));
+    assert.equal(await text('#probeValue'), count + '개');
+    assert(await page.evaluate(() => $('#probeExtra').scrollWidth <= $('#probeExtra').clientWidth + 1));
+    await click('#editProbe');
+    assert.equal(await text('#detailTitle'), '모래 ' + id);
+    assert.equal(await text('#details #powerName'), '밀도');
+    await page.fill('#details #powerValue', '40');
+    await page.press('#powerValue', 'Enter');
+    near(await page.evaluate(() => run.world.sand[0].strength), 0.4);
+    await click('#closeDetail');
+    assert.equal(await page.inputValue('#inspector #powerValue'), '40');
+  }
+}
+
+async function flightAnalysis(ctx) {
+  const { page, click, text } = ctx;
+  const { tap, build, read } = await controls(ctx, 'blank');
+  await build('ball');
+  await tap(1, 3.57);
+  await click('#partMore');
+  await click('#ballPages [data-page=astro]');
+  await click('#escapeLaunch');
+  const [a] = (await read()).balls;
+  await click('#closePart');
+  await click('#labPlay');
+  await click('#pause');
+  await page.fill('#seek', '5600');
+  await page.waitForSelector('#transport:not([aria-busy])');
+  assert.equal(await page.evaluate(() => run.sim.sky.result), 'escape');
+  await click('#partsBook');
+  assert.match(await text('#measureQuantity option:checked'), /km\/s/);
+  near(parseFloat(await text('#plotMax b')), a.v / 1000, 1e-5);
+  await page.selectOption('#measureQuantity', 'A_y_m');
+  await click('#plotZoom');
+  await click('#keepReading');
+  const plot = page.locator('#measurePlot');
+  const start = +(await plot.getAttribute('aria-valuemin'));
+  const stop = +(await plot.getAttribute('aria-valuemax'));
+  near((stop - start) / stop, 0.2, 0.005);
+  const height = await page.evaluate(() => Measures.height(level, run.at('A')));
+  near(parseFloat(await text('#plotFirst')), height / 1000, 0.001);
+  assert(await page.evaluate(() => $('#historyPlot').scrollWidth <= $('#historyPlot').clientWidth + 1));
+  const value = await text('#plotFirst');
+  await click('#measureList');
+  assert.equal(await text('[data-plot=A] small span:last-child'), '높이 ' + value);
+  const speed = await text('[data-quantity=A_speed_m_s] span');
+  assert.match(speed, /km\/s/);
+  await click('[data-quantity=A_speed_m_s]');
+  assert.equal(await text('#plotFirst'), speed);
+  assert.equal(await page.inputValue('#measureQuantity'), 'A_speed_m_s');
+  const metres = await page.evaluate(() => {
+    const rows = Measures.csv(run).trim().split('\r\n');
+    return +rows.at(-1).split(',')[rows[0].split(',').indexOf('A_y_m')];
+  });
+  near(metres, height);
+}
+
+// Analyze without leaving playback. A graph touch freezes that instant.
+// Rows and curves share the clock, including when playback is resumed.
+async function liveAnalysis(ctx) {
+  const { page, click, text } = ctx;
+  const { read, tap, seek } = await controls(ctx, 'lever');
+  const initial = await read(), wheel = initial.wheels[0];
+  await tap(1.5, 3.57);
+  await click('#detail');
+  // The wheel is on the uncovered upper part of the drawing.
+  if (await page.evaluate(() => matchMedia('(min-width: 671px) and (min-height: 571px)').matches)) {
+    const sheet = await page.locator('#details').boundingBox();
+    const board = await page.locator('#plate').boundingBox();
+    assert(sheet.y >= board.y + board.height - 1);
+    await tap(wheel.x, wheel.y);
+    assert(await page.isVisible('#partDetails #radius'));
+    await tap(1.5, 3.57);
+    assert(await page.isVisible('#details #powerValue'));
+  }
+  await click('#closeDetail');
+  // Wait for the board's ResizeObserver to refit the camera before
+  // converting world coordinates to a screen tap after changing layouts.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await tap(wheel.x, wheel.y);
+  assert(await page.isVisible('#partWeight'));
+  await click('#menu');
+  await click('#zoomIn');
+  const zoom = await page.evaluate(() => Plate.camera.zoom);
+  await click('#labPlay');
+  await click('#partsBook');
+  const tick = () => page.evaluate(() => run.tick);
+  const start = await tick();
+  await page.waitForFunction((t) => run.tick > t + 20, start);
+  assert(await page.evaluate(() => +$('#measurePlot').getAttribute('aria-valuemax') === run.sim.t),
+    'the axis must reach the same sample as the live marker');
+  assert.equal(await page.inputValue('#measurePart'), 'w1');
+  assert.equal(await page.getAttribute('#measureGraph', 'aria-pressed'), 'true');
+  await click('#measurePlot');
+  assert(await page.evaluate(() => paused && run.tick < run.end));
+  const at = await tick();
+  await click('#measureList');
+  assert.equal(await page.getAttribute('#measureList', 'aria-pressed'), 'true');
+  assert(await page.isVisible('#plate') && await page.isVisible('#valueTable'));
+  assert(!await page.isVisible('#measurePlot'));
+  await click('#measureGraph');
+  assert.equal(await tick(), at);
+  await click('#measureList');
+  await seek(480);
+  assert.equal(await text('#tableTime'), 't = 1.0000 s');
+  await click('#partsIndex [data-plot=j1]');
+  assert.equal(await tick(), 480);
+  assert.equal(await page.inputValue('#measureQuantity'), 'j1_tension_N');
+  await page.fill('#plotNow', '0.1');
+  await page.press('#plotNow', 'Enter');
+  assert.equal(await tick(), 48);
+  near(parseFloat(await text('#plotFirst')), await page.evaluate(() => run.sim.cords.j1.tension), 0.001);
+  await click('#plotMax');
+  assert.equal(await tick(), await page.evaluate(() =>
+    run.poses.reduce((a, s, i, all) => (s.cords?.j1?.tension ?? -1) > (all[a].cords?.j1?.tension ?? -1) ? i : a, 0)));
+  assert(await page.evaluate(() => {
+    const rect = $('#plate').getBoundingClientRect();
+    const at = Plate.localPoint(run.at('A'));
+    const q = new DOMPoint(at.x, at.y).matrixTransform($('#board').getScreenCTM());
+    const margin = Plate.ppm * Physics.radius;
+    return q.x > rect.left + margin && q.x < rect.right - margin &&
+      q.y > rect.top + margin && q.y < rect.bottom - margin;
+  }), 'analysis must keep the entire hanging mass visible at peak tension');
+  await click('#partsBook');
+  near(await page.evaluate(() => Plate.camera.zoom), zoom);
+  assert.equal(await text('#probeName'), '실 1');
+  await click('#answer');
+  near(await page.evaluate(() => Plate.camera.zoom), zoom);
+  assert.deepEqual(await read(), initial);
+}
+
+module.exports = { firstRig, objectSettings, liveAnalysis, sandAnalysis, flightAnalysis, printedAssembly, placeInEitherOrder, paperAssembly, leverExample, workbenchFlow, assemble, routeAndMount, movingPulley, pendulum, copyPulley, balance,
   precisePlacement, suspension, crankDrive, coupledLab, combineSheets, comparison, compareRuns, rollingLift };

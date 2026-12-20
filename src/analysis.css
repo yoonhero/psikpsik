@@ -1,0 +1,276 @@
+/* One sheet and one clock for the apparatus and its motion. The drawing
+   stays live while the graph is open, with no editing tools over either. */
+#analysisViews { display: flex; align-items: center; gap: 16px; }
+#analysisViews button { font: 500 16px var(--sans); border-bottom: 2px solid transparent; padding-top: 2px; }
+#analysisViews button[aria-pressed=true] { border-color: currentColor; color: var(--red); font-weight: 700; }
+#workbench.analyzing #partsBook { margin-left: 4px; }
+#workbench.analyzing #partsBook svg { width: 17px; height: 17px; }
+@media (max-width: 640px), (max-height: 570px) {
+  #analysisViews { gap: 12px; }
+  #workbench.analyzing #partsBook { margin-left: 0; min-width: 32px; justify-content: center; }
+  #workbench.analyzing #partsBook i { display: flex; }
+  #workbench.analyzing #partsBook span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+}
+#workbench.analyzing { padding: 8px 0; }
+#workbench.analyzing .sheet {
+  width: min(1210px, calc(100vw - 8vw));
+  height: min(760px, calc(100svh - 16px));
+  display: flex;
+  flex-direction: column;
+}
+#workbench.analyzing #labHead, #workbench.analyzing #filmline { flex: none; }
+#workbench.analyzing #bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(340px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  position: relative;
+  margin: 0;
+}
+#workbench.analyzing #bench :is(#tray, #utilities, #liveHead, #context) { display: none; }
+#workbench.analyzing #bench #plate {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  aspect-ratio: auto;
+}
+#workbench.analyzing #now { display: none; }
+#workbench.analyzing #diagram { cursor: grab; }
+#workbench.analyzing #diagram :is([data-part], [data-rig], #marble, [id^=marble]) { cursor: pointer; }
+#diagram [data-chart=main] { color: var(--red); }
+#diagram [data-chart=other] { color: #245582; }
+#diagram [data-chart=other] .gearFace { fill: #e0edf8; }
+#diagram [data-chart] .barOutline,
+#diagram [data-chart][data-rig=motors] [stroke="#191919"] { stroke: currentColor; }
+#diagram [data-chart][data-rig=motors] [fill="#191919"] { fill: currentColor; }
+#historyPlot {
+  --other: #245582;
+  grid-area: 1 / 2;
+  border-left: 1px solid #aaa;
+  padding-inline-start: clamp(14px, 2.2vw, 32px);
+  min-width: 0;
+  height: min(468px, 90%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--ink);
+  font: 500 15px var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.plotHead, .plotReadout, .plotTools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  white-space: nowrap;
+}
+.plotHead { margin-bottom: 2px; }
+#historyPlot select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  border: 0;
+  border-bottom: 1px solid #888;
+  border-radius: 0;
+  background: white;
+  font: inherit;
+  color: var(--ink);
+  padding: 4px 1px;
+  min-height: 38px;
+}
+#historyPlot #measurePart { font-weight: 800; color: var(--red); }
+#historyPlot #measureQuantity { flex-shrink: 0; max-width: 45%; }
+#compareLabel { margin-left: auto; min-width: 0; max-width: 33%; }
+#compareLabel #measureCompare { color: var(--other); }
+.plotReadout { justify-content: space-between; min-height: 40px; }
+.plotReadout label { color: #444; font: 17px var(--serif); }
+.plotReadout b { font: 700 21px var(--serif); }
+#plotFirst { color: var(--red); }
+#plotSecond { color: var(--other); }
+#plotFirst::before, #plotSecond::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; margin-right: 7px; vertical-align: middle;
+}
+#plotSecond::before { border-radius: 0; }
+#plotNow {
+  color: var(--ink);
+  font: inherit;
+  border-bottom: 1px solid #aaa;
+  padding: 4px 0;
+  width: 7ch;
+  max-width: 13ch;
+  min-height: 34px;
+}
+#plotArea { position: relative; flex: 1; min-height: 0; }
+#plotEmpty {
+  position: absolute;
+  top: 20%;
+  inset-inline: 0;
+  pointer-events: none;
+  text-align: center;
+  font-size: 14px;
+}
+#measurePlot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  color: var(--red);
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+#measurePlot text { font: 13px var(--serif); fill: #484848; }
+#measurePlot .curve {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#measurePlot .curve.line1 { stroke-dasharray: 5 4; }
+#measurePlot .line1 { color: var(--other); }
+#measurePlot .dot { fill: currentColor; }
+#measurePlot:focus:not(:focus-visible) { outline: none; }
+#measurePlot:focus-visible { outline: 1px dashed var(--red); }
+.plotTools { container: plotTools / inline-size; gap: 14px; border-top: 1px solid #aaa; margin-top: 6px; }
+.plotTools button { font-size: 14px; min-height: 38px; color: #444; padding: 0; }
+.plotTools b { font: 700 16px var(--serif); padding-left: 3px; color: var(--ink); }
+#historyPlot:has(#plotSecond:not([hidden])) .plotTools b { color: var(--red); }
+.plotTools #plotZoom { margin-left: auto; }
+#keepReading, #plotReference { color: var(--other); }
+#plotReference { font: 500 13px/1.5 var(--sans); word-break: keep-all; }
+#plotZoom[aria-pressed=true] { color: var(--red); }
+@media (hover: hover) {
+  #historyPlot button:hover, #analysisViews button:hover { color: var(--red); }
+  #historyPlot button:not(:disabled):hover { text-decoration: underline; text-underline-offset: 4px; }
+}
+#historyPlot button:disabled { color: #999; }
+
+@media (max-width: 1000px), (max-height: 600px) {
+  #workbench.analyzing .sheet { width: calc(100vw - 28px); height: calc(100svh - 16px); }
+  #historyPlot { font-size: 14px; gap: 4px; }
+  .plotHead, .plotTools, .plotReadout { gap: 8px; }
+  .plotReadout b { font-size: 17px; }
+  .plotTools button, #plotReference { font-size: 13px; }
+  #historyPlot #plotNow { font-size: 15px; }
+}
+@media (max-width: 700px), (orientation: portrait) {
+  #workbench.analyzing #bench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 46%);
+  }
+  #historyPlot {
+    grid-area: 2 / 1;
+    padding: 4px 0 0;
+    border-left: none;
+    border-top: 1px solid #aaa;
+    height: 100%;
+    gap: 3px;
+  }
+  #workbench.analyzing .sheet { max-width: 860px; }
+  .plotReadout { min-height: 32px; }
+  .plotTools { margin: 0; border-top: 0; }
+  #plotNow { min-height: 30px; }
+}
+@media (max-width: 400px) {
+  #historyPlot select { font-size: 13px; }
+  #historyPlot .plotReadout:has(#plotSecond:not([hidden])) b { font-size: 14px; }
+  #plotFirst::before, #plotSecond::before { width: 6px; height: 6px; margin-right: 4px; }
+  .plotHead, .plotReadout { gap: 5px; }
+  .plotTools { gap: 10px; }
+  .plotTools b { font-size: 14px; }
+  #workbench.analyzing #labHead { gap: 4px; }
+  #workbench.analyzing #labHead .labActions { gap: 10px; }
+  #workbench.analyzing #labHead .labActions button { white-space: nowrap; }
+}
+@media (max-width: 355px), (max-height: 645px) {
+  #historyPlot { gap: 2px; }
+  #historyPlot select { min-height: 33px; }
+  #historyPlot .plotReadout { min-height: 30px; }
+  .plotTools button { min-height: 32px; font-size: 12px; }
+  #plotReference { font-size: 12px; line-height: 1.3; }
+  #historyPlot .plotTools { margin: 0; }
+  #historyPlot .plotTools { gap: 7px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #workbench.analyzing #bench {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 48%);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #historyPlot { grid-area: 1 / 2; border: none; border-left: 1px solid #aaa; height: 98%; padding: 0 0 0 12px; }
+  .plotHead, .plotTools, .plotReadout { gap: 6px; }
+}
+@media (max-height: 645px) and (orientation: portrait) {
+  #workbench.analyzing #bench { grid-template-rows: minmax(0, 1fr) minmax(0, 52%); }
+  #workbench.analyzing #filmline {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    height: 52px;
+    padding: 0;
+    gap: 8px;
+  }
+  #workbench.analyzing #transport { gap: 3px; }
+  #workbench.analyzing #answer span,
+  #workbench.analyzing #skip { display: none; }
+  #workbench.analyzing #answer { width: 30px; justify-content: center; }
+}
+
+/* Long extrema such as a lunar distance must leave both actions in reach. */
+@container plotTools (max-width: 350px) {
+  .plotTools :is(#plotMin, #plotMax) {
+    display: grid;
+    justify-items: start;
+    align-content: center;
+    line-height: 1.12;
+  }
+  .plotTools :is(#plotMin, #plotMax) b { font-size: 14px; padding: 0; }
+}
+
+/* The right-hand page can show a synchronized table instead of the
+   graph. Reuse the searchable assembly list without covering the figure. */
+#historyPlot:has(#valueTable:not([hidden])) > :not(#valueTable) { display: none; }
+#valueTable {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+#tableHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  border-bottom: 1px solid #222;
+}
+#tableTime { font: 17px var(--serif); }
+#tableHead #measureFile { margin-left: auto; font-size: 14px; min-height: 36px; }
+#valueTable #partsList { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+#valueTable #partsIndex { border: none; }
+#valueTable #partsIndex button { font-size: 15px; padding-block: 10px; min-height: 42px; }
+#valueTable #partsIndex button:first-child { border-top: none; }
+#valueTable #partsIndex p { border-top: 1px solid #aaa; padding-top: 10px; font-size: 13px; }
+#valueTable #partsIndex small span:last-child { font-variant-numeric: tabular-nums; }
+#valueTable #partsIndex [aria-current=true] { color: var(--red); }
+#valueTable #partsIndex [data-compared] { color: var(--other); }
+#valueTable #partsIndex :is([aria-current=true],[data-compared]) b::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 7px 2px 0;
+  background: currentColor;
+}
+#valueTable #partsIndex [aria-current=true] b::before { border-radius: 50%; }
+#valueTable #partsIndex :is([aria-current=true],[data-compared]) small span:last-child { font-weight: 700; }
+#valueTable #partsIndex small span:not(:last-child) { font-size: 13px; color: #555; }
+@media (max-height: 600px) {
+  #valueTable #partsIndex button { padding-block: 6px; }
+  #valueTable #partsIndex:has([data-quantity]) button { min-height: 36px; }
+  #valueTable #partsIndex small { font-size: 13px; }
+}

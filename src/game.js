@@ -87,6 +87,7 @@ function openQuestion(i, draft) {
   if (draft?.run.sim) film(false);
 }
 function edit(experiment, reset = true) {
+  HistoryPlot.close();
   cancelSeek();
   cancelAnimationFrame(frameId);
   run = experiment;
@@ -173,9 +174,7 @@ let drawingView;
 function film(play = true) {
   const cam = Plate.camera;
   drawingView = level.free && !cam.atHome ? { x: cam.x, y: cam.y, zoom: cam.zoom } : null;
-  const selectedCord = level.free && level.links.some((j) => j.id === Lab.selected && j.kind === 'rope');
-  const target = Assembly.hasMachine(level) || selectedCord ? Lab.selected ?? Editor.selected?.target ??
-    (Editor.selected?.kind === 'rod' ? 'r' + Editor.selected.id : null) : null;
+  const target = level.free ? Lab.selected ?? Lab.deviceId(Editor.selected) : null;
   cancelSeek();
   screen('workbench');
   phase = 'film';
@@ -202,6 +201,7 @@ function film(play = true) {
   else pauseAtCurrent(true);
 }
 function revise(world, { keep = false, fromHere = false } = {}) {
+  HistoryPlot.close();
   if (run.inkSource) return edit(run.inkSource, false);
   const cam = Plate.camera;
   const position = level.free && cam.locked && !run.sim?.sky
@@ -295,7 +295,7 @@ function updateTransport() {
   if (!seeking) Inspector.range(track, run.tick, 0, KickTiming.span || fixedSpan || run.durationTicks, 1);
   else track.style.setProperty('--fill', (100 * run.tick) / +track.max + '%');
   const kickMark = $('#kickMark');
-  kickMark.hidden = !!s.sky?.ink || !run.kick || run.kick.tick > +track.max;
+  kickMark.hidden = HistoryPlot.active || !!s.sky?.ink || !run.kick || run.kick.tick > +track.max;
   if (!kickMark.hidden) {
     kickMark.style.left = (100 * run.kick.tick) / track.max + '%';
     kickMark.dataset.time = Flight.clock(run.kickSeconds);
@@ -421,7 +421,7 @@ function updateTransport() {
   if (measurement && !s.done)
     reading =
       (watching ? decimal(measurement.speed) + ' rad/s · ' : '') + decimal(measurement.torque) + ' N·m';
-  if (level.free && !s.done && Lab.probe && !(selected && measurement)) {
+  if (level.free && Lab.probe) {
     const [main, extra] = Parts.gauge(Lab.probe, s);
     textValue($('#meter'), main);
     reading = extra;
@@ -438,11 +438,15 @@ function updateTransport() {
     if (gap != null) reading = '위치 차이 ' + decimal(gap) + ' m';
   }
   textValue($('#reading'), reading);
-  if (s.sky && (s.sky.ink || s.sky.id === watching?.id || s.done)) {
+  if (s.sky && (s.sky.ink || (!Lab.probe && s.sky.id === watching?.id) || s.done)) {
     const [speed, info] = Sky.read(s);
     const other = !s.sky.ink && s.sky.id !== watching?.id;
     textValue($('#meter'), other ? meter : speed);
     textValue($('#reading'), other ? s.sky.id + ' · ' + info : info);
+  }
+  if (level.free) {
+    Lab.present(s);
+    HistoryPlot.sync();
   }
   Sky.rates();
 }

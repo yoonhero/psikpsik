@@ -53,10 +53,10 @@ const toolList = {
     help: '막대의 한 점을 고정합니다. 축은 밀어서 옮기고, 막대를 끌어 각도를 바꿉니다.',
   },
   motors: {
-    name: '전원',
+    name: '모터',
     art: 'motor',
     tip: '회전축에 놓아 모터로 돌리기',
-    help: '회전축에 전원을 달면 모터가 됩니다. 목표 속도가 음수면 시계 방향입니다.',
+    help: '회전축에 모터를 달면 막대가 돌아갑니다. 목표 속도가 음수면 시계 방향입니다.',
     field: 'spin',
     label: '목표 속도',
     min: -720,
@@ -158,7 +158,15 @@ const Inspector = (() => {
     .join('');
   const detail = $('#detail'),
     details = $('#details');
-  let detailID;
+  const strength = $('#strength'), control = $('#deviceControl');
+  let detailID, detailOnly = false;
+  // The compact row disappears on a phone while the detail sheet is
+  // open. Keep the same input, units and undo behavior in both views.
+  function placeControl() {
+    if (detailOnly || (!details.hidden && level.free && !strength.hidden)) {
+      if (strength.parentElement !== control) control.append(strength);
+    } else if (strength.parentElement === control) $('#hint').after(strength);
+  }
   function syncInput(el, value) {
     if (document.activeElement !== el && el.value !== String(value)) el.value = value;
   }
@@ -227,7 +235,7 @@ const Inspector = (() => {
     const extra = [];
     if (placed && (Objects.keys.includes(key) || count > 1)) extra.push(['copy', '복제', 'copy']);
     if (key === 'motors') {
-      extra.push(['reverse', '방향 반전', 'mirror']);
+      if (!placed) extra.push(['reverse', '방향 반전', 'mirror']);
       if (placed && (typeof o.target === 'number' || (level.free && !run.sim)))
         extra.push(['shaft', Gears.get(level, o.target) ? '기어 선택' : '막대 선택', 'edit']);
     }
@@ -257,7 +265,7 @@ const Inspector = (() => {
   function update({ key, o, placed, count, tip, stamping }) {
     const group = count > 1;
     const cfg = controlsFor(key, o);
-    const id = [key, o?.id, count, cfg?.field, o?.pivot != null, o?.parent, o?.keepLength, !!run.sim].join(':');
+    const id = [level.free, key, o?.id, o?.target, count, cfg?.field, o?.pivot != null, o?.parent, o?.keepLength, !!run.sim].join(':');
     if (id !== detailID) {
       close();
       detailID = id;
@@ -276,10 +284,7 @@ const Inspector = (() => {
     // material changes in Adjust and attachment actions on the paper.
     const line = key === 'lines' && !group && !stamping;
     const rod = line && o.kind === 'rod';
-    const folded = placed && line && (rod || (level.free && !run.sim));
-    const strength = $('#strength');
-    if (folded && strength.parentElement !== $('#lineSettings')) $('#lineSettings').append(strength);
-    else if (!folded && strength.parentElement === $('#lineSettings')) $('#hint').after(strength);
+    detailOnly = placed && line && (rod || (level.free && !run.sim));
     const name = key === 'motors' && placed ? '모터' : cfg?.name;
     $('#selectionName').textContent = stamping
       ? '복제'
@@ -292,7 +297,8 @@ const Inspector = (() => {
             : name;
     $('#hint').textContent = tip || (placed || group ? '' : cfg.tip);
     const adjustable = !!cfg?.field && !group && !stamping;
-    $('#strength').hidden = !adjustable;
+    strength.hidden = !adjustable;
+    placeControl();
     if (adjustable) {
       const v =
         key === 'sand' ? Math.round(o.strength * 100) : key === 'motors' ? o.spin : Math.abs(o[cfg.field]);
@@ -324,7 +330,7 @@ const Inspector = (() => {
     else if (key === 'lines') {
       if (!placed && level.n === 2 && !level.plan && o.kind !== 'rod') caption = '지면 코팅';
       else if (placed && rod && o.pivot != null)
-        caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '전원 연결';
+        caption = run.world.motors.some((m) => m.target === o.id) ? '모터 선택' : '모터 달기';
       else if (o?.bend) caption = '펴기';
     } else if (key === 'pads' && !placed) caption = '판 그리기';
     toggle.hidden = stamping || group || !caption;
@@ -340,12 +346,23 @@ const Inspector = (() => {
     }
     $('#lineTie').hidden = !placed || !line || !!o.bend || !level.free || !!run.sim;
     $('#motorOff').hidden = !placed || group || stamping || key !== 'motors';
+    const reverse = $('#motorReverse');
+    reverse.hidden = $('#motorOff').hidden;
+    if (!reverse.hidden) {
+      reverse.classList.toggle('clockwise', o.spin < 0);
+      reverse.title = o.spin === 0 ? '목표 속도가 0입니다' : (o.spin < 0 ? '반시계' : '시계') + ' 방향으로 반전';
+      reverse.disabled = o.spin === 0;
+    }
     $('#remove').hidden = !placed || stamping || !$('#motorOff').hidden;
     const rows = group || stamping ? [] : fields(key, o, placed);
     const extras = stamping ? [] : extraList(key, placed, count, o);
-    detail.hidden = !rows.length && !extras.length && !folded;
+    detail.hidden = !rows.length && !extras.length && !detailOnly;
     if (!details.hidden) {
-      $('#detailTitle').textContent = group ? '선택한 장치' : name;
+      // Printed questions have their own built-in shafts, outside the lab's part list.
+      const label = !level.free || !placed || group ? name :
+        key === 'motors' ? '모터 ' + o.id + ' · ' + Connections.name(o.target) :
+        line ? Connections.name(o.id) : o.id == null ? name : name + ' ' + o.id;
+      $('#detailTitle').textContent = group ? '선택한 장치' : label;
       if (details.dataset.object !== id) {
         $('#fields').innerHTML = rows
           .map(
@@ -364,11 +381,27 @@ const Inspector = (() => {
   }
   function close() {
     details.hidden = true;
+    placeControl();
     detail.setAttribute('aria-expanded', 'false');
     if ($('#partDetails')) {
       $('#partDetails').hidden = true;
       $('#partMore').setAttribute('aria-expanded', 'false');
     }
+  }
+  // Hold the drawing at its current size until the pointer is released.
+  // A tap transfers the open editor, a drag returns to the compact row.
+  function hold() {
+    const region = $('#context');
+    if (!level.free || run.sim || !region.querySelector('.adjustments:not([hidden])')) return;
+    region.style.setProperty('--panel-height', region.getBoundingClientRect().height + 'px');
+    region.classList.add('switching');
+    return (tap) => {
+      region.classList.remove('switching');
+      region.style.removeProperty('--panel-height');
+      if (!tap) return;
+      if (!$('#partBar').hidden && $('#partMore')) $('#partMore').click();
+      else if (!$('#inspector').hidden && !detail.hidden) detail.click();
+    };
   }
   function disclose(button, panel) {
     const open = panel.hidden;
@@ -440,11 +473,12 @@ const Inspector = (() => {
     else Editor.command('lineMode', 'free');
   };
   $('#lineTie').onclick = () => Lab.tieFrom(Editor.selected);
+  $('#motorReverse').onclick = () => Editor.command('reverse');
   $('#motorOff').onclick = () => DriveEditor.detach(Editor.selected);
   $('#toggle').onclick = () => Editor.command('toggle');
   $('#doneTool').onclick = () => Editor.deselect();
   $('#remove').onclick = () => Editor.command('remove');
   $('#undo').onclick = () => Editor.restore(true);
   $('#redo').onclick = () => Editor.restore(false);
-  return { update, close, disclose, history, range };
+  return { update, close, disclose, hold, history, range };
 })();

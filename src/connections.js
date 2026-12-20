@@ -181,6 +181,7 @@ const Connections = (() => {
       return;
     }
     sheet.close();
+    if (edit) Inspector.close();
     Lab.commit(next, j.id);
   };
   return { open, label, name, caption, kinds };

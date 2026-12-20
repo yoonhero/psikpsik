@@ -3,11 +3,13 @@
 const Parts = (() => {
   const sheet = $('#partsSheet'), index = $('#partsIndex');
   const search = $('#partsSearch'), filter = $('#partsFilter');
+  const table = $('#valueTable'), list = $('#partsList'), file = $('#measureFile');
+  let previous, cursor, rows, extraRows;
   function filterList() {
     const compact = (s) => s.replace(/\s/g, '').toUpperCase();
     const term = compact(filter.value);
     let count = 0;
-    for (const item of index.querySelectorAll('button,.measurement')) {
+    for (const item of index.querySelectorAll('button')) {
       item.hidden = !!term && !compact(item.textContent).includes(term);
       if (!item.hidden) count++;
     }
@@ -20,8 +22,29 @@ const Parts = (() => {
     Math.abs(f) < 0.0005 ? '0 N' : (f > 0 ? '당김 ' : '밀림 ') + decimal(Math.abs(f)) + ' N';
   const angle = (p) => decimal(p.angle * 180 / Math.PI) + '°';
   const speed = (p) => decimal(p.speed) + ' rad/s';
-  const coord = (p) => '(' + decimal(p.x) + ', ' + decimal(Measures.height(level, p)) + ') m';
+  function coord(p, km = false) {
+    const y = Measures.height(level, p);
+    const value = (n) => km ? TraceChart.number(n / 1000, Math.abs(n) < 1000 ? 5 : 3) : decimal(n);
+    return '(' + value(p.x) + ', ' + value(y) + (km ? ') km' : ') m');
+  }
+  function name(id) {
+    if (id.startsWith('r')) return '막대 ' + id.slice(1);
+    if (id.startsWith('m')) return '모터 ' + id.slice(1);
+    if (id.startsWith('s')) return '모래 ' + id.slice(1);
+    if (id.startsWith('w')) return '도르래 P' + id.slice(1);
+    if (id.startsWith('p')) return '고정점 O' + id.slice(1);
+    if (A.node(level, id)) return '공 ' + id;
+    return C.name(id);
+  }
   function gauge(id, s) {
+    if (id.startsWith('s')) {
+      const p = Measures.sand(s, +id.slice(1));
+      return p ? [p.count + '개', '질량중심 ' + coord(p)] : ['—', '알갱이 없음'];
+    }
+    if (id.startsWith('m')) {
+      const motor = s.motors[+id.slice(1)];
+      return motor ? [decimal(motor.torque) + ' N·m', speed(motor)] : ['—', '측정 전'];
+    }
     const j = id.startsWith('r') ? +id.slice(1) : A.get(level, id);
     if (Couplings.has(j)) {
       const v = Measures.axial(run, s, j);
@@ -30,6 +53,14 @@ const Parts = (() => {
     if (j?.kind === 'gear') {
       const v = s.gears[id];
       return [speed(v), j.rack ? '변위 ' + decimal(v.travel) + ' m' : '회전각 ' + angle({ angle: v.turn })];
+    }
+    if (j?.kind === 'wheel') {
+      const p = Measures.wheel(run, s, j);
+      if (!p) return ['—', '도르래 분리됨'];
+      const link = A.attached(level, id).find((q) => q.kind === 'rope');
+      const c = s.cords?.[link?.id];
+      const pos = (level.plan ? '축 세로 ' : '축 높이 ') + decimal(Measures.height(level, p)) + ' m';
+      return link ? [c ? tension(c) : '—', C.name(link.id) + ' · ' + pos] : [pos, '반지름 ' + decimal(p.r) + ' m'];
     }
     if (j?.kind === 'rope') {
       const c = s.cords?.[id];
@@ -40,8 +71,8 @@ const Parts = (() => {
     return p ? [speed(p), '각도 ' + angle(p)] : ['—', '막대 분리됨'];
   }
   function row(name, details, id, point, probe) {
-    const interactive = !!probe && !$('#historyPlot').hidden;
-    const button = document.createElement(id != null || interactive ? 'button' : 'div');
+    const button = document.createElement('button');
+    button.type = 'button';
     const title = document.createElement('b');
     title.textContent = name;
     const label = document.createElement('small');
@@ -53,18 +84,12 @@ const Parts = (() => {
     button.append(title, label);
     if (id == null) {
       button.className = 'measurement';
-      if (interactive) {
-        button.type = 'button';
-        button.dataset.plot = probe;
-        button.title = name + ' 그래프 보기';
-        button.setAttribute('aria-current', HistoryPlot.selected === probe);
-        button.onclick = () => {
-          HistoryPlot.select(probe);
-          $('#partsBody').scrollTop = $('#historyPlot').scrollTop = 0;
-        };
-      }
+      button.dataset.plot = probe;
+      button.title = name + ' 그래프 보기';
+      button.setAttribute('aria-current', HistoryPlot.selected === probe);
+      if (HistoryPlot.compared === probe) button.dataset.compared = 'true';
+      button.onclick = () => HistoryPlot.select(probe);
     } else {
-      button.type = 'button';
       button.dataset.pick = id;
       button.onclick = () => {
         sheet.close();
@@ -74,6 +99,7 @@ const Parts = (() => {
       };
     }
     index.append(button);
+    return button;
   }
   function note(text) {
     const p = document.createElement('p');
@@ -115,10 +141,29 @@ const Parts = (() => {
     if (!index.querySelector('button')) note('아래 조립 도구로 공과 막대를 먼저 놓아 보세요.');
   }
   function measures(s) {
-    index.replaceChildren();
-    const time = 't = ' + s.t.toFixed(4) + ' s';
-    note($('#historyPlot').hidden ? time : '부품을 눌러 고르세요. 시간을 쓰거나 그래프를 끌면 그 순간으로 돌아갑니다.');
-    const measure = (probe, name, details) => row(name, details, null, null, probe);
+    const rebuild = !rows || cursor !== s.cursor;
+    if (rebuild) {
+      cursor = s.cursor;
+      rows = new Map();
+      extraRows = HistoryPlot.details();
+      index.replaceChildren();
+    }
+    previous = s;
+    textValue($('#tableTime'), 't = ' + s.t.toFixed(4) + ' s');
+    // Preserve focus and scroll while the clock moves. Rows only change
+    // identity at an edit in the experiment's recorded device history.
+    const single = extraRows.length > 0;
+    function measure(probe, name, details) {
+      const values = HistoryPlot.tableValues(probe, s);
+      if (values) details = values.length === 1 && details.length === 2 && !single ? [details[0], ...values] : values;
+      if (rebuild) {
+        const button = row(name, details, null, null, probe);
+        rows.set(probe, button.querySelector('small'));
+      } else {
+        const cells = rows.get(probe).children;
+        details.forEach((value, i) => textValue(cells[i], value));
+      }
+    }
     for (const j of level.links) {
       if (Couplings.has(j)) {
         const v = Measures.axial(run, s, j);
@@ -132,49 +177,114 @@ const Parts = (() => {
       else details.push(s.t ? '분리됨' : '측정 전');
       measure(j.id, C.name(j.id), details);
     }
-    for (const g of level.gears) measure(g.id, C.name(g.id), [gauge(g.id, s).join(' · ')]);
+    for (const w of level.wheels) measure(w.id, name(w.id), gauge(w.id, s).reverse());
+    for (const g of level.gears) measure(g.id, C.name(g.id), ['각속도 ' + gauge(g.id, s).join(' · ')]);
     const bar = (id, name) => {
       const p = Measures.spin(run, s, id);
-      if (p) measure(typeof id === 'number' ? 'r' + id : id.id, name, [angle(p) + ' · ' + speed(p)]);
+      if (p) measure(typeof id === 'number' ? 'r' + id : id.id, name, ['각도 ' + angle(p) + ' · 각속도 ' + speed(p)]);
     };
     for (const o of run.world.lines) if (o.kind === 'rod') bar(o.id, C.name(o.id));
     for (const j of level.links) if (j.kind === 'rod') bar(j, C.name(j.id));
     for (const p of run.points(s))
-      measure(p.id, '공 ' + p.id, [coord(p), 'v = (' + decimal(p.vx) + ', ' + decimal(p.vy) + ') m/s']);
+      measure(p.id, '공 ' + p.id, ['위치 ' + coord(p, run.poses[run.end].sky?.id === p.id), '속력 ' + Flight.speed(Math.hypot(p.vx, p.vy))]);
+    for (const stroke of run.world.sand) if (!stroke.fixed) {
+      const id = 's' + stroke.id;
+      const p = Measures.sand(s, stroke.id);
+      measure(id, name(id), p ? [p.count + '개 · ' + TraceChart.number(p.mass) + ' kg', '질량중심 ' + coord(p)]
+        : ['알갱이 없음', '—']);
+    }
     for (const m of run.world.motors) {
       const p = s.motors[m.id];
-      measure('m' + m.id, '모터 ' + m.id, [p ? decimal(p.torque) + ' N·m · ' + speed(p) : '측정 전']);
+      measure('m' + m.id, '모터 ' + m.id, [p ? '토크 ' + decimal(p.torque) + ' N·m · ' + speed(p) : '측정 전']);
     }
-    note('저장 범위는 시작부터 이 시점까지입니다. 각도는 수평 오른쪽에서 반시계 방향으로 잽니다.');
+    if (rebuild) {
+      // Put the two traces side by side in the list, even on a machine
+      // with dozens of devices. Keep the order fixed while playing.
+      for (const key of [HistoryPlot.compared, HistoryPlot.selected]) {
+        const row = rows.get(key)?.parentElement;
+        if (row) index.prepend(row);
+      }
+      for (const item of extraRows) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.quantity = item.key;
+        button.textContent = item.title;
+        button.title = item.title + ' 그래프 보기';
+        item.value = document.createElement('span');
+        button.append(item.value);
+        button.onclick = () => HistoryPlot.selectQuantity(item.key);
+        index.append(button);
+      }
+      if (HistoryPlot.selected?.startsWith('s'))
+        note('점은 모래의 질량중심입니다. 가로 폭은 가장 왼쪽과 오른쪽 알갱이의 바깥쪽 끝 사이 거리입니다.');
+      else if (HistoryPlot.selected?.startsWith('j') && A.get(level, HistoryPlot.selected)?.kind === 'rope')
+        note('실이 느슨하면 장력은 0입니다. 다시 팽팽해지는 순간의 장력은 한 계산 간격의 평균입니다.');
+      else if (single && run.at(HistoryPlot.selected, s))
+        note('속도는 오른쪽과 위쪽이 양수입니다. 속력은 방향과 관계없이 0 이상입니다.');
+    }
+    for (const item of extraRows) textValue(item.value, item.read(s));
     if (!search.hidden) filterList();
+  }
+  function showTable(show) {
+    if (show === !table.hidden) return;
+    table.hidden = !show;
+    $('#measureList').setAttribute('aria-pressed', show);
+    $('#measureGraph').setAttribute('aria-pressed', !show);
+    if (show) {
+      if (!paused) pauseAtCurrent();
+      table.append(list);
+      filter.value = '';
+      search.hidden = true;
+      rows = null;
+      measures(run.sim);
+      search.hidden = rows.size <= 12;
+      if (!search.hidden) filterList();
+      list.scrollTop = 0;
+    } else {
+      $('#partsBody').append(list);
+      rows = previous = extraRows = null;
+    }
+  }
+  function updateTable(s) {
+    if (!table.hidden && s !== previous) measures(s);
   }
   function open() {
-    if (run.sim && !paused) pauseAtCurrent();
     filter.value = '';
-    search.hidden = true;
     index.replaceChildren();
-    sheet.querySelector('h2').textContent = run.sim ? '측정표' : '조립 목록';
-    $('#measureFile').hidden = !run.sim;
-    $('#partsConnect').hidden = !!run.sim;
-    $('#historyPlot').hidden = true;
-    $('#keepReading').hidden = true;
-    if (run.sim) {
-      HistoryPlot.open(measures);
-      measures(run.sim);
-    }
-    else editList();
-    search.hidden = index.querySelectorAll('button,.measurement').length <= 12;
+    editList();
+    search.hidden = index.querySelectorAll('button').length <= 12;
     if (!search.hidden) filterList();
     sheet.showModal();
-    $('#partsBody').scrollTop = $('#historyPlot').scrollTop = $('#partsList').scrollTop = 0;
+    $('#partsBody').scrollTop = $('#partsList').scrollTop = 0;
   }
-  $('#partsBook').onclick = open;
+  function heading() {
+    const analyzing = HistoryPlot.active;
+    const button = $('#partsBook');
+    icon(button.querySelector('i'), analyzing ? 'close' : run.sim ? 'graph' : 'list');
+    button.querySelector('span').textContent = analyzing ? '분석 닫기' : run.sim ? '운동 분석' : '조립 목록';
+    button.setAttribute('aria-controls', run.sim ? 'historyPlot' : 'partsSheet');
+    button.setAttribute('aria-expanded', analyzing);
+    button.setAttribute('aria-haspopup', run.sim ? 'false' : 'dialog');
+    $('#analysisViews').hidden = !analyzing;
+  }
+  function analyze() {
+    if (HistoryPlot.active) return HistoryPlot.close();
+    if (!run.sim) return open();
+    if (!HistoryPlot.open()) Editor.notice('이 장면에는 측정할 물체가 없습니다.');
+  }
+  $('#partsBook').onclick = analyze;
+  $('#measureList').onclick = () => showTable(true);
+  $('#measureGraph').onclick = () => {
+    if (table.hidden) return;
+    showTable(false);
+    HistoryPlot.redraw();
+  };
   $('#partsConnect').onclick = () => {
     sheet.close();
     Connections.open(null, Lab.start, Lab.route);
   };
-  $('#measureFile').textContent = '측정값 저장 (.csv)';
-  $('#measureFile').onclick = () => {
+  file.onclick = () => {
+    if (!paused) pauseAtCurrent();
     const file = new Blob([Measures.csv(run, HistoryPlot.reference)], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
@@ -182,5 +292,5 @@ const Parts = (() => {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
-  return { gauge, tension, axialForce };
+  return { gauge, tension, axialForce, name, heading, analyze, showTable, updateTable };
 })();

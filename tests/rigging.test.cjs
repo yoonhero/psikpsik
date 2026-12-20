@@ -515,6 +515,20 @@ test('the data table includes initial geometry, omits unknown forces and stops a
   assert.deepEqual(rows(), table.slice(0, 6));
 });
 
+test('a motor added after the cursor has a future trace but no earlier or exported values', () => {
+  const r = lever();
+  run(r).seek(24);
+  r.world.motors = [Motors.drive(2, 1, -120, 12)];
+  r.change('motors');
+  r.seek(48);
+  r.seek(8);
+  const motor = Measures.columns(r, r.log.length).find((c) => c.key === 'motor2_torque_Nm');
+  assert(motor);
+  assert.equal(motor.read(r.sim), undefined);
+  assert(Number.isFinite(motor.read(r.poses[48])));
+  assert(!Measures.csv(r).includes('motor2_'));
+});
+
 test('the plot cursor uses physical time and compression keeps impacts and gaps', () => {
   const poses = [0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 30, 240].map((t) => ({ t, v: 1 }));
   poses[1].v = -10;
@@ -525,6 +539,14 @@ test('the plot cursor uses physical time and compression keeps impacts and gaps'
   assert.equal(Measures.closest(poses, 8, 20), 7);
   assert.equal(Measures.closest(poses, 8, 159), 8);
   assert.equal(Measures.closest(poses, 4, 20), 4);
+});
+
+test('plot zoom spans elapsed time across a change in the integrator step', () => {
+  const poses = [0, 0.002, 0.004, 0.006, 0.01, 10, 20, 40, 50, 60, 80, 90, 100].map((t) => ({ t }));
+  const span = (i) => Measures.interval(poses, poses.length - 1, i).map((k) => poses[k].t);
+  assert.deepEqual(span(2), [0, 20]);
+  assert.deepEqual(span(8), [40, 60]);
+  assert.deepEqual(span(12), [80, 100]);
 });
 
 test('moving an anchor in a film can use slack without stretching a physical rope', () => {
@@ -623,4 +645,84 @@ test('validation and undo keep references attached to their intended objects', (
   assert.equal(l.links.length, 0);
   assert.equal(l.wheels.length, 0);
   assert.equal(l.balls.length, 1);
+});
+
+test('joining drawings retains both inherited and explicit ball material settings', () => {
+  const host = blank(), saved = blank();
+  host.level.restitution = 0.9;
+  A.addBall(host.level, 0, 2);
+  saved.level.restitution = 0.6;
+  A.addBall(saved.level, 1, 2);
+  A.addBall(saved.level, 3, 2).restitution = 0.25;
+  const { scene } = R.append(host.level, host.world, host.nextId, saved);
+  assert.deepEqual(scene.balls.map((b) => b.restitution ?? scene.restitution), [0.9, 0.6, 0.25]);
+  assert.equal(saved.level.balls[0].restitution, undefined);
+});
+
+test('dropping a load on either end of a single cord replaces only that support', () => {
+  for (const swap of [false, true]) {
+    const r = blank(), l = r.level;
+    const a = A.addBall(l, -1, 3, 2);
+    const pin = A.pin(l, 1, 3);
+    const wheel = A.addWheel(l, 0, 7, 1);
+    const ends = swap ? [pin, a] : [a, pin];
+    const j = A.connect(l, 'rope', ...ends, [wheel]);
+    j.fixedLength = R.design(l, r.world, j).length;
+    const expected = structuredClone(j);
+    const b = A.addBall(l, 6, 2);
+    assert.equal(A.endThread(l, pin.id), j);
+    assert(A.tieLoad(l, pin.id, b));
+    assert.deepEqual([b.x, b.y], [pin.x, pin.y]);
+    assert.deepEqual(l.pins, []);
+    expected[swap ? 'a' : 'b'] = b.id;
+    assert.deepEqual(j, expected);
+    run(r).seek(96);
+    assert(r.at(a.id).vy < 0 && r.at(b.id).vy > 0);
+    const columns = Measures.columns(r);
+    const read = (key) => columns.find((c) => c.key === key).read(r.sim);
+    near(read('w1_j1_tension_N'), read('j1_tension_N'));
+    near(read('j1_tension_N'), 40 / 3, 0.02);
+    near(read('w1_y_m'), wheel.y + P.radius);
+    near(read('B_speed_m_s'), Math.hypot(r.at(b.id).vx, r.at(b.id).vy));
+    assert(!Measures.csv(r).includes('w1_j1_tension_N'));
+  }
+});
+
+test('shared supports and attached masses cannot be silently reassigned', () => {
+  const r = blank(), l = r.level;
+  const pin = A.pin(l, 1, 6), a = A.addBall(l, 1, 3), b = A.addBall(l, 2, 4);
+  A.connect(l, 'rope', pin, a);
+  A.connect(l, 'spring', pin, b);
+  const c = A.addBall(l, 4, 3);
+  const before = structuredClone(l);
+  assert(!A.endThread(l, pin.id));
+  assert(!A.tieLoad(l, pin.id, c));
+  assert.deepEqual(l, before);
+  const p = A.pin(l, 2, 6);
+  A.connect(l, 'rope', p, c);
+  assert(!A.tieLoad(l, p.id, b));
+  assert(!A.tieLoad(l, p.id, c));
+  assert.equal(l.pins.length, 2);
+});
+
+test('a ball pair uses the lower rebound setting regardless of fixture order and inherits legacy papers', () => {
+  for (const [a, b, expected] of [[0.25, 0.8, 0.25], [0.8, 0.25, 0.25], [0, 1, 0], [null, null, 0.6]]) {
+    const r = blank(0), l = r.level;
+    l.restitution = 0.6;
+    const one = A.addBall(l, 0, 3), two = A.addBall(l, 2, 3);
+    one.v = 4;
+    if (a != null) one.restitution = a;
+    if (b != null) two.restitution = b;
+    run(r).seek(240);
+    near(r.at('A').vx + r.at('B').vx, 4);
+    near(r.at('B').vx - r.at('A').vx, 4 * expected);
+  }
+});
+
+test('time-window decimation keeps impacts within its bounds and excludes those outside', () => {
+  const poses = Array.from({ length: 101 }, (_, i) => ({ t: i / 10, v: i === 6 ? 100 : i === 50 ? 9 : 0 }));
+  const line = Measures.trace(poses, 70, (p) => p.v, 3, 30);
+  assert.equal(line[0].i, 30);
+  assert.equal(line.at(-1).i, 70);
+  assert.equal(Math.max(...line.map((p) => p.v)), 9);
 });

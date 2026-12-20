@@ -13,7 +13,11 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
   const tr = (x, y) => `translate(${X(x)} ${Y(y)})`;
   const at = (p) => tr(p.x, p.y);
   const ink = rigLayer(rigging, !edit);
-  const machines = machineInk(X, Y, scale, ink.attr);
+  // Keep the blue comparison on the corresponding apparatus, including
+  // joints and gears whose SVG is retained across animation frames.
+  const chart = (id) => !edit && id === HistoryPlot.compared ? ' data-chart="other"' : '';
+  const part = (id) => inkAttribute('data-part', id) + chart(id);
+  const machines = machineInk(X, Y, scale, ink.attr, part);
   const axis = (hot = false) =>
     `<circle r="16" fill="transparent"/><circle r="9" stroke="${hot ? red : dark}" fill="white" stroke-width="2"/><circle r="3.8" fill="${hot ? red : dark}"/>`;
   const spokes = Array.from(
@@ -98,7 +102,7 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       const p = Assembly.between(a, b, j.axis);
       art += `<g transform="${at(p)}" data-rod-axis>${axis(active)}${active && edit ? '<circle r="13.7" stroke="var(--red)" stroke-width="1.5" fill="none"/>' : ''}</g>`;
     }
-    return `<g data-part="${j.id}" class="tie" color="${active ? red : dark}">${art}</g>`;
+    return `<g ${part(j.id)} class="tie" color="${active ? red : dark}">${art}</g>`;
   }
   function speedMark(p, active) {
     const angle = (-p.angle * Math.PI) / 180,
@@ -195,7 +199,8 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
         if (route.some((w) => !w)) continue;
         const path = state ? Rigging.path(a, b, route, meter?.turns) : spec.initial;
         thread = stringPath(path, route, meter?.slack ?? spec.slack);
-        const show = hot || (!selection && scene.links.length === 1);
+        const show = hot || (!selection && scene.links.length === 1) ||
+          (selection && (j.a === selection || j.b === selection || j.via?.some((w) => w.id === selection)));
         if (show && meter?.tension > 0.00001 && meter.slack < 0.0001) marks += pulls(path);
         for (const k of path.active) {
           const w = spec.wheels[k];
@@ -231,11 +236,11 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
         (edit && Assembly.get(scene, selection)?.via?.some((q) => q.id === w.id));
       const turn = spin.get(w.id) || 0;
       const face = wheel(w, turn, hot);
-      art += `<g data-part="${w.id}" class="tie" color="${hot ? red : dark}">${face}</g>`;
+      art += `<g ${part(w.id)} class="tie" color="${hot ? red : dark}">${face}</g>`;
       // A small sheave shares its centre with the load. Put the rim in
       // front of the ball so it stays legible at the specified radius.
       if (typeof w.hub === 'string' && w.r <= Physics.radius + 0.08)
-        marks += `<g data-rim="${w.id}" color="${hot ? red : dark}">${wheel(w, turn, hot, inkAttribute)}</g>`;
+        marks += `<g data-rim="${w.id}"${chart(w.id)} color="${hot ? red : dark}">${wheel(w, turn, hot, inkAttribute)}</g>`;
       if (edit && (hot || Lab.tool === 'rope' || Lab.tool === 'reroute' || (!sparse && scene.wheels.length > 1))) {
         const x = X(w.x), left = x + w.r * scale + 54 > Plate.camera.localBounds.right;
         names += label(x + (left ? -1 : 1) * (w.r * scale + 17), Y(w.y) - w.r * scale,
@@ -244,6 +249,10 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
       if (index >= 0) marks += move(X(w.x), Y(w.y), '<circle r="12" fill="var(--red)"/>' +
         `<text y="6" text-anchor="middle" style="fill:white;font:700 17px var(--sans)">${index + 1}</text>`);
     }
+    if (edit && Lab.motorPin)
+      marks += move(X(Lab.motorPin.x), Y(Lab.motorPin.y),
+        '<circle r="15" stroke="var(--red)" stroke-dasharray="4 3" fill="white" stroke-width="2"/>' +
+        '<circle r="5" fill="var(--red)"/>');
     if (edit && Lab.start)
       marks += move(X(Lab.start.x), Y(Lab.start.y), '<circle r="7" fill="var(--red)" stroke="white" stroke-width="2"/>');
     if (edit && (['rope', 'motor', 'pin', 'rod', 'joint', 'pulley', 'ball'].includes(Lab.tool) ||
@@ -339,6 +348,9 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
           <circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${rim}" stroke="${red}"/></g>`;
       } else if (hot || (edit && Lab.first === b.id))
         names += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${R + 5}" fill="none" stroke="var(--red)" stroke-width="1.9"/>`;
+      if (!edit && HistoryPlot.compared === b.id)
+        names += `<rect x="${X(p.x) - R - 5}" y="${Y(p.y) - R - 5}" width="${2 * R + 10}" height="${2 * R + 10}"
+          stroke="#245582" stroke-width="2" stroke-dasharray="5 3" fill="none" pointer-events="none"/>`;
       const active = edit && !b.fixed && !b.mount && (hot || (!selection && !Lab.tool && i === 0 && b.v > 0));
       if (edit && !b.fixed && !b.mount && (active || b.v > 0)) vectors += speedMark(b, active);
       if (b.mount?.gear || (b.mount && picked?.id !== b.mount.rod && layout.lines.some((o) => o.id === b.mount.rod)))
@@ -375,19 +387,23 @@ function drawLab(l, { svg, X, Y, R, scale, ground, mode, line, label, move, hand
         !b.v &&
         !linked.length &&
         Occlusion.stop(screens, { x: p.x, y: p.y, u: 0, v: 1 }, 1.55, p.id) < 1.55;
+      const heading = b.angle * Math.PI / 180;
+      const lifting = edit && b.v && Math.sin(heading) > 0.12;
       const shift =
         wheels.some((w) => w.hub === b.id) ||
         roof ||
         pulley ||
         b.drive ||
         linked.length > 1 ||
-        (edit && b.v && Math.sin((b.angle * Math.PI) / 180) > 0.62);
+        lifting;
       const crowded = points.some((q) => q !== p && Math.abs(q.y - p.y) < 0.86 && Math.abs(q.x - p.x) < 2.6);
       const name = edit && B.length < 7 && (!crowded || hot) ? b.id + '　' + b.m + ' kg' : b.id;
       const close = points.some((q) => q !== p && Math.abs(q.y - p.y) < 0.8 && q.x < p.x && p.x - q.x < 2.75);
       const bar = scene.links.find((j) => j.kind === 'rod' && (j.a === b.id || j.b === b.id));
       const other = bar ? node(bar.a === b.id ? bar.b : bar.a) : linked[0];
-      const outward = pulley
+      const outward = lifting && Math.abs(Math.cos(heading)) > 0.05
+        ? -Math.sign(Math.cos(heading))
+        : pulley
         ? Math.sign(p.x - Assembly.wheel(scene, pulley).x)
         : other
           ? Math.sign(p.x - other.x) || 1

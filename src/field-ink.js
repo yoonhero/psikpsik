@@ -176,7 +176,18 @@ const FieldInk = (() => {
       const color = Editor.ids.has(id) ? 'var(--red)' : '#463622';
       art += `<path data-rig="sand" data-id="${Number(id)}" d="${d}" pointer-events="stroke" stroke="${color}" opacity="${n(0.5 + 0.48 * stroke.strength)}"/>`;
     }
-    return `<g stroke-linecap="round" stroke-width="${n(width * 0.94)}" fill="none">${art}</g>`;
+    // Keep the sand itself visible. Mark the measured centre of mass
+    // on the paper using the same symbols as the two graph traces.
+    let markers = '';
+    if (HistoryPlot.active) for (const [i, probe] of [HistoryPlot.selected, HistoryPlot.compared].entries()) {
+      if (!probe?.startsWith('s')) continue;
+      const center = Measures.sand(state, +probe.slice(1));
+      if (!center) continue;
+      const dot = i ? '<rect x="-4" y="-4" width="8" height="8"/>' : '<circle r="4.5"/>';
+      markers += `<g data-sand-center="${probe}" pointer-events="none" transform="translate(${n(X(center.x))} ${n(Y(center.y))}) scale(${scale / Plate.ppm})"
+        stroke="white" stroke-width="1.5" fill="${i ? '#245582' : 'var(--red)'}">${dot}</g>`;
+    }
+    return `<g stroke-linecap="round" stroke-width="${n(width * 0.94)}" fill="none">${art}</g>` + markers;
   }
   return { breeze, magnetic, grains };
 })();

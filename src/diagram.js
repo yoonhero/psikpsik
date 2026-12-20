@@ -199,10 +199,16 @@ const Plate = (() => {
     const origin = Physics.startPoint(level);
     const width = svg.clientWidth,
       height = svg.clientHeight;
-    if (Assembly.frameAll(level) && width && height) {
+    if ((Assembly.frameAll(level) || (level.free && HistoryPlot.active &&
+        Rigging.hasApparatus({ level, world }))) && width && height) {
       const b = Rigging.bounds(level, world);
       if (!Number.isFinite(b.x + b.y)) return base;
       const unit = viewportScale * scale;
+      if (HistoryPlot.active && !level.plan && b.y1 > 0 && b.y1 < 6) {
+        // Leave room for a suspended load all the way to the ground.
+        b.y1 = 0;
+        b.y = b.y2 / 2;
+      }
       const z = Math.min(width / (b.x2 - b.x1 + 4), height / (b.y2 - b.y1 + 4.6)) / unit;
       return { x: paperX(b.x), y: paperY(b.y - 0.3), z: clamp(z, 0.25, 3) };
     }
@@ -586,7 +592,7 @@ const Plate = (() => {
     const fill = d.mu > 0 ? 'url(#grit)' : d.kind === 'rod' ? '#bcbcbc' : 'url(#hatch)';
     let art = `<g transform="translate(${a} ${b}) rotate(${(Math.atan2(e - b, c - a) * 180) / Math.PI})">
       <g stroke-linecap="round" fill="none">
-        <path d="${path}" stroke="#111" stroke-width="${diameter}"/>
+        <path class="barOutline" d="${path}" stroke="#111" stroke-width="${diameter}"/>
         <path d="${path}" stroke="white" stroke-width="${diameter - 2.5}"/>
         <path d="${path}" stroke="${fill}" stroke-width="${diameter - 2.5}"/>
         <path d="${path}" stroke="transparent" stroke-width="28" pointer-events="stroke"/>
@@ -639,6 +645,10 @@ const Plate = (() => {
         }
         node.removeAttribute('opacity');
         node.toggleAttribute('data-picked', chosen);
+        const probe = sim && level.free && Lab.deviceId(item);
+        if (probe && probe === Lab.observed) node.dataset.chart = 'main';
+        else if (probe && probe === HistoryPlot.compared) node.dataset.chart = 'other';
+        else delete node.dataset.chart;
         if (+node.dataset.index !== i) node.dataset.index = i;
         order.push(node);
         return node;

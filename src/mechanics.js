@@ -236,6 +236,7 @@ const Mechanics = (() => {
           velocity,
           read,
           drive: b.drive,
+          restitution: b.restitution ?? l.restitution,
         };
         if (l.plan && !fixed && !hinge) {
           item.friction = engine.createJoint(

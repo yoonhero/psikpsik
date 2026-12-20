@@ -74,9 +74,12 @@
       <div id="labHead" hidden>
         <div><button id="labExit" title="표지로" aria-label="표지로" data-icon="back"></button><h2>자유 실험</h2><span id="labData"></span></div>
         <div class="labActions">
+          <span id="analysisViews" role="group" aria-label="분석 보기" hidden>
+            <button id="measureGraph" aria-controls="plotArea" aria-pressed="true">그래프</button>
+            <button id="measureList" aria-controls="valueTable" aria-pressed="false">측정표</button>
+          </span>
         <button id="partsBook" aria-haspopup="dialog"><i data-icon="list"></i><span>조립 목록</span></button>
-        <label id="watch" hidden title="도판에서 공이나 연결 부품을 눌러도 관찰할 수 있습니다">관찰 <select id="watchBall" aria-label="관찰할 물체나 연결 부품"></select></label>
-        <button id="labParams"><i data-icon="controls"></i> 실험 조건</button></div>
+        <button id="labParams"><i data-icon="controls"></i> 실험 환경</button></div>
       </div>
       <div id="bench">
         <div id="tray" role="group" aria-label="그림 도구">
@@ -101,6 +104,35 @@
           </div>
           <div id="notice" role="status" hidden></div>
         </div>
+        <section id="historyPlot" aria-label="운동 분석" hidden>
+          <section id="valueTable" aria-label="현재 시점 측정표" hidden>
+            <div id="tableHead">
+              <b>측정표</b><output id="tableTime"></output>
+              <button type="button" id="measureFile" title="시작부터 현재 시각까지 CSV로 저장">CSV 저장</button>
+            </div>
+          </section>
+          <div class="plotHead">
+            <select id="measurePart" aria-label="분석할 물체"></select>
+            <select id="measureQuantity" aria-label="물리량"></select>
+            <label id="compareLabel"><select id="measureCompare" aria-label="같은 물리량 비교"></select></label>
+          </div>
+          <div class="plotReadout">
+            <label><i>t</i> = <input id="plotNow" type="number" inputmode="decimal" min="0" step="any" aria-label="실험 시각 (초)"> s</label>
+            <b id="plotFirst"></b><b id="plotSecond" hidden></b>
+          </div>
+          <div id="plotArea">
+            <svg id="measurePlot" tabindex="0" role="slider" aria-valuemin="0"
+              aria-label="그래프에서 시점 이동"></svg>
+            <span id="plotEmpty" hidden>재생하면 그래프가 그려집니다.</span>
+          </div>
+          <div class="plotTools">
+            <button type="button" id="plotMin" title="가장 작은 값으로 이동">최소 <b></b></button>
+            <button type="button" id="plotMax" title="가장 큰 값으로 이동">최대 <b></b></button>
+            <button type="button" id="plotZoom" aria-pressed="false" title="현재 시점 주위의 구간 확대">구간 확대</button>
+            <button type="button" id="keepReading" title="다음 실험과 비교할 값 저장">기준 저장</button>
+          </div>
+          <output id="plotReference" hidden></output>
+        </section>
         <div id="liveHead" hidden><b id="meter"></b><span id="reading"></span></div>
         <div id="utilities">
           <div class="history">
@@ -137,6 +169,13 @@
             <span id="firstHint"></span>
             <button type="button" id="emptyPaper"><i data-icon="plus"></i>빈 도판</button>
           </div>
+          <div id="livePart" hidden>
+            <button type="button" id="clearProbe" data-icon="back" aria-label="선택 해제"></button>
+            <button type="button" id="partReading" aria-controls="historyPlot" title="이 부품의 운동 분석">
+              <i data-icon="graph"></i><b id="probeName"></b><span id="probeValue"></span><span id="probeExtra"></span>
+            </button>
+            <button type="button" id="editProbe" class="wordButton" title="배치로 돌아가 이 부품의 초기값 수정">초기값 수정</button>
+          </div>
           <div id="partBar" hidden></div>
           <div id="inspector" hidden>
             <button id="doneTool" title="선택 해제 (Esc)" aria-label="선택 해제" data-icon="back"></button>
@@ -148,17 +187,20 @@
               <label id="amount"><input type="number" id="powerValue" inputmode="decimal" aria-label="세기 입력"><span id="powerUnit"></span></label>
             </div>
             <button id="lineAxis" class="wordButton" hidden>축 달기</button>
+            <button id="motorReverse" class="wordButton" hidden aria-label="모터 방향 반전" title="모터 방향 반전">
+              <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg><span>반전</span>
+            </button>
             <button id="toggle" class="wordButton"></button>
             <button id="lineTie" class="wordButton" hidden>실 묶기</button>
             <button id="motorOff" class="wordButton" aria-label="모터 떼기" title="모터 떼기" hidden>떼기</button>
             <div id="objectActions">
-              <button id="detail" class="adjust" aria-label="세부 조정" title="세부 조정" aria-controls="details" aria-expanded="false"><i data-icon="controls"></i>조정</button>
+              <button id="detail" class="adjust" aria-label="세부 설정" title="세부 설정" aria-controls="details" aria-expanded="false"><i data-icon="controls"></i>설정</button>
               <button id="remove" data-icon="trash" aria-label="선택 삭제" title="선택 삭제 (Delete)"></button>
             </div>
           </div>
           <div id="details" class="paperMenu adjustments" hidden>
-            <div class="detailHeader"><b id="detailTitle"></b><button id="closeDetail" data-icon="close" aria-label="세부 조정 닫기"></button></div>
-            <div id="lineSettings"></div>
+            <div class="detailHeader"><b id="detailTitle"></b><button id="closeDetail" data-icon="close" aria-label="설정 닫기"></button></div>
+            <div id="deviceControl"></div>
             <div id="fields"></div>
             <div id="extras"></div>
           </div>
@@ -573,33 +615,39 @@
   <div id="rulesLab" hidden>
     <p><b>빈 도판</b>에서 시작하거나 <b>예제·보관함 → 연결 실험실</b>을 열어 보세요. <b>옆에 추가</b>를 켜고 다른 예제를 고르면 두 장치를 함께 쓸 수 있습니다. 겹친 부품은 <b>조립 목록</b>에서 찾으세요.</p>
     <p><b>도구함 → 진자봉</b>으로 빈 곳 두 점을 이으면 끝에 추가 달립니다. <b>연속</b>을 켜면 그 추에서 다음 진자를 바로 이어 그릴 수 있습니다.</p>
-    <p>재생 중 공이나 연결 부품을 짧게 누르면 그 부품을 관찰합니다. <b>측정표</b>에서 부품별 그래프를 비교하고 시간을 되감거나 측정값을 저장할 수 있습니다.</p>
+    <p>도판에서 부품을 누르면 아래에 조작 도구가 나옵니다. <b>설정</b>에서 그 부품의 값을 바꾸세요. 도판 전체의 중력과 자기장은 <b>실험 환경</b>에서 정합니다.</p>
+    <details><summary>움직임과 그래프를 함께 보기</summary>
+    <p>실험을 시작하고 <b>운동 분석</b>을 여세요. 도판에서 실이나 도르래를 누르면 장력, 막대를 누르면 각속도를 볼 수 있습니다. 공을 눌러 속력이나 높이를 살펴보세요.</p>
+    <p>그래프를 짚으면 그 순간에 멈춥니다. 선을 따라 손가락을 움직이거나 <b>최대</b>를 누르면 도판도 그 시각으로 이동합니다. <b>구간 확대</b>로 짧은 충돌을 자세히 볼 수 있습니다.</p>
+    <p>같은 물리량을 재는 다른 부품은 <b>＋ 비교</b>로 겹쳐 보세요. <b>기준 저장</b>을 누르면 다음 실험에서 같은 부품을 지금 시점까지 비교합니다.</p>
+    <p><b>측정표</b>에서 부품 이름이나 물리량을 누르면 그 시각의 그래프로 돌아갑니다. <b>CSV 저장</b>은 시작부터 그 시각까지의 값을 기록합니다.</p>
+    </details>
     <details><summary>막대와 도르래</summary>
     <p><b>막대</b>를 종이 위로 끌어 놓으세요. 막대 도구를 누르고 직접 그리면 길이와 방향도 정할 수 있습니다.</p>
     <p><b>회전축</b>을 막대에 놓으면 그 점이 고정됩니다. 몸통을 끌면 축을 중심으로 돌고 빨간 끝점을 끌면 길이도 바뀝니다. 축을 밀어 위치를 바꾸거나 받침을 끌어 통째로 옮겨 보세요.</p>
-    <p><b>전원</b>을 축에 놓고 실험을 시작하면 모터가 작동합니다. 목표 속도가 음수면 시계 방향입니다. 모터를 꺼도, 떼어도 축은 남습니다.</p>
+    <p><b>모터</b>를 축에 놓으세요. 축이 없는 막대에 놓으면 <b>축과 함께 달기</b>를 고를 수 있습니다. 번개를 누르면 방향을 바꾸거나 모터를 끄고 뗄 수 있습니다. 축은 그대로 남습니다.</p>
     <p>막대 위에서 새 막대를 그리면 둘 사이에 연결축이 생깁니다. <b>공</b>을 막대에 놓으면 함께 움직이는 추가 됩니다.</p>
-    <p><b>도르래</b>는 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실</b>을 고르고 막대에서 도르래를 거쳐 공까지 끌거나 한 점씩 누르세요. 빈 곳에 끝을 묶으면 고정점이 생깁니다.</p>
+    <p><b>도르래</b>는 빈 곳에 놓으면 고정되고 공이나 막대에 놓으면 함께 움직입니다. <b>실</b>을 막대 끝에 댄 뒤 도르래를 거쳐 공까지 끌어 보세요. 한 점씩 눌러도 됩니다. 빈 곳에 생긴 실 끝의 고정점에 공을 놓으면 추가 달립니다.</p>
     <p><b>예제·보관함 → 막대와 추</b>에서 축을 옮겨 보세요. 실험 중에 실을 누르면 장력이 표시됩니다. 느슨해진 실은 추를 당기지 않습니다.</p>
-    <p>실을 끌면 연결된 장치가 함께 움직입니다. 실을 누른 뒤 빨간 매듭을 끌어 다시 묶거나 도르래에 거세요. <b>연결 편집</b>에서 위치와 길이를 숫자로 정할 수 있습니다.</p>
-    <p><b>공</b>의 빨간 화살표 끝을 끌면 출발 방향과 속력이 바뀝니다. 공끼리 <b>막대</b>로 이으면 양 끝의 공에만 질량이 있는 연결봉이 됩니다. 고무판과 막대는 <b>조정</b>에서 서로 바꿀 수 있습니다. 휘어진 판은 먼저 펴세요.</p>
+    <p>실을 끌면 연결된 장치가 함께 움직입니다. 실을 누른 뒤 빨간 매듭을 끌어 다시 묶거나 도르래에 거세요. <b>설정</b>에서 매듭 위치와 길이를 숫자로 정하고, <b>연결 편집</b>으로 양 끝과 도르래 순서를 바꿀 수 있습니다.</p>
+    <p><b>공</b>의 빨간 화살표 끝을 끌면 출발 방향과 속력이 바뀝니다. 공끼리 <b>막대</b>로 이으면 양 끝의 공에만 질량이 있는 연결봉이 됩니다. 고무판과 막대는 <b>설정</b>에서 서로 바꿀 수 있습니다. 휘어진 판은 먼저 펴세요.</p>
     </details>
     <details><summary>용수철, 기어와 외력</summary>
-    <p><b>용수철</b>로 두 부품을 이으면 놓은 길이가 자연 길이입니다. 같은 두 점에 <b>감쇠기</b>도 달아 진동이 얼마나 빨리 줄어드는지 비교해 보세요. 공을 한 방향으로만 움직이려면 <b>조정 → 직선 가이드</b>를 고르세요.</p>
-    <p><b>기어 → 맞물리기</b>를 누르고 다른 기어를 놓을 방향을 찍으세요. 한쪽에 모터를 달고 반대쪽 가장자리에 진자봉을 이으면 회전이 추에 전달됩니다. <b>조정</b>에서 잇수를 바꾸거나 레일 위의 구름바퀴로 바꿀 수 있습니다.</p>
-    <p>공을 고른 뒤 <b>실험 조건 → 외력과 자기장</b>에서 시간에 따라 바뀌는 힘이나 전하를 설정하세요. 자기장 방향은 점이면 화면 밖, 가위표면 화면 안입니다.</p>
+    <p><b>용수철</b>로 두 부품을 이으면 놓은 길이가 자연 길이입니다. 같은 두 점에 <b>감쇠기</b>도 달아 진동이 얼마나 빨리 줄어드는지 비교해 보세요. 공을 한 방향으로만 움직이려면 <b>설정 → 직선 가이드</b>를 고르세요.</p>
+    <p><b>기어 → 맞물리기</b>를 누르고 다른 기어를 놓을 방향을 찍으세요. 한쪽에 모터를 달고 반대쪽 가장자리에 진자봉을 이으면 회전이 추에 전달됩니다. <b>설정</b>에서 잇수를 바꾸거나 레일 위의 구름바퀴로 바꿀 수 있습니다.</p>
+    <p>공을 누르고 <b>설정 → 힘과 전하</b>에서 힘이나 전하를 정하세요. <b>실험 환경</b>에서 자기장의 세기와 범위를 정할 수 있습니다. 자기장 방향은 점이면 화면 밖, 가위표면 화면 안입니다.</p>
     </details>
     <details><summary>중력과 천체 실험</summary>
-    <p><b>실험 조건 → 중력 모형</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
+    <p><b>실험 환경 → 중력</b>에서 실제 크기의 지구, 지구와 달, 중력이 일정한 평면을 고릅니다. 지구 반지름은 6,371 km이고 지표 탈출 속력은 약 11.19 km/s입니다. 자전과 대기 저항은 생략합니다.</p>
     <p><b>예제·보관함 → 지구 원궤도</b>에서 방향을 90°로 맞추고 11,000 m/s와 11,200 m/s를 비교해 보세요. 긴 비행에서는 시간을 압축하고 시계에 실제 경과 시간을 표시합니다.</p>
     <p><b>예제·보관함 → 블랙홀 형성</b>에서 별이나 빛이 수축하는 과정을 살펴보세요. <b>크기 비교</b>를 누르면 도판의 공과 지구에 대해 각각 얼마나 작은 반지름이 필요한지 확인할 수 있습니다. 9초짜리 만화는 따로 재생합니다.</p>
     </details>
-    <p>빈 곳을 끌어 이동하거나 좌표창(<b>L</b>)을 여세요. 막대와 실은 양 끝 좌표를 직접 쓰거나 기존 부품의 이름을 눌러 이을 수 있습니다. 재생 중에는 <b>관찰</b>에서 공이나 막대, 실을 고르세요. 실에 표시되는 화살표는 양쪽을 당기는 방향입니다. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
+    <p>빈 곳을 끌어 이동하거나 좌표창(<b>L</b>)을 여세요. 막대와 실은 양 끝 좌표를 직접 쓰거나 기존 부품의 이름을 눌러 이을 수 있습니다. 재생 중에는 도판 위의 공이나 막대, 실을 직접 누르세요. 실에 표시되는 화살표는 양쪽을 당기는 방향입니다. <b>0</b>을 누르면 다시 공을 따라갑니다.</p>
   </div>
   <div class="helpGrid" id="helpTools"></div>
   <div class="helpNote">
     <p>도구를 그림으로 끌거나, 도구를 고른 뒤 그림에 그리세요. 이미 놓은 장치는 바로 잡아 움직일 수 있어요. 빈 곳을 누르면 선택이 풀립니다.</p>
-    <p>고무판의 빨간 끝점을 한 번 누르면 거기서부터 이어 그립니다. 끝점을 다시 누르면 멈춥니다. <b>막대</b>에 <b>회전축</b>을 놓고 그 위에 <b>전원</b>을 놓으면 모터가 됩니다. 그림에 이미 있는 회전축에도 전원을 연결할 수 있습니다.</p>
+    <p>고무판의 빨간 끝점을 한 번 누르면 거기서부터 이어 그립니다. 끝점을 다시 누르면 멈춥니다. <b>막대</b>에 <b>회전축</b>을 놓고 그 위에 <b>모터</b>를 놓으면 막대가 돌아갑니다. 그림에 이미 있는 회전축에도 모터를 달 수 있습니다.</p>
     <p>시간 막대의 검은 점은 충돌, 빨간 선은 장치를 바꾼 순간입니다. 시간을 옮겨 그림을 고치면 거기서부터 다시 계산합니다.</p>
     <p>튕기기는 한 판에 하나입니다. 화살표 끝의 동그라미로 방향과 세기를 바꿉니다. 시간 막대의 빨간 마름모를 누르면 그 순간으로 돌아가고, 좌우로 끌면 튕기는 시점이 바뀝니다. 배치로 돌아가면 예약한 튕기기는 점선으로 보입니다. <b>튕기기 삭제</b>나 화살표 옆 ×로 지웁니다.</p>
     <p>공이 여러 개면 원하는 공에서 드래그를 시작하세요. 자유 실험에서는 먼저 <b>도구함 → 튕기기</b>를 고르세요. 빈 곳에서 시작하면 관찰 중인 공에 힘을 줍니다. <b>튕기기 → 수치 입력</b>이나 빨간 충격량을 눌러 가로와 세로 성분을 조정할 수도 있습니다. 본시험에서 출발 전에는 튕길 시각도 쓸 수 있어요.</p>
@@ -760,19 +808,6 @@
   <form method="dialog"><button data-icon="close" aria-label="닫기" autofocus></button></form>
   <h2>조립 목록</h2>
   <div id="partsBody">
-    <section id="historyPlot" hidden>
-      <div class="plotHead">
-        <select id="measureQuantity" aria-label="그래프에 표시할 물리량"></select>
-        <select id="measureCompare" aria-label="같은 물리량 비교"></select>
-      </div>
-      <svg id="measurePlot" viewBox="0 0 420 130" tabindex="0" role="slider" aria-valuemin="0"
-        aria-label="그래프에서 실험 시점 이동"></svg>
-      <div class="plotReadout">
-        <label><input id="plotNow" type="number" inputmode="decimal" min="0" step="any" aria-label="실험 시각 (초)"> s</label>
-        <b id="plotFirst"></b><b id="plotSecond"></b>
-      </div>
-      <output id="plotReference" hidden></output>
-    </section>
     <div id="partsList">
       <div id="partsSearch" hidden>
         <input type="search" id="partsFilter" placeholder="부품 이름 또는 연결점 찾기" aria-label="부품 이름 또는 연결점 찾기" autocomplete="off">
@@ -782,8 +817,6 @@
     </div>
   </div>
   <div class="connectionFoot">
-    <button type="button" id="measureFile">측정값 저장</button>
-    <button type="button" id="keepReading" hidden>기준 남기기</button>
     <button class="solid" type="button" id="partsConnect">두 점 연결</button>
   </div>
 </dialog>
@@ -809,64 +842,42 @@
       <option value="ball">공 추가</option><option value="pin">회전축</option><option value="pulley">도르래</option>
       <option value="gear">기어</option><option value="spring">용수철 연결</option><option value="damper">감쇠기</option><option value="strut">진자봉</option>
       <option value="fans">선풍기</option><option value="springs">용수철 발사대</option>
-      <option value="lines">고정 고무판</option><option value="rod">막대</option><option value="rope">실</option><option value="motors">전원</option><option value="magnets">자석</option>
+      <option value="lines">고정 고무판</option><option value="rod">막대</option><option value="rope">실</option><option value="motors">모터</option><option value="magnets">자석</option>
     </select><button class="solid" type="submit">이동</button></div>
   </form>
 </dialog>
 <dialog id="conditions">
   <form method="dialog"><button data-icon="close" aria-label="닫기"></button></form>
-  <h2>실험 조건</h2>
+  <h2>실험 환경</h2>
   <form id="labForm">
-    <fieldset id="particleSection">
-      <legend id="massLegend">공 A</legend>
-      <label>질량<input required type="number" name="m" inputmode="decimal" value="1" min="0.1" max="20" step=".01">kg</label>
-      <label>출발 속력<input required type="number" name="v" inputmode="decimal" value="6" min="0" max="250" step="any">m/s</label>
-      <label>방향<input required type="number" name="angle" inputmode="decimal" value="0" min="-360" max="360" step="any">°</label>
-      <label id="driveLabel">접선력<input type="number" name="drive" min="-60" max="60" step="any">N</label>
-      <label>가로 위치<input required type="number" name="x" min="-1000000" max="1000000" step="any">m</label>
-      <label><span id="bodyYName">높이</span><input required type="number" name="y" min="-1000000" max="1000000" step="any">m</label>
-      <details id="bodyForces">
-        <summary>외력과 자기장</summary>
-        <div>
-          <p>F(t) = F₀ cos(2πft + φ)　진동수가 0이면 힘이 일정합니다. 오른쪽이 0°, 위가 90°입니다.</p>
-          <label>힘의 진폭 F₀<input type="number" name="drivePower" min="0" max="200" step="any">N</label>
-          <label>진동수 f<input type="number" name="driveHz" min="0" max="50" step="any">Hz</label>
-          <label>힘의 방향<input type="number" name="driveAngle" min="-360" max="360" step="any">°</label>
-          <label>초기 위상 φ<input type="number" name="drivePhase" min="-360" max="360" step="any">°</label>
-          <p>B가 양수이면 자기장은 화면 밖을 향합니다. 전하를 띤 공의 중심이 자기장 안에 있을 때 속도에 수직인 힘을 받습니다.</p>
-          <label>이 공의 전하<input type="number" name="charge" min="-10" max="10" step="any">C</label>
-          <label>자기장 B<input type="number" name="induction" min="-10" max="10" step="any">T</label>
-          <label id="fieldScope">자기장 범위<select name="fieldScope"><option value="all">도판 전체</option><option value="box">사각 영역</option></select></label>
-          <div id="fieldBounds" hidden>
-            <label>왼쪽 x<input type="number" name="fieldX" step="any" required>m</label>
-            <label>아래쪽 y<input type="number" name="fieldY" step="any" required>m</label>
-            <label>너비<input type="number" name="fieldWidth" min=".001" max="1000000" step="any" required>m</label>
-            <label>높이<input type="number" name="fieldHeight" min=".001" max="1000000" step="any" required>m</label>
-          </div>
-        </div>
-      </details>
-      <button type="button" id="collapseCompare" aria-haspopup="dialog">이 공의 블랙홀 형성 조건 보기</button>
+    <fieldset>
+      <legend>지형</legend>
+      <label id="terrainChoice">도판<select name="terrain"><option value="desk">탁자</option><option value="floor">평지</option><option value="slope">빗면</option><option value="plan">위에서 본 평면</option></select></label>
+      <label id="floorField">지면 반발 계수<input required type="number" name="groundE" inputmode="decimal" value=".8" min="0" max="1" step=".01"></label>
+      <label id="heightField"><span id="heightName">탁자 높이</span><input required type="number" name="h" inputmode="decimal" value="4" min="0.5" max="1000" step="any">m</label>
+      <label id="slopeField">기울기<input required type="number" name="slope" min="10" max="80" step="1">°</label>
     </fieldset>
     <fieldset>
-      <legend>환경</legend>
-      <label id="terrainChoice">도판<select name="terrain"><option value="desk">탁자</option><option value="floor">평지</option><option value="slope">빗면</option><option value="plan">위에서 본 평면</option></select></label>
-      <label id="slopeField">기울기<input type="number" name="slope" min="10" max="80" step="1">°</label>
-      <label>공끼리 반발<input type="number" name="restitution" min="0" max="1" step=".01"></label>
-      <label id="gravityField"><span id="gravityName">중력 가속도</span><input required type="number" name="g" inputmode="decimal" value="10" min="0" max="30" step=".01">m/s²</label>
-      <label id="heightField"><span id="heightName">탁자 높이</span><input required type="number" name="h" inputmode="decimal" value="4" min="0.5" max="1000" step="any">m</label>
-      <label id="floorField">지면 반발<input required type="number" name="groundE" inputmode="decimal" value=".8" min="0" max="1" step=".01"></label>
-      <label id="modelField">중력 모형<select name="gravityModel">
-        <option value="flat">평면 · 일정한 중력</option>
+      <legend>중력</legend>
+      <label id="modelField">모형<select name="gravityModel">
+        <option value="flat">일정한 중력</option>
         <option value="earth">지구 · 실제 크기</option>
         <option value="lunar">지구와 달 · 실제 크기</option>
       </select></label>
-      <div id="orbitGuide" hidden>
-        <output id="orbitHint" aria-live="polite"></output>
-        <div id="launchChoices">
-          <button type="button" id="circularLaunch"></button>
-          <button type="button" id="escapeLaunch"></button>
-        </div>
+      <label id="gravityField"><span id="gravityName">중력 가속도</span><input required type="number" name="g" inputmode="decimal" value="10" min="0" max="30" step=".01">m/s²</label>
+      <output id="earthInfo"></output>
+    </fieldset>
+    <fieldset>
+      <legend>자기장</legend>
+      <label>세기 B<input required type="number" name="induction" min="-10" max="10" step="any">T</label>
+      <label id="fieldScope">적용 범위<select name="fieldScope"><option value="all">도판 전체</option><option value="box">사각 영역</option></select></label>
+      <div id="fieldBounds" hidden>
+        <label>왼쪽 x<input type="number" name="fieldX" step="any" required>m</label>
+        <label>아래쪽 y<input type="number" name="fieldY" step="any" required>m</label>
+        <label>너비<input type="number" name="fieldWidth" min=".001" max="1000000" step="any" required>m</label>
+        <label>높이<input type="number" name="fieldHeight" min=".001" max="1000000" step="any" required>m</label>
       </div>
+      <p>양수는 화면 밖, 음수는 화면 안을 향합니다. 전하는 각 공의 ‘힘과 전하’에서 정합니다.</p>
     </fieldset>
     <p id="labError" role="status"></p>
     <div><button type="button" id="resetLab" class="quiet">기본값</button><button type="submit" class="solid">적용</button></div>

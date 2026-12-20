@@ -5,6 +5,7 @@ const iconPaths = {
   envelope: 'M2 5h20v14H2ZM3 6l9 7 9-7M3 18l6-7m6 0 6 7',
   chat: 'M5 4q7-2 14 0 5 3 2 11-2 3-9 3l-6 3v-4q-6-1-4-9 .5-3 3-4ZM7 10h.01M12 10h.01M17 10h.01',
   toolbox: 'M2 8h20v12H2ZM8 8V5h8v3M2 13h7m6 0h7M10 12h4v3h-4Z',
+  graph: 'M3 3v17h18M5 15l5-7 4 4 6-9',
   list: 'M3 4h3v3H3zm0 6h3v3H3zm0 6h3v3H3zM10 5.5h11M10 11.5h11M10 17.5h11',
   camera: 'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
   undo: 'M9 4 3 10l6 6M3 10h10q8 0 8 8v1',

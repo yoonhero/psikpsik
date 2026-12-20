@@ -34,6 +34,10 @@ const Editor = (() => {
     }
     refresh();
   }
+  function clearNotice() {
+    clearTimeout(timer);
+    $('#notice').hidden = true;
+  }
   function notice(text, warn = false) {
     const el = $('#notice');
     el.textContent = text;
@@ -132,6 +136,11 @@ const Editor = (() => {
     clearSelection();
     for (const id of list) ids.add(id);
     refresh();
+    if (level.free && run.sim) {
+      const probe = Lab.deviceId(single()?.item);
+      if (probe) Lab.watch(probe, true, false);
+      else drawFrame(false);
+    }
   }
   function toolActive(name) {
     if (armed !== 'lines') return armed === name;
@@ -157,7 +166,7 @@ const Editor = (() => {
       cancel();
       return true;
     }
-    if (!ids.size && !armed && !clipboard && !Lab.selected && !Lab.tool) return false;
+    if (!ids.size && !armed && !clipboard && !Lab.selected && !Lab.tool && !Lab.observed) return false;
     select([]);
     return true;
   }
@@ -195,6 +204,7 @@ const Editor = (() => {
   }
   function cancel() {
     if (!gesture) return;
+    gesture.releasePanel?.(false);
     if (gesture.type === 'tray') Workspace.hideTools();
     if (gesture.written) {
       run.restore(true);
@@ -1150,6 +1160,7 @@ const Editor = (() => {
     Plate.ghost([entry], !!placementIssue([entry]));
   }
   function gestureStart(e, type, props = {}) {
+    clearNotice();
     const g = {
       type,
       pointer: e.pointerId,
@@ -1207,6 +1218,16 @@ const Editor = (() => {
     if (e.button > 2 || gesture) return;
     Plate.camera.cancelMove();
     e.preventDefault();
+    if (HistoryPlot.active) {
+      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+      const p = raw(e);
+      const { entry } = pickDevice(e.target, p, e);
+      const probe = Lab.deviceId(entry?.item) ?? e.target.closest('[data-part]')?.dataset.part ??
+        run.bodyAt(p, Math.max(0.52, 14 / Plate.ppm));
+      svg.setPointerCapture(e.pointerId);
+      gestureStart(e, 'pan', { observe: probe });
+      return;
+    }
     if (!armed && e.button === 0 && e.target.closest('[data-kick-value]')) {
       KickEntry.open();
       return;
@@ -1279,7 +1300,7 @@ const Editor = (() => {
     if (level.free && run.sim && !armed && !entry) {
       const id = hit?.closest('[data-part]')?.dataset.part;
       const part = id && Assembly.get(level, id);
-      if (part && (Couplings.has(part) || ['rope', 'gear', 'rod'].includes(part.kind))) {
+      if (part && (Couplings.has(part) || ['rope', 'gear', 'rod', 'wheel'].includes(part.kind))) {
         gestureStart(e, 'pan', { observe: id });
         return;
       }
@@ -1449,6 +1470,7 @@ const Editor = (() => {
       return;
     }
     if (g.type === 'pan' && !g.moved && commit) {
+      if (HistoryPlot.active) return HistoryPlot.select(g.observe);
       select([]);
       if (g.observe) Lab.watch(g.observe, true, false);
       return;
@@ -1527,6 +1549,7 @@ const Editor = (() => {
     if (chain) Plate.guide(chain, 'snap');
     if (g.editing || g.type === 'move' || g.type === 'handle' || g.type === 'pan') refresh();
     else preview();
+    g.releasePanel?.(!g.moved && g.type !== 'pan');
   }
   const touches = new Map();
   let pinch;
@@ -1553,7 +1576,10 @@ const Editor = (() => {
       pinch = fingers();
       return;
     }
+    const releasePanel = Inspector.hold();
     startDrawing(e);
+    if (gesture?.pointer === e.pointerId) gesture.releasePanel = releasePanel;
+    else releasePanel?.(false);
   };
   svg.onpointermove = (e) => {
     if (touches.has(e.pointerId)) track(e);
@@ -1682,6 +1708,7 @@ const Editor = (() => {
     nudge,
     select,
     notice,
+    clearNotice,
     clearSelection,
     eraseKick,
     get selected() {

@@ -90,18 +90,19 @@ const DriveEditor = (() => {
   function attach(id, t, peg) {
     return install(id, { t, peg });
   }
-  function power(id, settings) {
-    return install(id, { settings });
+  function power(id, settings, t) {
+    return install(id, { settings, t });
   }
-  // A bearing can be fitted or moved independently. Power always
-  // uses the existing bearing, except for a crank drawn from a peg.
+  // Power uses the existing bearing. A confirmed axis + motor on a bare
+  // rod is a single edit, including validation and undo.
   function install(id, { t, peg, settings, create }) {
     prepareEdit();
     const driven = !!settings,
       w = run.world,
       l = Assembly.design(level);
     const bearing = !create && Motors.bearing(l, w, id, run.sim);
-    if (driven && !create && !bearing) {
+    const addPivot = driven && !bearing && t != null && level.free && !run.sim && !create;
+    if (driven && !create && !bearing && !addPivot) {
       Editor.notice('막대에 회전축을 먼저 놓으세요.');
       return false;
     }
@@ -126,7 +127,7 @@ const DriveEditor = (() => {
       const i = w.lines.findIndex((o) => o.id === id && (o.kind === 'rod' || !o.bend));
       if (i < 0) return false;
       rod = w.lines[i];
-      if (!driven) {
+      if (!driven || addPivot) {
         const next = { ...Objects.withLineMode(Physics.pose(rod, run.sim), 'pivot'), pivot: t };
         const group = [{ key: 'lines', item: next }];
         const edits = run.sim ? group : Hinges.edit(w.lines, group);
@@ -147,7 +148,7 @@ const DriveEditor = (() => {
         Editor.notice('고정점이 둘이라 돌 수 없습니다.', true);
         return false;
       }
-      if (!driven) {
+      if (!driven || addPivot) {
         if (run.sim || !level.free) {
           Editor.notice('배치 화면에서 이 막대에 먼저 축을 찍으세요.', true);
           return false;
@@ -262,7 +263,7 @@ const DriveEditor = (() => {
     for (const g of l.gears ?? []) consider(g.id, Gears.radius(g));
     if (result) return result;
     const hit = near(p, e, { fixed: false });
-    return hit && { id: hit.id, axis: Motors.bearing(l, w, hit.id, run.sim) };
+    return hit && { ...hit, axis: Motors.bearing(l, w, hit.id, run.sim) };
   }
   function draw(start, end, settings, commit, e) {
     const hit = outlet(start, e);
@@ -270,7 +271,7 @@ const DriveEditor = (() => {
       if (commit) return power(hit.id, settings);
       const m = Motors.mounted(Assembly.design(level), run.world, hit.id);
       Plate.buildGuide('motor', hit.axis);
-      Plate.note(e, m ? '모터 선택' : '전원 연결 · 모터로 돌리기', false, hit.axis);
+      Plate.note(e, m ? '모터 선택' : '모터 달기', false, hit.axis);
       return;
     }
     if (!hit && level.free && !run.sim && end && start.id) {
@@ -286,7 +287,15 @@ const DriveEditor = (() => {
       Plate.note(e, issue || '모터와 막대 ' + decimal(delta(start, end)) + ' m', !!issue);
       return;
     }
-    const why = hit ? '먼저 막대에 회전축을 놓으세요.' : '전원을 회전축에 놓으세요.';
+    if (hit && level.free && !run.sim && !e?.coordinates) {
+      if (commit) Lab.offerMotor(hit);
+      else {
+        Plate.buildGuide('pin', hit.pin);
+        Plate.note(e, '회전축 필요 · ' + round(hit.t * 100) + '%', false, hit.pin);
+      }
+      return false;
+    }
+    const why = hit ? '먼저 막대에 회전축을 놓으세요.' : '모터를 회전축에 놓으세요.';
     if (commit) Editor.notice(why);
     else if (e) {
       Plate.buildGuide('power', start);

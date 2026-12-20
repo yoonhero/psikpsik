@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Assembly: A, Physics, Experiment } = require('./test-env.cjs');
+const { Assembly: A, Physics, Experiment, Measures } = require('./test-env.cjs');
 const near = (a, b, tolerance = 1e-5) => assert(Math.abs(a - b) < tolerance, a + ' ≠ ' + b);
 const dot = (x, y, strength = 1) => ({ id: 1, points: [[x, y]], size: 0.2, strength });
 const sheet = (options = {}) => A.paper({ balls: [], h: 0, ...options });
@@ -13,6 +13,35 @@ function start(sand, world = {}, options) {
 }
 const fan = { id: 2, x: -2, y: 3, width: 1.4, angle: 0, power: 24 };
 const wall = { id: 3, x1: -1, y1: 0, x2: -1, y2: 6, e: 0.5 };
+
+test('sand readings separate strokes, weight particles by mass and include both outer radii', () => {
+  const s = { grains: [0, 1, 3, 5, 100, 50], grainMass: [1, 3, 7], grainIds: [9, 9, 4] };
+  const p = Measures.sand(s, 9);
+  near(p.x, 2.25);
+  near(p.y, 4);
+  near(p.mass, 4);
+  assert.equal(p.count, 2);
+  near(p.width, 3 + 2 * 0.063);
+  near(Measures.sand(s, 4).width, 2 * 0.063);
+  assert.equal(Measures.sand(s, 2), undefined);
+});
+
+test('a sand graph follows the film on rewind and excludes fixed coatings from the CSV', () => {
+  const r = start([dot(0, 4), { ...dot(3, 3, 0.5), id: 2 }, { ...dot(8, 5), id: 3, fixed: true }]);
+  const [, initialY, secondX] = r.sim.grains;
+  r.seek(240);
+  const columns = Measures.columns(r);
+  const read = (key) => columns.find((c) => c.key === key).read(r.sim);
+  near(read('sand1_center_y_m'), r.sim.grains[1] + Physics.radius);
+  near(read('sand2_center_x_m'), secondX);
+  near(read('sand2_mass_kg'), read('sand1_mass_kg') / 2);
+  const header = Measures.csv(r).split('\r\n')[0];
+  assert.match(header, /sand1_center_y_m/);
+  assert.match(header, /sand2_width_m/);
+  assert.doesNotMatch(header, /sand3_/);
+  r.seek(0);
+  near(read('sand1_center_y_m'), initialY + Physics.radius);
+});
 
 test('sand alone falls under the selected gravity, settles and has no hidden ball', () => {
   for (const g of [0, 1.62, 10]) {

@@ -400,6 +400,7 @@ const Workspace = (() => {
   function leave() {
     if (phase !== 'workbench' && phase !== 'film') return;
     close();
+    HistoryPlot.close();
     if (level.free) Lab.park();
     else Atlas.keepDraft();
     cancelSeek();
@@ -468,6 +469,10 @@ const Workspace = (() => {
   document.addEventListener(
     'pointerdown',
     (e) => {
+      // Keep the object editor underneath a child dialog. On the
+      // diagram, hit testing must happen before closing a docked editor
+      // changes the size of the drawing.
+      if (e.target.closest('dialog') || (e.target.closest('#diagram') && $('.lab .adjustments:not([hidden])'))) return;
       if (!e.target.closest('.paperMenu, #menu, #speed, #detail, #partMore, #toolbox, #trayMore, #materials, #tray.drawer')) close();
     },
     true,
@@ -496,6 +501,15 @@ const Workspace = (() => {
       return;
     }
     if (phase !== 'workbench' && phase !== 'film') return;
+    if (HistoryPlot.active) {
+      if (k === 'escape') {
+        e.preventDefault();
+        HistoryPlot.close();
+        return;
+      }
+      if (k === ' ' && e.target.closest('#historyPlot button, #analysisViews button, #partsBook')) return;
+      if (mod || ![' ', '.', ',', '0', '+', '=', '-'].includes(k)) return;
+    }
     if (Singularity.visible && k === 'escape') {
       e.preventDefault();
       revise(run.world);
@@ -587,12 +601,20 @@ const Workspace = (() => {
   window.addEventListener('resize', () => {
     if (phase === 'film' && paused && Sky.visible) drawFrame();
   });
+  const lastViewport = new WeakMap();
   new ResizeObserver(() => {
     if (phase !== 'workbench' && phase !== 'film') return;
+    const docked = !!workbench.querySelector('#context.switching, .adjustments:not([hidden])');
+    // An inspector changes the height of the paper, not the scale chosen
+    // for the experiment. A refit here can move the next gear off screen.
+    const prior = lastViewport.get(run);
+    const editing = level.free && !run.sim && prior && (docked || prior.docked) &&
+      prior.width === innerWidth && prior.height === innerHeight;
+    lastViewport.set(run, { docked, width: innerWidth, height: innerHeight });
     Plate.viewport();
     // A machine is framed as a whole, including after rotating a phone or
     // switching to the full paper. Keep a manual pan or zoom untouched.
-    if (level.free && (!run.sim || Assembly.frameAll(level)) &&
+    if (!editing && level.free && (!run.sim || Assembly.frameAll(level) || HistoryPlot.active) &&
         Plate.camera.atHome && !Plate.camera.locked && !Editor.dragging) {
       Plate.camera.fit();
       Plate.fitStart();

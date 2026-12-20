@@ -37,7 +37,7 @@ function rigLayer(root, moving) {
   return { render, attr: moving ? attribute : inkAttribute };
 }
 
-function machineInk(X, Y, scale, attr = inkAttribute) {
+function machineInk(X, Y, scale, attr = inkAttribute, part = (id) => inkAttribute('data-part', id)) {
   const fmt = (n) => +n.toFixed(2);
   const shapes = new Map();
   function field(box, strength) {
@@ -75,8 +75,8 @@ function machineInk(X, Y, scale, attr = inkAttribute) {
     const track = g.rack ? '<g pointer-events="none" transform="translate(' + X(g.x) + ' ' + (Y(g.y) + r) +
       ')"><path d="M-220 0H220" stroke="currentColor" stroke-width="2"/><rect x="-220" width="440" height="9" fill="url(#hatch)"/></g>' : '';
     const inner = r - (g.rack ? 5 : 12);
-    return '<g data-part="' + g.id + '" class="tie" color="' + (hot ? 'var(--red)' : '#222') + '">' +
-      track + '<g ' + attr('transform', 'translate(' + X(g.x + (pose?.travel || 0)) + ' ' + Y(g.y) + ') rotate(' + turn + ')') + ' ' +
+    return '<g ' + part(g.id) + ' class="tie" color="' + (hot ? 'var(--red)' : '#222') + '">' +
+      track + '<g class="gearFace" ' + attr('transform', 'translate(' + X(g.x + (pose?.travel || 0)) + ' ' + Y(g.y) + ') rotate(' + turn + ')') + ' ' +
       'stroke="currentColor" stroke-width="' + clamp(30 / Plate.ppm, 1.9, 3) + '" stroke-linejoin="round" fill="' + (hot ? '#ffebe7' : '#e4e4e2') + '">' +
       ring + '<circle r="' + inner + '" fill="#fff" stroke-width="1.1"/>' +
       '<path d="M-' + inner + ' 0H' + inner + 'M0 -' + inner + 'V' + inner + '" stroke-width="1.25"/>' +
@@ -152,7 +152,7 @@ function machineInk(X, Y, scale, attr = inkAttribute) {
     }
     const active = hot ? 'var(--red)' : '#151515';
     const w = (rod ? 3.5 : 2) * clamp(17 / Plate.ppm, 1, 1.8);
-    return '<g data-part="' + j.id + '" class="tie" data-element="' + j.kind + '" color="' + active + '" ' +
+    return '<g ' + part(j.id) + ' class="tie" data-element="' + j.kind + '" color="' + active + '" ' +
       attr('transform', 'translate(' + x + ' ' + y + ') rotate(' + rotate + ')') +
       ' fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
       (shift ? '<path ' + attr('d', 'M0 0V' + shift + 'M' + d + ' 0V' + shift) + ' stroke-width="1.6"/>' : '') +

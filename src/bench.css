@@ -1304,7 +1304,7 @@ dialog form[method='dialog'] {
   #workbench #plate { height: 100%; min-height: 0; width: 100%; aspect-ratio: auto; }
   #workbench #context { height: 78px; }
   #workbench.lab #context { height: 74px; }
-  #workbench.lab #bench:has(#tray.drawer) #context { height: 62px; }
+  #workbench.lab #bench:has(:where(#tray.drawer)) #context { height: 62px; }
   #workbench .sheet > :not(#bench) { flex: none; }
 }
 @media (max-height: 570px) and (orientation: landscape) {
